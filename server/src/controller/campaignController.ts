@@ -1,8 +1,20 @@
 import { Request, Response } from 'express';
-import { DataNotFound, WrongFormat } from '@/utils/exceptions';
+import { DataNotFound, GenerationInProgress, WrongFormat } from '@/utils/exceptions';
 import { campaignOrchestration } from '@/orchestration';
 
 class CampaignController {
+  /**
+   * Tells the client which generation is already running, so it can follow that one instead.
+   */
+  private static respondGenerationInProgress(res: Response, e: GenerationInProgress) {
+    return res.status(409).json({
+      status: 'failed',
+      message: e.message,
+      userMessage: e.message,
+      data: e.activeGeneration,
+    });
+  }
+
   /**
    * Non-blocking campaign creation initiation.
    * Delegates entirely to orchestration, which generates processId via service/provider
@@ -27,6 +39,10 @@ class CampaignController {
         data,
       });
     } catch (e) {
+      if (e instanceof GenerationInProgress) {
+        return CampaignController.respondGenerationInProgress(res, e);
+      }
+
       if (e instanceof WrongFormat) {
         return res.status(422).json({
           status: 'failed',
@@ -69,13 +85,7 @@ class CampaignController {
         });
       }
 
-      const { successParameter } = req.body;
-
-      const data = campaignOrchestration.initiateCampaignContinuation(
-        campaignId,
-        accountId,
-        successParameter
-      );
+      const data = await campaignOrchestration.initiateCampaignContinuation(campaignId, accountId);
 
       return res.status(202).json({
         status: 'success',
@@ -84,6 +94,10 @@ class CampaignController {
         data,
       });
     } catch (e) {
+      if (e instanceof GenerationInProgress) {
+        return CampaignController.respondGenerationInProgress(res, e);
+      }
+
       if (e instanceof WrongFormat) {
         return res.status(422).json({
           status: 'failed',
@@ -100,6 +114,30 @@ class CampaignController {
         });
       }
 
+      return res.status(500).json({
+        status: 'failed',
+        message: 'Internal server error',
+        userMessage: '500',
+        errors: e,
+      });
+    }
+  }
+
+  /**
+   * Returns the generation currently running for the account, or null when none is.
+   */
+  static async getActiveProcess(req: Request, res: Response) {
+    try {
+      const accountId = req.user?.accountId || '';
+      const data = campaignOrchestration.getActiveGeneration(accountId);
+
+      return res.status(200).json({
+        status: 'success',
+        message: 'Active generation fetched successfully',
+        userMessage: '',
+        data,
+      });
+    } catch (e) {
       return res.status(500).json({
         status: 'failed',
         message: 'Internal server error',

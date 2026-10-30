@@ -1,5 +1,6 @@
 import { Transaction } from 'sequelize';
 import { Quest } from '@/models';
+import { IQuestRepository } from '@/repositories/quest.repository';
 import { CreateQuestDTO, QuestDataReturn } from '@/interfaces/IQuest';
 
 export interface IQuestService {
@@ -9,7 +10,7 @@ export interface IQuestService {
 }
 
 export class QuestService implements IQuestService {
-  constructor() {}
+  constructor(private questRepository: IQuestRepository) {}
 
   getCreatePrompt(): string {
     // TODO: return the AI prompt for generating quests (used during chapter creation)
@@ -21,7 +22,7 @@ export class QuestService implements IQuestService {
    * creation and as an in-game AI tool call (create_quest).
    */
   async create(data: CreateQuestDTO, campaignId: number, transaction?: Transaction): Promise<QuestDataReturn> {
-    const quest = await Quest.create(
+    const quest = await this.questRepository.create(
       {
         campaign_id: campaignId,
         name: data.name,
@@ -34,7 +35,7 @@ export class QuestService implements IQuestService {
         quest_prerequisites: data.questPrerequisites ?? null,
         status: data.status ?? 'open',
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
 
     return this.toReturn(quest);

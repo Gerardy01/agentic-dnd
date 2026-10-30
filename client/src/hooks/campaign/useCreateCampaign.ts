@@ -6,9 +6,9 @@ import { campaignApi } from '@/api';
 import useNotification from '@/hooks/global/useNotification';
 import useStaticModal from '@/hooks/global/useStaticModal';
 import useTokenStore from '@/stores/useTokenStore';
-import { calculateCampaignProgressPercent, calculateCampaignSubProgressPercent } from '@/utils/utility';
+import { calculateCampaignProgressPercent, calculateCampaignSubProgressPercent, getActiveGenerationFromConflict } from '@/utils/utility';
 import { CampaignLanguageEnum } from '@/utils/enums';
-import type { CampaignDataReturn, CampaignSSEEvent } from '@/models/campaignInterfaces';
+import type { ActiveGenerationReturn, CampaignDataReturn, CampaignSSEEvent } from '@/models/campaignInterfaces';
 import { CAMPAIGN_MODULE_KEYS, type CampaignModuleKey } from './useCampaignContinuation';
 
 export { CAMPAIGN_MODULE_KEYS, type CampaignModuleKey };
@@ -156,6 +156,44 @@ export default function useCreateCampaign() {
     };
   }, [t, successNotification]);
 
+  const startProgressDisplay = () => {
+    setLoading(true);
+    setErrorMsg('');
+    setProgressStep(t('campaigns.progressInitial'));
+    setProgressSubStep('');
+    setProgressPercent(3);
+    setProgressSubPercent(0);
+    setProgressCurrent(0);
+  };
+
+  /**
+   * Only one generation may run per account, so follow the one that is already running.
+   * Once its campaign exists, the campaign page shows the progress; before that, it is shown here.
+   */
+  const followActiveGeneration = (active: ActiveGenerationReturn) => {
+    if (active.campaignId !== null) {
+      navigate(`/campaigns/${active.campaignId}`);
+      return;
+    }
+
+    startProgressDisplay();
+    subscribeToSSE(active.processId);
+  };
+
+  // Picks a running generation back up after the page was closed or refreshed
+  useEffect(() => {
+    const resumeActiveGeneration = async () => {
+      const [err, active] = await campaignApi.getActiveProcess();
+      if (err || !active) return;
+
+      followActiveGeneration(active);
+    };
+
+    resumeActiveGeneration();
+    // Runs once on mount; followActiveGeneration is recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const submitGenerateCampaign: FormProps<CreateCampaignFormValues>['onFinish'] = async (values) => {
     setLoading(true);
     setErrorMsg('');
@@ -177,6 +215,12 @@ export default function useCreateCampaign() {
         setProgressStep('');
         setProgressSubStep('');
         setProgressPercent(0);
+
+        const activeGeneration = getActiveGenerationFromConflict(err);
+        if (activeGeneration) {
+          followActiveGeneration(activeGeneration);
+          return;
+        }
 
         if (err.status === 400) {
           const schemaError = err.response?.data?.schemaErrors?.[0];
@@ -226,15 +270,19 @@ export default function useCreateCampaign() {
     setProgressCurrent(0);
 
     try {
-      const [err, data] = await campaignApi.continueCampaign(creationResult.id, {
-        successParameter: creationResult.successParameter,
-      });
+      const [err, data] = await campaignApi.continueCampaign(creationResult.id);
 
       if (err) {
         setLoading(false);
         setProgressStep('');
         setProgressSubStep('');
         setProgressPercent(0);
+
+        const activeGeneration = getActiveGenerationFromConflict(err);
+        if (activeGeneration) {
+          followActiveGeneration(activeGeneration);
+          return;
+        }
 
         if (err.status === 400 || err.status === 422) {
           setErrorMsg(err.response?.data?.message || 'Invalid parameters for campaign continuation');

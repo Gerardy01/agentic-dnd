@@ -16,6 +16,7 @@ interface SchemaErrors {
 interface BaseResponseError extends BaseResponse {
   schemaErrors?: SchemaErrors[];
   errors?: unknown;
+  data?: unknown;
 }
 
 export interface ErrorResponse {

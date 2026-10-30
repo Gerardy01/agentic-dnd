@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { campaignApi } from '@/api';
 import useNotification from '@/hooks/global/useNotification';
 import useStaticModal from '@/hooks/global/useStaticModal';
 import useTokenStore from '@/stores/useTokenStore';
-import { calculateCampaignProgressPercent, calculateCampaignSubProgressPercent } from '@/utils/utility';
-import type { CampaignDataReturn, CampaignSSEEvent, CampaignSuccessParameter } from '@/models/campaignInterfaces';
+import { calculateCampaignProgressPercent, calculateCampaignSubProgressPercent, getActiveGenerationFromConflict } from '@/utils/utility';
+import type { ActiveGenerationReturn, CampaignDataReturn, CampaignSSEEvent, CampaignSuccessParameter } from '@/models/campaignInterfaces';
 
 export const CAMPAIGN_MODULE_KEYS = [
   'world',
@@ -29,6 +30,8 @@ export default function useCampaignContinuation(
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [successParameter, setSuccessParameter] = useState<CampaignSuccessParameter>(initialSuccessParameter);
+  // Another generation of the account that blocks this campaign from being continued
+  const [blockingGeneration, setBlockingGeneration] = useState<ActiveGenerationReturn | null>(null);
 
   // SSE Progress state
   const [progressStep, setProgressStep] = useState<string>('');
@@ -40,6 +43,7 @@ export default function useCampaignContinuation(
 
   const eventSourceRef = useRef<EventSource | null>(null);
 
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const { successNotification } = useNotification();
   const { serverErrorModal, errorModal } = useStaticModal();
@@ -128,7 +132,7 @@ export default function useCampaignContinuation(
     };
   }, [t, successNotification, onSuccess]);
 
-  const continueCampaign = useCallback(async () => {
+  const startProgressDisplay = useCallback(() => {
     setLoading(true);
     setErrorMsg('');
     setProgressStep(t('campaigns.progressInitial'));
@@ -136,17 +140,59 @@ export default function useCampaignContinuation(
     setProgressPercent(3);
     setProgressSubPercent(0);
     setProgressCurrent(0);
+  }, [t]);
+
+  /**
+   * Only one generation may run per account. When it belongs to this campaign, follow its progress;
+   * otherwise block continuing here and point to the one that is running.
+   */
+  const followActiveGeneration = useCallback((active: ActiveGenerationReturn) => {
+    if (active.campaignId === campaignId) {
+      startProgressDisplay();
+      subscribeToSSE(active.processId);
+      return;
+    }
+
+    setBlockingGeneration(active);
+  }, [campaignId, startProgressDisplay, subscribeToSSE]);
+
+  // Picks a running generation back up after the page was closed or refreshed
+  useEffect(() => {
+    const resumeActiveGeneration = async () => {
+      const [err, active] = await campaignApi.getActiveProcess();
+      if (err || !active) return;
+
+      followActiveGeneration(active);
+    };
+
+    resumeActiveGeneration();
+    // Runs once on mount; followActiveGeneration changes with every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleGoToBlockingGeneration = useCallback(() => {
+    if (!blockingGeneration) return;
+
+    navigate(blockingGeneration.campaignId !== null ? `/campaigns/${blockingGeneration.campaignId}` : '/campaigns/new');
+  }, [blockingGeneration, navigate]);
+
+  const continueCampaign = useCallback(async () => {
+    startProgressDisplay();
 
     try {
-      const [err, data] = await campaignApi.continueCampaign(campaignId, {
-        successParameter,
-      });
+      const [err, data] = await campaignApi.continueCampaign(campaignId);
 
       if (err) {
         setLoading(false);
         setProgressStep('');
         setProgressSubStep('');
         setProgressPercent(0);
+
+        const activeGeneration = getActiveGenerationFromConflict(err);
+        if (activeGeneration) {
+          followActiveGeneration(activeGeneration);
+          return;
+        }
 
         if (err.status === 400 || err.status === 422) {
           setErrorMsg(err.response?.data?.message || 'Invalid parameters for campaign continuation');
@@ -172,7 +218,7 @@ export default function useCampaignContinuation(
       setProgressPercent(0);
       errorModal('Campaign Continuation Disturbance', t('global.serverError'));
     }
-  }, [campaignId, successParameter, t, subscribeToSSE, serverErrorModal, errorModal]);
+  }, [campaignId, t, startProgressDisplay, followActiveGeneration, subscribeToSSE, serverErrorModal, errorModal]);
 
   const isAllSuccess = CAMPAIGN_MODULE_KEYS.every((mod) => successParameter[mod] === true);
   const firstFailedModule = CAMPAIGN_MODULE_KEYS.find((mod) => !successParameter[mod]);
@@ -189,6 +235,8 @@ export default function useCampaignContinuation(
     successParameter,
     isAllSuccess,
     firstFailedModule,
+    blockingGeneration,
     continueCampaign,
+    handleGoToBlockingGeneration,
   };
 }

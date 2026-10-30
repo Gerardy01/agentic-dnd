@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Faction } from '@/models';
+import { IFactionRepository } from '@/repositories/faction.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
@@ -11,6 +12,7 @@ import {
   FactionListAIResponse,
   FactionDetailAIResponse,
   FactionDataReturn,
+  CreateFactionRecord,
 } from '@/interfaces/IFaction';
 
 // ==========================================
@@ -55,7 +57,10 @@ export interface IFactionService {
 export class FactionService implements IFactionService {
   private logger = new LoggerService('FactionService');
 
-  constructor(private aiProvider: IAIProvider) { }
+  constructor(
+    private factionRepository: IFactionRepository,
+    private aiProvider: IAIProvider
+  ) { }
 
   // ------------------------------------------
   // Prompt methods (content to be filled later)
@@ -189,16 +194,7 @@ export class FactionService implements IFactionService {
 
 
   async create(data: CreateFactionDTO, campaignId: number, transaction?: Transaction): Promise<FactionDataReturn> {
-    const faction = await Faction.create(
-      {
-        campaign_id: campaignId,
-        name: data.name,
-        description: data.description ?? null,
-        reputation: data.reputation ?? 'neutral',
-        influence: data.influence ?? 50,
-      },
-      { transaction: transaction ?? undefined }
-    );
+    const faction = await this.factionRepository.create(this.toRecord(data, campaignId), transaction);
 
     return this.toReturn(faction);
   }
@@ -206,31 +202,32 @@ export class FactionService implements IFactionService {
   async createBulk(data: CreateFactionDTO[], campaignId: number, transaction?: Transaction): Promise<FactionDataReturn[]> {
     if (data.length === 0) return [];
 
-    const factions = await Faction.bulkCreate(
-      data.map(d => ({
-        campaign_id: campaignId,
-        name: d.name,
-        description: d.description ?? null,
-        reputation: d.reputation ?? 'neutral',
-        influence: d.influence ?? 50,
-      })),
-      { transaction: transaction ?? undefined, returning: true }
+    const factions = await this.factionRepository.bulkCreate(
+      data.map((factionData) => this.toRecord(factionData, campaignId)),
+      transaction
     );
 
     return factions.map(f => this.toReturn(f));
   }
 
   async countByCampaignId(campaignId: number): Promise<number> {
-    return Faction.count({ where: { campaign_id: campaignId } });
+    return await this.factionRepository.countByCampaignId(campaignId);
   }
 
   async getByCampaignId(campaignId: number): Promise<FactionDataReturn[]> {
-    const factions = await Faction.findAll({
-      where: { campaign_id: campaignId },
-      order: [['created_at', 'ASC']],
-    });
+    const factions = await this.factionRepository.findAllByCampaignId(campaignId);
 
     return factions.map((faction) => this.toReturn(faction));
+  }
+
+  private toRecord(data: CreateFactionDTO, campaignId: number): CreateFactionRecord {
+    return {
+      campaign_id: campaignId,
+      name: data.name,
+      description: data.description ?? null,
+      reputation: data.reputation ?? 'neutral',
+      influence: data.influence ?? 50,
+    };
   }
 
   private toReturn(faction: Faction): FactionDataReturn {

@@ -1,5 +1,6 @@
 import { Transaction } from 'sequelize';
-import { Campaign, CampaignGameState } from '@/models';
+import { ICampaignRepository } from '@/repositories/campaign.repository';
+import { ICampaignGameStateRepository } from '@/repositories/campaignGameState.repository';
 import { DataNotFound } from '@/utils/exceptions';
 import { CampaignModeEnum } from '@/utils/enums';
 import { ICryptProvider } from '@/provider/cryptProvider';
@@ -20,21 +21,25 @@ export interface ICampaignService {
 }
 
 export class CampaignService implements ICampaignService {
-  constructor(private cryptProvider: ICryptProvider) {}
+  constructor(
+    private campaignRepository: ICampaignRepository,
+    private campaignGameStateRepository: ICampaignGameStateRepository,
+    private cryptProvider: ICryptProvider
+  ) {}
 
   generateProcessId(): string {
     return this.cryptProvider.randomUUID();
   }
 
   async create(data: CreateCampaignDTO, accountId: string, transaction?: Transaction): Promise<CampaignDataReturn> {
-    const campaign = await Campaign.create(
+    const campaign = await this.campaignRepository.create(
       {
         account_id: accountId,
         name: data.name,
         theme_prompt: data.themePrompt,
         language: data.language ?? 'en',
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
 
     return {
@@ -48,7 +53,7 @@ export class CampaignService implements ICampaignService {
   }
 
   async createGameState(data: CreateCampaignGameStateDTO, transaction?: Transaction): Promise<CampaignGameStateDataReturn> {
-    const gameState = await CampaignGameState.create(
+    const gameState = await this.campaignGameStateRepository.create(
       {
         campaign_id: data.campaignId,
         mode: data.mode ?? CampaignModeEnum.NARRATIVE,
@@ -60,7 +65,7 @@ export class CampaignService implements ICampaignService {
         chapter_summary: data.chapterSummary ?? null,
         position: data.position ?? null,
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
 
     return {
@@ -79,9 +84,7 @@ export class CampaignService implements ICampaignService {
   }
 
   async getById(campaignId: number, accountId: string): Promise<CampaignDataReturn> {
-    const campaign = await Campaign.findOne({
-      where: { id: campaignId, account_id: accountId },
-    });
+    const campaign = await this.campaignRepository.findOneById(campaignId, accountId);
 
     if (!campaign) {
       throw new DataNotFound('Campaign not found');
@@ -98,10 +101,7 @@ export class CampaignService implements ICampaignService {
   }
 
   async getCampaigns(accountId: string): Promise<CampaignDataReturn[]> {
-    const campaigns = await Campaign.findAll({
-      where: { account_id: accountId },
-      order: [['created_at', 'DESC']],
-    });
+    const campaigns = await this.campaignRepository.findAllByAccountId(accountId);
 
     return campaigns.map((campaign) => ({
       id: campaign.id,
@@ -114,15 +114,13 @@ export class CampaignService implements ICampaignService {
   }
 
   async deleteCampaign(campaignId: number, accountId: string): Promise<void> {
-    const campaign = await Campaign.findOne({
-      where: { id: campaignId, account_id: accountId },
-    });
+    const campaign = await this.campaignRepository.findOneById(campaignId, accountId);
 
     if (!campaign) {
       throw new DataNotFound('Campaign not found');
     }
 
-    await campaign.destroy();
+    await this.campaignRepository.delete(campaign);
   }
 }
 

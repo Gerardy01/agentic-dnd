@@ -30,3 +30,10 @@ export const CampaignLanguageEnum = {
 
 export type CampaignLanguageType = (typeof CampaignLanguageEnum)[keyof typeof CampaignLanguageEnum];
 
+
+export const GenerationTypeEnum = {
+  CREATE: 'create',
+  CONTINUE: 'continue',
+} as const;
+
+export type GenerationType = (typeof GenerationTypeEnum)[keyof typeof GenerationTypeEnum];

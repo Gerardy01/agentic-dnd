@@ -1,6 +1,12 @@
 import { z } from 'zod';
-import { Transaction, Op } from 'sequelize';
-import { World, Map, Area, POI, Lore, POINPC } from '@/models';
+import { Transaction } from 'sequelize';
+import { Area, POI } from '@/models';
+import { IWorldRepository } from '@/repositories/world.repository';
+import { IMapRepository } from '@/repositories/map.repository';
+import { IAreaRepository } from '@/repositories/area.repository';
+import { IPOIRepository } from '@/repositories/poi.repository';
+import { ILoreRepository } from '@/repositories/lore.repository';
+import { IPOINPCRepository } from '@/repositories/poiNpc.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
@@ -30,6 +36,7 @@ import {
   POIDataReturn,
   LoreDataReturn,
   AreaWithDetailsReturn,
+  CreateLoreRecord,
 } from '@/interfaces/IWorld';
 
 // ==========================================
@@ -204,6 +211,12 @@ export class WorldService implements IWorldService {
   private logger = new LoggerService('WorldService');
 
   constructor(
+    private worldRepository: IWorldRepository,
+    private mapRepository: IMapRepository,
+    private areaRepository: IAreaRepository,
+    private poiRepository: IPOIRepository,
+    private loreRepository: ILoreRepository,
+    private poiNpcRepository: IPOINPCRepository,
     private aiProvider: IAIProvider,
   ) { }
 
@@ -556,7 +569,7 @@ export class WorldService implements IWorldService {
       ctx.savedPOIs = savedPOIs;
 
       // -- Bulk insert Lore for those POIs --
-      const loresToCreate = [];
+      const loresToCreate: CreateLoreRecord[] = [];
       for (let i = 0; i < savedPOIs.length; i++) {
         const lore = ctx.poisToCreate[i].lore;
         if (!lore) continue;
@@ -571,7 +584,7 @@ export class WorldService implements IWorldService {
       }
 
       if (loresToCreate.length > 0) {
-        await Lore.bulkCreate(loresToCreate, { transaction: transaction ?? undefined });
+        await this.loreRepository.bulkCreate(loresToCreate, transaction);
         this.logger.success(`Saved ${loresToCreate.length} lore entries for POIs in bulk`);
       }
     }
@@ -586,14 +599,14 @@ export class WorldService implements IWorldService {
   // ------------------------------------------
 
   async createWorld(data: CreateWorldDTO, campaignId: number, transaction?: Transaction): Promise<WorldDataReturn> {
-    const world = await World.create(
+    const world = await this.worldRepository.create(
       {
         campaign_id: campaignId,
         name: data.name,
         description: data.description ?? null,
         currency_name: data.currencyName ?? 'Gold',
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
 
     return {
@@ -607,12 +620,12 @@ export class WorldService implements IWorldService {
   }
 
   async createMap(data: CreateMapDTO, worldId: number, transaction?: Transaction): Promise<MapDataReturn> {
-    const map = await Map.create(
+    const map = await this.mapRepository.create(
       {
         world_id: worldId,
         descriptive_overview: data.descriptiveOverview ?? null,
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
 
     return {
@@ -624,7 +637,7 @@ export class WorldService implements IWorldService {
   }
 
   async createArea(data: CreateAreaDTO, mapId: number, transaction?: Transaction): Promise<AreaDataReturn> {
-    const area = await Area.create(
+    const area = await this.areaRepository.create(
       {
         map_id: mapId,
         parent_area_id: data.parentAreaId ?? null,
@@ -637,7 +650,7 @@ export class WorldService implements IWorldService {
         descriptive_location: data.descriptiveLocation ?? null,
         factions: data.factions ?? [],
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
 
     return this.areaToReturn(area);
@@ -655,7 +668,7 @@ export class WorldService implements IWorldService {
   }
 
   async createPOI(data: CreatePOIDTO, transaction?: Transaction): Promise<POIDataReturn> {
-    const poi = await POI.create(
+    const poi = await this.poiRepository.create(
       {
         area_id: data.areaId,
         name: data.name,
@@ -664,7 +677,7 @@ export class WorldService implements IWorldService {
         descriptive_location: data.descriptiveLocation ?? null,
         map: data.map ?? null,
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
 
     return this.poiToReturn(poi);
@@ -673,7 +686,7 @@ export class WorldService implements IWorldService {
   async createPOIBulk(data: CreatePOIDTO[], transaction?: Transaction): Promise<POIDataReturn[]> {
     if (data.length === 0) return [];
 
-    const pois = await POI.bulkCreate(
+    const pois = await this.poiRepository.bulkCreate(
       data.map(d => ({
         area_id: d.areaId,
         name: d.name,
@@ -682,7 +695,7 @@ export class WorldService implements IWorldService {
         descriptive_location: d.descriptiveLocation ?? null,
         map: d.map ?? null,
       })),
-      { transaction: transaction ?? undefined, returning: true }
+      transaction
     );
 
     return pois.map(p => this.poiToReturn(p));
@@ -799,7 +812,7 @@ export class WorldService implements IWorldService {
     lore: { title: string; content: string },
     ctx: AreaExpansionContext
   ): Promise<void> {
-    await Lore.create(
+    await this.loreRepository.create(
       {
         campaign_id: ctx.campaignId,
         source_id: areaId,
@@ -807,7 +820,7 @@ export class WorldService implements IWorldService {
         title: lore.title,
         content: lore.content,
       },
-      { transaction: ctx.transaction ?? undefined }
+      ctx.transaction
     );
     this.logger.success(`[${ctx.nodeIndex}/${ctx.totalNodes}] Saved lore "${lore.title}" for area ID ${areaId}`);
   }
@@ -940,7 +953,7 @@ export class WorldService implements IWorldService {
     lore: { title: string; content: string },
     ctx: POIExpansionContext
   ): Promise<void> {
-    await Lore.create(
+    await this.loreRepository.create(
       {
         campaign_id: ctx.campaignId,
         source_id: poiId,
@@ -948,7 +961,7 @@ export class WorldService implements IWorldService {
         title: lore.title,
         content: lore.content,
       },
-      { transaction: ctx.transaction ?? undefined }
+      ctx.transaction
     );
     this.logger.success(`[POI ${ctx.poiIndex}] Saved lore "${lore.title}" for POI ID ${poiId}`);
   }
@@ -1001,13 +1014,7 @@ export class WorldService implements IWorldService {
       return [];
     }
 
-    const worlds = await World.findAll({
-      where: {
-        campaign_id: {
-          [Op.in]: campaignIds,
-        },
-      },
-    });
+    const worlds = await this.worldRepository.findAllByCampaignIds(campaignIds);
 
     return worlds.map((world) => ({
       id: world.id,
@@ -1020,48 +1027,24 @@ export class WorldService implements IWorldService {
   }
 
   async getAreasByCampaignId(campaignId: number): Promise<AreaWithDetailsReturn[]> {
-    const world = await World.findOne({
-      where: { campaign_id: campaignId },
-    });
+    const world = await this.worldRepository.findOneByCampaignId(campaignId);
 
     if (!world) {
       return [];
     }
 
-    const map = await Map.findOne({
-      where: { world_id: world.id },
-    });
+    const map = await this.mapRepository.findOneByWorldId(world.id);
 
     if (!map) {
       return [];
     }
 
-    const areas = await Area.findAll({
-      where: { map_id: map.id },
-      include: [
-        {
-          model: POI,
-          as: 'pois',
-        },
-      ],
-      order: [
-        ['depth', 'ASC'],
-        ['id', 'ASC'],
-      ],
-    });
+    const areas = await this.areaRepository.findAllByMapIdWithPois(map.id);
 
     const areaIds = areas.map((area) => area.id);
 
     const lores = areaIds.length > 0
-      ? await Lore.findAll({
-        where: {
-          campaign_id: campaignId,
-          source_type: 'area',
-          source_id: {
-            [Op.in]: areaIds,
-          },
-        },
-      })
+      ? await this.loreRepository.findAllByCampaignIdAndSource(campaignId, 'area', areaIds)
       : [];
 
     const loreMap = new globalThis.Map<number, LoreDataReturn>();
@@ -1121,30 +1104,30 @@ export class WorldService implements IWorldService {
   }
 
   async linkNpcToPOI(npcId: number, poiId: number, position?: string | null, transaction?: Transaction): Promise<void> {
-    await POINPC.create(
+    await this.poiNpcRepository.create(
       {
         npc_id: npcId,
         poi_id: poiId,
         position: position ?? null,
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
   }
 
   async linkNpcsToPOIs(links: { npcId: number; poiId: number; position?: string | null }[], transaction?: Transaction): Promise<void> {
     if (links.length === 0) return;
-    await POINPC.bulkCreate(
+    await this.poiNpcRepository.bulkCreate(
       links.map((link) => ({
         npc_id: link.npcId,
         poi_id: link.poiId,
         position: link.position ?? null,
       })),
-      { transaction: transaction ?? undefined }
+      transaction
     );
   }
 
   async getWorldByCampaignId(campaignId: number): Promise<WorldDataReturn | null> {
-    const world = await World.findOne({ where: { campaign_id: campaignId } });
+    const world = await this.worldRepository.findOneByCampaignId(campaignId);
     if (!world) return null;
     return {
       id: world.id,
@@ -1157,7 +1140,7 @@ export class WorldService implements IWorldService {
   }
 
   async getMapByWorldId(worldId: number): Promise<MapDataReturn | null> {
-    const map = await Map.findOne({ where: { world_id: worldId } });
+    const map = await this.mapRepository.findOneByWorldId(worldId);
     if (!map) return null;
     return {
       id: map.id,
@@ -1168,33 +1151,27 @@ export class WorldService implements IWorldService {
   }
 
   async getAreasByMapId(mapId: number): Promise<AreaDataReturn[]> {
-    const areas = await Area.findAll({
-      where: { map_id: mapId },
-      order: [['depth', 'ASC'], ['id', 'ASC']],
-    });
+    const areas = await this.areaRepository.findAllByMapId(mapId);
     return areas.map((a) => this.areaToReturn(a));
   }
 
   async countAreasAndPOIsByCampaignId(campaignId: number): Promise<{ areas: number; pois: number }> {
-    const world = await World.findOne({ where: { campaign_id: campaignId }, attributes: ['id'] });
+    const world = await this.worldRepository.findOneIdByCampaignId(campaignId);
     if (!world) return { areas: 0, pois: 0 };
 
-    const map = await Map.findOne({ where: { world_id: world.id }, attributes: ['id'] });
+    const map = await this.mapRepository.findOneIdByWorldId(world.id);
     if (!map) return { areas: 0, pois: 0 };
 
-    const areas = await Area.findAll({ where: { map_id: map.id }, attributes: ['id'] });
+    const areas = await this.areaRepository.findAllIdsByMapId(map.id);
     if (areas.length === 0) return { areas: 0, pois: 0 };
 
-    const pois = await POI.count({ where: { area_id: { [Op.in]: areas.map((area) => area.id) } } });
+    const pois = await this.poiRepository.countByAreaIds(areas.map((area) => area.id));
     return { areas: areas.length, pois };
   }
 
   async getPOIsByAreaIds(areaIds: number[]): Promise<POIDataReturn[]> {
     if (areaIds.length === 0) return [];
-    const pois = await POI.findAll({
-      where: { area_id: { [Op.in]: areaIds } },
-      order: [['id', 'ASC']],
-    });
+    const pois = await this.poiRepository.findAllByAreaIds(areaIds);
     return pois.map((p) => this.poiToReturn(p));
   }
 }

@@ -65,3 +65,16 @@ export type RaceDetailAIResponse = {
   languages: string[];
   traits: RaceTrait[];
 };
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateRaceRecord = {
+  campaign_id: number;
+  name: string;
+  description: string | null;
+  speed: number;
+  languages: string[];
+  traits: RaceTrait[];
+};

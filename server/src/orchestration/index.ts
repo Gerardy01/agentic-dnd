@@ -19,6 +19,7 @@ import {
   itemService,
   spellService,
   questService,
+  generationTrackerService,
 } from '@/services';
 import { bcryptHashProvider } from '@/provider';
 
@@ -42,7 +43,8 @@ export const campaignOrchestration = new CampaignOrchestration(
   npcService,
   itemService,
   spellService,
-  questService
+  questService,
+  generationTrackerService
 );
 
 export const factionOrchestration = new FactionOrchestration(

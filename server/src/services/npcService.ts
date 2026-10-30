@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { NPC, NPCCombatProfile, Race, POINPC, POI } from '@/models';
+import { INpcRepository } from '@/repositories/npc.repository';
+import { INpcCombatProfileRepository } from '@/repositories/npcCombatProfile.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
@@ -17,6 +19,8 @@ import {
   CreateNpcCombatProfileDTO,
   NpcCombatProfileAIResponse,
   NpcCombatProfileDataReturn,
+  CreateNpcRecord,
+  CreateNpcCombatProfileRecord,
 } from '@/interfaces/INpc';
 
 type NpcWithAssociations = NPC & {
@@ -158,7 +162,11 @@ export interface INpcService {
 export class NpcService implements INpcService {
   private logger = new LoggerService('NpcService');
 
-  constructor(private aiProvider: IAIProvider) {}
+  constructor(
+    private npcRepository: INpcRepository,
+    private npcCombatProfileRepository: INpcCombatProfileRepository,
+    private aiProvider: IAIProvider
+  ) {}
 
   // ------------------------------------------
   // Prompt methods
@@ -383,23 +391,7 @@ export class NpcService implements INpcService {
   // ------------------------------------------
 
   async create(data: CreateNpcDTO, campaignId: number, transaction?: Transaction): Promise<NpcDataReturn> {
-    const npc = await NPC.create(
-      {
-        campaign_id: campaignId,
-        race_id: data.raceId ?? null,
-        name: data.name,
-        alignment: data.alignment ?? null,
-        appearance: data.appearance ?? null,
-        personality: data.personality ?? null,
-        backstory: data.backstory ?? null,
-        mannerism: data.mannerism ?? null,
-        memory: data.memory ?? [],
-        npc_relationship: data.npcRelationship ?? [],
-        player_relationship: data.playerRelationship ?? [],
-        is_companion: data.isCompanion ?? false,
-      },
-      { transaction: transaction ?? undefined }
-    );
+    const npc = await this.npcRepository.create(this.toRecord(data, campaignId), transaction);
 
     return this.toReturn(npc);
   }
@@ -407,22 +399,9 @@ export class NpcService implements INpcService {
   async createBulk(data: CreateNpcDTO[], campaignId: number, transaction?: Transaction): Promise<NpcDataReturn[]> {
     if (data.length === 0) return [];
 
-    const npcs = await NPC.bulkCreate(
-      data.map((d) => ({
-        campaign_id: campaignId,
-        race_id: d.raceId ?? null,
-        name: d.name,
-        alignment: d.alignment ?? null,
-        appearance: d.appearance ?? null,
-        personality: d.personality ?? null,
-        backstory: d.backstory ?? null,
-        mannerism: d.mannerism ?? null,
-        memory: d.memory ?? [],
-        npc_relationship: d.npcRelationship ?? [],
-        player_relationship: d.playerRelationship ?? [],
-        is_companion: d.isCompanion ?? false,
-      })),
-      { transaction: transaction ?? undefined, returning: true }
+    const npcs = await this.npcRepository.bulkCreate(
+      data.map((npcData) => this.toRecord(npcData, campaignId)),
+      transaction
     );
 
     return npcs.map((n) => this.toReturn(n));
@@ -432,19 +411,7 @@ export class NpcService implements INpcService {
     data: CreateNpcCombatProfileDTO,
     transaction?: Transaction
   ): Promise<NpcCombatProfileDataReturn> {
-    const profile = await NPCCombatProfile.create(
-      {
-        npc_id: data.npcId,
-        ac: data.ac,
-        max_hp: data.maxHp,
-        hp: data.hp,
-        stat: data.stat,
-        speed: data.speed,
-        actions: data.actions,
-        cr_equivalent: data.crEquivalent,
-      },
-      { transaction: transaction ?? undefined }
-    );
+    const profile = await this.npcCombatProfileRepository.create(this.toCombatProfileRecord(data), transaction);
 
     return this.toCombatProfileReturn(profile);
   }
@@ -455,21 +422,42 @@ export class NpcService implements INpcService {
   ): Promise<NpcCombatProfileDataReturn[]> {
     if (data.length === 0) return [];
 
-    const profiles = await NPCCombatProfile.bulkCreate(
-      data.map((d) => ({
-        npc_id: d.npcId,
-        ac: d.ac,
-        max_hp: d.maxHp,
-        hp: d.hp,
-        stat: d.stat,
-        speed: d.speed,
-        actions: d.actions,
-        cr_equivalent: d.crEquivalent,
-      })),
-      { transaction: transaction ?? undefined, returning: true }
+    const profiles = await this.npcCombatProfileRepository.bulkCreate(
+      data.map((profileData) => this.toCombatProfileRecord(profileData)),
+      transaction
     );
 
     return profiles.map((p) => this.toCombatProfileReturn(p));
+  }
+
+  private toRecord(data: CreateNpcDTO, campaignId: number): CreateNpcRecord {
+    return {
+      campaign_id: campaignId,
+      race_id: data.raceId ?? null,
+      name: data.name,
+      alignment: data.alignment ?? null,
+      appearance: data.appearance ?? null,
+      personality: data.personality ?? null,
+      backstory: data.backstory ?? null,
+      mannerism: data.mannerism ?? null,
+      memory: data.memory ?? [],
+      npc_relationship: data.npcRelationship ?? [],
+      player_relationship: data.playerRelationship ?? [],
+      is_companion: data.isCompanion ?? false,
+    };
+  }
+
+  private toCombatProfileRecord(data: CreateNpcCombatProfileDTO): CreateNpcCombatProfileRecord {
+    return {
+      npc_id: data.npcId,
+      ac: data.ac,
+      max_hp: data.maxHp,
+      hp: data.hp,
+      stat: data.stat,
+      speed: data.speed,
+      actions: data.actions,
+      cr_equivalent: data.crEquivalent,
+    };
   }
 
   private toReturn(npc: NPC): NpcDataReturn {
@@ -507,23 +495,11 @@ export class NpcService implements INpcService {
   }
 
   async countByCampaignId(campaignId: number): Promise<number> {
-    return NPC.count({ where: { campaign_id: campaignId } });
+    return await this.npcRepository.countByCampaignId(campaignId);
   }
 
   async getByCampaignId(campaignId: number): Promise<NpcWithDetailsReturn[]> {
-    const npcs = await NPC.findAll({
-      where: { campaign_id: campaignId },
-      include: [
-        { model: Race, as: 'race', attributes: ['id', 'name'] },
-        { model: NPCCombatProfile, as: 'combatProfile' },
-        {
-          model: POINPC,
-          as: 'poiNpcs',
-          include: [{ model: POI, as: 'poi', attributes: ['id', 'name'] }],
-        },
-      ],
-      order: [['created_at', 'ASC']],
-    });
+    const npcs = await this.npcRepository.findAllByCampaignIdWithDetails(campaignId);
 
     return (npcs as NpcWithAssociations[]).map((npc) => {
       const base = this.toReturn(npc);

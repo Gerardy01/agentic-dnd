@@ -1,11 +1,9 @@
+import type { GenerationType } from '@/utils/enums';
+
 export interface CreateCampaignDTO {
   name: string;
   themePrompt: string;
   language?: string;
-}
-
-export interface ContinueCampaignDTO {
-  successParameter: CampaignSuccessParameter;
 }
 
 export type CampaignSuccessParameter = {
@@ -64,6 +62,14 @@ export type CampaignCountsReturn = {
 
 export type InitiateCampaignReturn = {
   processId: string;
+};
+
+export type ActiveGenerationReturn = {
+  processId: string;
+  type: GenerationType;
+  /** Null while a create generation has not committed its campaign yet */
+  campaignId: number | null;
+  startedAt: string;
 };
 
 export interface CampaignSSESubProgress {

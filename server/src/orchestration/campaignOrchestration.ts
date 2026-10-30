@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import sequelize from '@/config/database';
-import { CampaignCountsReturn, CampaignDataReturn, CampaignListReturn, CampaignSuccessParameter } from '@/interfaces/ICampaign';
+import { ActiveGenerationReturn, CampaignCountsReturn, CampaignDataReturn, CampaignListReturn, CampaignSuccessParameter } from '@/interfaces/ICampaign';
 import { ICampaignService } from '@/services/campaignService';
 import { IFactionService } from '@/services/factionService';
 import { IWorldService } from '@/services/worldService';
@@ -10,10 +10,11 @@ import { INpcService } from '@/services/npcService';
 import { IItemService } from '@/services/itemService';
 import { ISpellService } from '@/services/spellService';
 import { IQuestService } from '@/services/questService';
+import { IGenerationTrackerService } from '@/services/generationTrackerService';
 import { LoggerService } from '@/services/loggerService';
 import { sseManager } from '@/utils/sseManager';
 
-import { CampaignModeEnum } from '@/utils/enums';
+import { CampaignModeEnum, GenerationTypeEnum } from '@/utils/enums';
 import { DataNotFound } from '@/utils/exceptions';
 import { WorldDataReturn, MapDataReturn, AreaDataReturn, POIDataReturn } from '@/interfaces/IWorld';
 import { FactionDataReturn } from '@/interfaces/IFaction';
@@ -39,18 +40,20 @@ export interface ICampaignOrchestration {
 
   initiateCampaignContinuation(
     campaignId: number,
-    accountId: string,
-    successParameter: CampaignSuccessParameter
-  ): { processId: string };
+    accountId: string
+  ): Promise<{ processId: string }>;
 
   streamProgress(processId: string, accountId: string, res: Response): boolean;
+
+  getActiveGeneration(accountId: string): ActiveGenerationReturn | null;
 
   createCampaign(
     name: string,
     themePrompt: string,
     language: string,
     accountId: string,
-    onProgress?: CampaignProgressCallback
+    onProgress?: CampaignProgressCallback,
+    onCampaignCreated?: (campaignId: number) => void
   ): Promise<CampaignDataReturn>;
 
   continueCampaign(
@@ -79,11 +82,14 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     private itemService: IItemService,
     private spellService: ISpellService,
     private questService: IQuestService,
+    private generationTrackerService: IGenerationTrackerService,
   ) { }
 
   /**
    * Initiates campaign generation in background and registers an SSE channel.
    * Uses campaignService to generate the unique processId via ICryptProvider.
+   * Only one generation may run per account.
+   * @throws GenerationInProgress when the account already has a running generation
    */
   initiateCampaignCreation(
     name: string,
@@ -93,55 +99,105 @@ export class CampaignOrchestration implements ICampaignOrchestration {
   ): { processId: string } {
     const processId = this.campaignService.generateProcessId();
 
+    this.generationTrackerService.start(accountId, {
+      processId,
+      type: GenerationTypeEnum.CREATE,
+      campaignId: null,
+    });
     sseManager.initChannel(processId, accountId);
 
-    this.createCampaign(
-      name,
-      themePrompt,
-      language,
+    this.runGeneration(
+      processId,
       accountId,
-      (step, message, current, total, sub) => {
-        sseManager.emitStep(processId, { step, message, current, total, sub });
-      }
-    )
-      .then((campaign) => {
-        sseManager.emitComplete(processId, campaign);
-      })
-      .catch((err) => {
-        sseManager.emitError(processId, err?.message || 'Campaign creation failed');
-      });
+      () =>
+        this.createCampaign(
+          name,
+          themePrompt,
+          language,
+          accountId,
+          (step, message, current, total, sub) => {
+            sseManager.emitStep(processId, { step, message, current, total, sub });
+          },
+          (campaignId) => this.generationTrackerService.attachCampaignId(accountId, processId, campaignId)
+        ),
+      'Campaign creation failed'
+    );
 
     return { processId };
   }
 
   /**
    * Initiates campaign generation continuation in background and registers an SSE channel.
+   * The modules left to generate are derived from the DB, never from the client, so a stale page
+   * cannot make the server regenerate modules that already exist.
+   * @throws GenerationInProgress when the account already has a running generation
    */
-  initiateCampaignContinuation(
+  async initiateCampaignContinuation(
     campaignId: number,
-    accountId: string,
-    successParameter: CampaignSuccessParameter
-  ): { processId: string } {
+    accountId: string
+  ): Promise<{ processId: string }> {
     const processId = this.campaignService.generateProcessId();
 
+    // Claim the slot before any await, so the progress below is derived while nothing else can run
+    this.generationTrackerService.start(accountId, {
+      processId,
+      type: GenerationTypeEnum.CONTINUE,
+      campaignId,
+    });
     sseManager.initChannel(processId, accountId);
 
-    this.continueCampaign(
-      campaignId,
+    let successParameter: CampaignSuccessParameter;
+    try {
+      const campaign = await this.campaignService.getById(campaignId, accountId);
+      const worlds = await this.worldService.getWorldsByCampaignIds([campaign.id]);
+      successParameter = await this.calculateSuccessParameter(campaignId, worlds[0]);
+    } catch (error) {
+      this.generationTrackerService.finish(accountId, processId);
+      sseManager.closeChannel(processId);
+      throw error;
+    }
+
+    this.runGeneration(
+      processId,
       accountId,
-      successParameter,
-      (step, message, current, total, sub) => {
-        sseManager.emitStep(processId, { step, message, current, total, sub });
-      }
-    )
-      .then((campaign) => {
-        sseManager.emitComplete(processId, campaign);
-      })
-      .catch((err) => {
-        sseManager.emitError(processId, err?.message || 'Campaign continuation failed');
-      });
+      () =>
+        this.continueCampaign(
+          campaignId,
+          accountId,
+          successParameter,
+          (step, message, current, total, sub) => {
+            sseManager.emitStep(processId, { step, message, current, total, sub });
+          }
+        ),
+      'Campaign continuation failed'
+    );
 
     return { processId };
+  }
+
+  getActiveGeneration(accountId: string): ActiveGenerationReturn | null {
+    return this.generationTrackerService.getActive(accountId);
+  }
+
+  /**
+   * Runs a generation detached from the HTTP request, then frees the account's slot
+   * (before the final event, so a client reacting to it can immediately start another one).
+   */
+  private runGeneration(
+    processId: string,
+    accountId: string,
+    generate: () => Promise<CampaignDataReturn>,
+    fallbackErrorMessage: string
+  ): void {
+    generate()
+      .then((campaign) => {
+        this.generationTrackerService.finish(accountId, processId);
+        sseManager.emitComplete(processId, campaign);
+      })
+      .catch((error: unknown) => {
+        this.generationTrackerService.finish(accountId, processId);
+        sseManager.emitError(processId, error instanceof Error ? error.message : fallbackErrorMessage);
+      });
   }
 
   /**
@@ -175,7 +231,8 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     themePrompt: string,
     language: string,
     accountId: string,
-    onProgress?: CampaignProgressCallback
+    onProgress?: CampaignProgressCallback,
+    onCampaignCreated?: (campaignId: number) => void
   ): Promise<CampaignDataReturn> {
     this.logger.info(`Starting campaign creation for: "${name}"`);
     this.logger.info(`Theme Prompt: "${themePrompt}"`);
@@ -244,6 +301,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
 
       await transaction.commit();
       successParameter.world = true;
+      onCampaignCreated?.(campaign.id);
       this.logger.success('Core campaign, game state, and world committed successfully');
     } catch (error) {
       await transaction.rollback();

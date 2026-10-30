@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Race } from '@/models';
+import { IRaceRepository } from '@/repositories/race.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
@@ -11,6 +12,7 @@ import {
   RaceDataReturn,
   RaceBriefListAIResponse,
   RaceDetailAIResponse,
+  CreateRaceRecord,
 } from '@/interfaces/IRace';
 
 // ==========================================
@@ -62,7 +64,10 @@ export interface IRaceService {
 export class RaceService implements IRaceService {
   private logger = new LoggerService('RaceService');
 
-  constructor(private aiProvider: IAIProvider) {}
+  constructor(
+    private raceRepository: IRaceRepository,
+    private aiProvider: IAIProvider
+  ) {}
 
   // ------------------------------------------
   // Prompt methods
@@ -186,17 +191,7 @@ export class RaceService implements IRaceService {
   // ------------------------------------------
 
   async create(data: CreateRaceDTO, campaignId: number, transaction?: Transaction): Promise<RaceDataReturn> {
-    const race = await Race.create(
-      {
-        campaign_id: campaignId,
-        name: data.name,
-        description: data.description ?? null,
-        speed: data.speed ?? 30,
-        languages: data.languages ?? [],
-        traits: data.traits ?? [],
-      },
-      { transaction: transaction ?? undefined }
-    );
+    const race = await this.raceRepository.create(this.toRecord(data, campaignId), transaction);
 
     return this.toReturn(race);
   }
@@ -204,32 +199,33 @@ export class RaceService implements IRaceService {
   async createBulk(data: CreateRaceDTO[], campaignId: number, transaction?: Transaction): Promise<RaceDataReturn[]> {
     if (data.length === 0) return [];
 
-    const races = await Race.bulkCreate(
-      data.map(d => ({
-        campaign_id: campaignId,
-        name: d.name,
-        description: d.description ?? null,
-        speed: d.speed ?? 30,
-        languages: d.languages ?? [],
-        traits: d.traits ?? [],
-      })),
-      { transaction: transaction ?? undefined, returning: true }
+    const races = await this.raceRepository.bulkCreate(
+      data.map((raceData) => this.toRecord(raceData, campaignId)),
+      transaction
     );
 
     return races.map(r => this.toReturn(r));
   }
 
   async countByCampaignId(campaignId: number): Promise<number> {
-    return Race.count({ where: { campaign_id: campaignId } });
+    return await this.raceRepository.countByCampaignId(campaignId);
   }
 
   async getByCampaignId(campaignId: number): Promise<RaceDataReturn[]> {
-    const races = await Race.findAll({
-      where: { campaign_id: campaignId },
-      order: [['created_at', 'ASC']],
-    });
+    const races = await this.raceRepository.findAllByCampaignId(campaignId);
 
     return races.map((race) => this.toReturn(race));
+  }
+
+  private toRecord(data: CreateRaceDTO, campaignId: number): CreateRaceRecord {
+    return {
+      campaign_id: campaignId,
+      name: data.name,
+      description: data.description ?? null,
+      speed: data.speed ?? 30,
+      languages: data.languages ?? [],
+      traits: data.traits ?? [],
+    };
   }
 
   private toReturn(race: Race): RaceDataReturn {

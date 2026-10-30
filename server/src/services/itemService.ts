@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Item } from '@/models';
+import { IItemRepository } from '@/repositories/item.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
@@ -11,6 +12,7 @@ import {
   ItemBriefListAIResponse,
   ItemDetailAIResponse,
   ItemDataReturn,
+  CreateItemRecord,
 } from '@/interfaces/IItem';
 
 // ==========================================
@@ -97,7 +99,10 @@ export interface IItemService {
 export class ItemService implements IItemService {
   private logger = new LoggerService('ItemService');
 
-  constructor(private aiProvider: IAIProvider) {}
+  constructor(
+    private itemRepository: IItemRepository,
+    private aiProvider: IAIProvider
+  ) {}
 
   // ------------------------------------------
   // Prompt methods
@@ -244,26 +249,7 @@ export class ItemService implements IItemService {
   // ------------------------------------------
 
   async create(data: CreateItemDTO, campaignId: number, transaction?: Transaction): Promise<ItemDataReturn> {
-    const item = await Item.create(
-      {
-        campaign_id: campaignId,
-        name: data.name,
-        slug: data.slug,
-        description: data.description ?? null,
-        appearance: data.appearance ?? null,
-        type: data.type,
-        category: data.category ?? null,
-        rarity: data.rarity ?? null,
-        equip_slot: data.equipSlot ?? null,
-        cost: data.cost ?? 0,
-        weight: data.weight ?? 0,
-        weapon_properties: data.weaponProperties ?? null,
-        armor_properties: data.armorProperties ?? null,
-        flat_bonus: data.flatBonus ?? null,
-        override_bonus: data.overrideBonus ?? null,
-      },
-      { transaction: transaction ?? undefined }
-    );
+    const item = await this.itemRepository.create(this.toRecord(data, campaignId), transaction);
 
     return this.toReturn(item);
   }
@@ -271,41 +257,42 @@ export class ItemService implements IItemService {
   async createBulk(data: CreateItemDTO[], campaignId: number, transaction?: Transaction): Promise<ItemDataReturn[]> {
     if (data.length === 0) return [];
 
-    const items = await Item.bulkCreate(
-      data.map((d) => ({
-        campaign_id: campaignId,
-        name: d.name,
-        slug: d.slug,
-        description: d.description ?? null,
-        appearance: d.appearance ?? null,
-        type: d.type,
-        category: d.category ?? null,
-        rarity: d.rarity ?? null,
-        equip_slot: d.equipSlot ?? null,
-        cost: d.cost ?? 0,
-        weight: d.weight ?? 0,
-        weapon_properties: d.weaponProperties ?? null,
-        armor_properties: d.armorProperties ?? null,
-        flat_bonus: d.flatBonus ?? null,
-        override_bonus: d.overrideBonus ?? null,
-      })),
-      { transaction: transaction ?? undefined, returning: true }
+    const items = await this.itemRepository.bulkCreate(
+      data.map((itemData) => this.toRecord(itemData, campaignId)),
+      transaction
     );
 
     return items.map((item) => this.toReturn(item));
   }
 
   async countByCampaignId(campaignId: number): Promise<number> {
-    return Item.count({ where: { campaign_id: campaignId } });
+    return await this.itemRepository.countByCampaignId(campaignId);
   }
 
   async getByCampaignId(campaignId: number): Promise<ItemDataReturn[]> {
-    const items = await Item.findAll({
-      where: { campaign_id: campaignId },
-      order: [['created_at', 'ASC']],
-    });
+    const items = await this.itemRepository.findAllByCampaignId(campaignId);
 
     return items.map((item) => this.toReturn(item));
+  }
+
+  private toRecord(data: CreateItemDTO, campaignId: number): CreateItemRecord {
+    return {
+      campaign_id: campaignId,
+      name: data.name,
+      slug: data.slug,
+      description: data.description ?? null,
+      appearance: data.appearance ?? null,
+      type: data.type,
+      category: data.category ?? null,
+      rarity: data.rarity ?? null,
+      equip_slot: data.equipSlot ?? null,
+      cost: data.cost ?? 0,
+      weight: data.weight ?? 0,
+      weapon_properties: data.weaponProperties ?? null,
+      armor_properties: data.armorProperties ?? null,
+      flat_bonus: data.flatBonus ?? null,
+      override_bonus: data.overrideBonus ?? null,
+    };
   }
 
   private toReturn(item: Item): ItemDataReturn {

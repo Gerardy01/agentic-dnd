@@ -61,7 +61,7 @@ export class OpenAIProvider implements IAIProvider {
   async chatJSON<T = unknown>(messages: AIChatMessage[], options?: AIChatOptions): Promise<T> {
     const response = await this.client.chat.completions.create({
       model: options?.model ?? this.defaultModel,
-      temperature: options?.temperature ?? 0.8,
+      temperature: options?.temperature ?? 1,
       max_tokens: options?.maxTokens,
       response_format: { type: 'json_object' },
       messages,

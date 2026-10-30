@@ -237,3 +237,55 @@ export type AreaWithDetailsReturn = AreaDataReturn & {
 
 export type AreaWithPOIReturn = AreaWithDetailsReturn;
 
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateWorldRecord = {
+  campaign_id: number;
+  name: string;
+  description: string | null;
+  currency_name: string;
+};
+
+export type CreateMapRecord = {
+  world_id: number;
+  descriptive_overview: string | null;
+};
+
+export type CreateAreaRecord = {
+  map_id: number;
+  parent_area_id: number | null;
+  depth: number;
+  path: string | null;
+  level_type: string;
+  name: string;
+  description: string | null;
+  descriptive_overview: string | null;
+  descriptive_location: string | null;
+  factions: AreaFactionItem[];
+};
+
+export type CreatePOIRecord = {
+  area_id: number;
+  name: string;
+  description: string | null;
+  descriptive_overview: string | null;
+  descriptive_location: string | null;
+  map: string | null;
+};
+
+export type CreateLoreRecord = {
+  campaign_id: number;
+  source_id: number;
+  source_type: string;
+  title: string;
+  content: string;
+};
+
+export type CreatePOINPCRecord = {
+  npc_id: number;
+  poi_id: number;
+  position: string | null;
+};

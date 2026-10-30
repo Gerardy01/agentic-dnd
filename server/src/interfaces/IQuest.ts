@@ -41,3 +41,20 @@ export type QuestDataReturn = {
   status: string;
   createdAt: Date;
 };
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateQuestRecord = {
+  campaign_id: number;
+  name: string;
+  description: string | null;
+  gm_instruction: string | null;
+  quest_giver: number | null;
+  quest_location: number | null;
+  quest_difficulty: string | null;
+  quest_tag: string | null;
+  quest_prerequisites: QuestPrerequisites | null;
+  status: string;
+};

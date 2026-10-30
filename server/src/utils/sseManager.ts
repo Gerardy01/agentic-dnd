@@ -25,33 +25,32 @@ export type SSEEvent = SSEProgressEvent | SSECompleteEvent | SSEErrorEvent;
 
 interface ChannelData {
   accountId: string;
-  res?: Response;
-  buffer: SSEEvent[];
+  /** Several tabs may watch the same process */
+  responses: Set<Response>;
+  /** Latest event, replayed to every client that (re)connects */
+  lastEvent?: SSEEvent;
   ttlTimer?: NodeJS.Timeout;
 }
 
 export class SSEManager {
   private channels = new Map<string, ChannelData>();
-  private readonly DEFAULT_TTL_MS = 15 * 60 * 1000; // 15 minutes TTL
+  // A finished channel is kept this long so a returning client can still read the final event
+  private readonly FINISHED_CHANNEL_TTL_MS = 15 * 60 * 1000;
 
   /**
    * Initializes a new SSE channel for a process.
+   * It stays open for as long as the process runs, however long that takes.
    */
   initChannel(processId: string, accountId: string): void {
-    const ttlTimer = setTimeout(() => {
-      this.closeChannel(processId);
-    }, this.DEFAULT_TTL_MS);
-
     this.channels.set(processId, {
       accountId,
-      buffer: [],
-      ttlTimer,
+      responses: new Set(),
     });
   }
 
   /**
    * Connects an HTTP Response to the SSE stream.
-   * Flushes any buffered events immediately.
+   * Replays the latest event immediately, so reconnecting clients catch up.
    */
   connect(processId: string, accountId: string, res: Response): boolean {
     const channel = this.channels.get(processId);
@@ -71,24 +70,24 @@ export class SSEManager {
     res.setHeader('X-Accel-Buffering', 'no'); // Disable proxy buffering (Nginx, etc.)
     res.flushHeaders?.();
 
-    channel.res = res;
-
     // Send initial comment to keep connection alive
     res.write(': connected\n\n');
 
-    // Flush any events buffered before client connected
-    if (channel.buffer.length > 0) {
-      for (const event of channel.buffer) {
-        this.writeEvent(res, event);
+    if (channel.lastEvent) {
+      this.writeEvent(res, channel.lastEvent);
+
+      // The process already finished: nothing more will arrive
+      if (this.isFinalEvent(channel.lastEvent)) {
+        res.end();
+        return true;
       }
-      channel.buffer = [];
     }
+
+    channel.responses.add(res);
 
     // Clean up when client disconnects
     res.on('close', () => {
-      if (channel.res === res) {
-        channel.res = undefined;
-      }
+      channel.responses.delete(res);
     });
 
     return true;
@@ -102,7 +101,7 @@ export class SSEManager {
       type: 'step',
       ...data,
     };
-    this.sendOrBuffer(processId, event);
+    this.publish(processId, event);
   }
 
   /**
@@ -114,12 +113,8 @@ export class SSEManager {
       message,
       data,
     };
-    this.sendOrBuffer(processId, event);
-
-    // Close channel after giving a moment for the event to flush
-    setTimeout(() => {
-      this.closeChannel(processId);
-    }, 500);
+    this.publish(processId, event);
+    this.finishChannel(processId);
   }
 
   /**
@@ -130,27 +125,48 @@ export class SSEManager {
       type: 'error',
       message,
     };
-    this.sendOrBuffer(processId, event);
-
-    // Close channel after giving a moment for the event to flush
-    setTimeout(() => {
-      this.closeChannel(processId);
-    }, 500);
+    this.publish(processId, event);
+    this.finishChannel(processId);
   }
 
-  private sendOrBuffer(processId: string, event: SSEEvent): void {
+  private publish(processId: string, event: SSEEvent): void {
     const channel = this.channels.get(processId);
     if (!channel) return;
 
-    if (channel.res && !channel.res.writableEnded) {
-      this.writeEvent(channel.res, event);
-    } else {
-      channel.buffer.push(event);
+    channel.lastEvent = event;
+
+    for (const res of channel.responses) {
+      if (!res.writableEnded) {
+        this.writeEvent(res, event);
+      }
     }
+  }
+
+  private isFinalEvent(event: SSEEvent): boolean {
+    return event.type === 'complete' || event.type === 'error';
   }
 
   private writeEvent(res: Response, event: SSEEvent): void {
     res.write(`data: ${JSON.stringify(event)}\n\n`);
+  }
+
+  /**
+   * Ends every stream of a finished process and schedules the channel for removal.
+   */
+  private finishChannel(processId: string): void {
+    const channel = this.channels.get(processId);
+    if (!channel) return;
+
+    for (const res of channel.responses) {
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+    channel.responses.clear();
+
+    channel.ttlTimer = setTimeout(() => {
+      this.closeChannel(processId);
+    }, this.FINISHED_CHANNEL_TTL_MS);
   }
 
   /**
@@ -164,8 +180,10 @@ export class SSEManager {
       clearTimeout(channel.ttlTimer);
     }
 
-    if (channel.res && !channel.res.writableEnded) {
-      channel.res.end();
+    for (const res of channel.responses) {
+      if (!res.writableEnded) {
+        res.end();
+      }
     }
 
     this.channels.delete(processId);

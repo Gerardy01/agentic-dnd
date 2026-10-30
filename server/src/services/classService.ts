@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
-import { Class, ClassResource, ClassSpell } from '@/models';
+import { Class } from '@/models';
+import { IClassRepository } from '@/repositories/class.repository';
+import { IClassResourceRepository } from '@/repositories/classResource.repository';
+import { IClassSpellRepository } from '@/repositories/classSpell.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
@@ -20,6 +23,7 @@ import {
   CreateClassResourceRecord,
   ClassSpellLinkDTO,
   CreateClassSpellRecord,
+  CreateClassRecord,
 } from '@/interfaces/IClass';
 
 // ==========================================
@@ -140,7 +144,12 @@ export interface IClassService {
 export class ClassService implements IClassService {
   private logger = new LoggerService('ClassService');
 
-  constructor(private aiProvider: IAIProvider) { }
+  constructor(
+    private classRepository: IClassRepository,
+    private classResourceRepository: IClassResourceRepository,
+    private classSpellRepository: IClassSpellRepository,
+    private aiProvider: IAIProvider
+  ) { }
 
   // ------------------------------------------
   // Prompt methods
@@ -357,12 +366,7 @@ export class ClassService implements IClassService {
 
     // Fetch full structures to return
     const classIds = createdClasses.map(c => c.id);
-    const fullClasses = await Class.findAll({
-      where: { id: classIds },
-      include: [{ model: ClassResource, as: 'resources' }],
-      transaction: transaction ?? undefined,
-      order: [['created_at', 'ASC']],
-    });
+    const fullClasses = await this.classRepository.findAllByIdsWithResources(classIds, transaction);
 
     return fullClasses.map(c => this.toReturn(c));
   }
@@ -372,22 +376,12 @@ export class ClassService implements IClassService {
   // ------------------------------------------
 
   async create(data: CreateClassDTO, campaignId: number, transaction?: Transaction): Promise<ClassDataReturn> {
-    const cls = await Class.create(
-      {
-        campaign_id: campaignId,
-        name: data.name,
-        description: data.description ?? null,
-        hit_die: data.hitDie,
-        features: data.features ?? [],
-        spellcasting_properties: data.spellcastingProperties ?? null,
-      },
-      { transaction: transaction ?? undefined }
-    );
+    const cls = await this.classRepository.create(this.toRecord(data, campaignId), transaction);
 
     const resources: ClassResourceDataReturn[] = [];
     if (data.resources && data.resources.length > 0) {
       for (const resourceData of data.resources) {
-        const resource = await ClassResource.create(
+        const resource = await this.classResourceRepository.create(
           {
             class_id: cls.id,
             name: resourceData.name,
@@ -395,7 +389,7 @@ export class ClassService implements IClassService {
             max_per_level: resourceData.maxPerLevel,
             resource_recovery: resourceData.resourceRecovery ?? null,
           },
-          { transaction: transaction ?? undefined }
+          transaction
         );
 
         resources.push({
@@ -426,16 +420,9 @@ export class ClassService implements IClassService {
   async createBulk(data: CreateClassDTO[], campaignId: number, transaction?: Transaction): Promise<ClassDataReturn[]> {
     if (data.length === 0) return [];
 
-    const createdClasses = await Class.bulkCreate(
-      data.map(d => ({
-        campaign_id: campaignId,
-        name: d.name,
-        description: d.description ?? null,
-        hit_die: d.hitDie,
-        features: d.features ?? [],
-        spellcasting_properties: d.spellcastingProperties ?? null,
-      })),
-      { transaction: transaction ?? undefined, returning: true }
+    const createdClasses = await this.classRepository.bulkCreate(
+      data.map((classData) => this.toRecord(classData, campaignId)),
+      transaction
     );
 
     return createdClasses.map(c => this.toReturn(c));
@@ -460,17 +447,17 @@ export class ClassService implements IClassService {
     });
 
     if (allResourcesToCreate.length > 0) {
-      await ClassResource.bulkCreate(allResourcesToCreate, { transaction: transaction ?? undefined });
+      await this.classResourceRepository.bulkCreate(allResourcesToCreate, transaction);
     }
   }
 
   async linkSpellToClass(classId: number, spellId: number, transaction?: Transaction): Promise<void> {
-    await ClassSpell.create(
+    await this.classSpellRepository.create(
       {
         class_id: classId,
         spell_id: spellId,
       },
-      { transaction: transaction ?? undefined }
+      transaction
     );
   }
 
@@ -482,13 +469,13 @@ export class ClassService implements IClassService {
       spell_id: link.spellId,
     }));
 
-    await ClassSpell.bulkCreate(records, { transaction: transaction ?? undefined, ignoreDuplicates: true });
+    await this.classSpellRepository.bulkCreateIgnoringDuplicates(records, transaction);
   }
 
   async getSpellLinksByClassIds(classIds: number[]): Promise<ClassSpellLinkDTO[]> {
     if (classIds.length === 0) return [];
 
-    const classSpells = await ClassSpell.findAll({ where: { class_id: classIds } });
+    const classSpells = await this.classSpellRepository.findAllByClassIds(classIds);
 
     return classSpells.map((classSpell) => ({
       classId: classSpell.class_id,
@@ -497,20 +484,11 @@ export class ClassService implements IClassService {
   }
 
   async countByCampaignId(campaignId: number): Promise<number> {
-    return Class.count({ where: { campaign_id: campaignId } });
+    return await this.classRepository.countByCampaignId(campaignId);
   }
 
   async getByCampaignId(campaignId: number): Promise<ClassDataReturn[]> {
-    const classes = await Class.findAll({
-      where: { campaign_id: campaignId },
-      include: [
-        {
-          model: ClassResource,
-          as: 'resources',
-        },
-      ],
-      order: [['created_at', 'ASC']],
-    });
+    const classes = await this.classRepository.findAllByCampaignIdWithResources(campaignId);
 
     return classes.map((cls) => this.toReturn(cls));
   }
@@ -531,6 +509,17 @@ export class ClassService implements IClassService {
           ]
         : []
     );
+  }
+
+  private toRecord(data: CreateClassDTO, campaignId: number): CreateClassRecord {
+    return {
+      campaign_id: campaignId,
+      name: data.name,
+      description: data.description ?? null,
+      hit_die: data.hitDie,
+      features: data.features ?? [],
+      spellcasting_properties: data.spellcastingProperties ?? null,
+    };
   }
 
   private toReturn(cls: Class): ClassDataReturn {

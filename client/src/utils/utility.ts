@@ -1,5 +1,5 @@
 import type { ErrorResponse } from '@/models/globalInterfaces';
-import type { CampaignSSEStepEvent } from '@/models/campaignInterfaces';
+import type { ActiveGenerationReturn, CampaignSSEStepEvent } from '@/models/campaignInterfaces';
 
 export const catchFetchError = <T>(
   promise: Promise<T>
@@ -21,6 +21,20 @@ export const catchFetchError = <T>(
       };
       return [errorResponse];
     });
+};
+
+const HTTP_CONFLICT = 409;
+
+/**
+ * A 409 from starting a generation carries the generation that is already running.
+ */
+export const getActiveGenerationFromConflict = (error: ErrorResponse): ActiveGenerationReturn | null => {
+  if (error.status !== HTTP_CONFLICT) return null;
+
+  const data = error.response?.data?.data;
+  if (typeof data !== 'object' || data === null || !('processId' in data)) return null;
+
+  return data as ActiveGenerationReturn;
 };
 
 const MIN_PROGRESS_PERCENT = 3;

@@ -161,3 +161,33 @@ export interface NpcCombatProfileAIResponse {
   actions: NpcAction[];
   crEquivalent: number | null;
 }
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateNpcRecord = {
+  campaign_id: number;
+  race_id: number | null;
+  name: string;
+  alignment: string | null;
+  appearance: string | null;
+  personality: string | null;
+  backstory: string | null;
+  mannerism: string | null;
+  memory: string[];
+  npc_relationship: NpcRelationshipItem[];
+  player_relationship: PlayerRelationshipItem[];
+  is_companion: boolean;
+};
+
+export type CreateNpcCombatProfileRecord = {
+  npc_id: number;
+  ac: number;
+  max_hp: number;
+  hp: number;
+  stat: NpcStat;
+  speed: number;
+  actions: NpcAction[];
+  cr_equivalent: number | null;
+};

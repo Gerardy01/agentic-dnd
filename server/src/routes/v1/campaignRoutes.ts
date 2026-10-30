@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, validateRequest } from '@/utils/middleware';
-import { CreateCampaignSchema, ContinueCampaignSchema } from '@/schema/campaignSchema';
+import { CreateCampaignSchema } from '@/schema/campaignSchema';
 import CampaignController from '@/controller/campaignController';
 
 const campaignRoutes = Router();
@@ -15,7 +15,6 @@ campaignRoutes.post(
 campaignRoutes.post(
   '/:id/continue',
   authenticate,
-  validateRequest(ContinueCampaignSchema),
   CampaignController.continueCampaign,
 );
 
@@ -23,6 +22,12 @@ campaignRoutes.get(
   '/',
   authenticate,
   CampaignController.getCampaigns,
+);
+
+campaignRoutes.get(
+  '/active-process',
+  authenticate,
+  CampaignController.getActiveProcess,
 );
 
 campaignRoutes.get(

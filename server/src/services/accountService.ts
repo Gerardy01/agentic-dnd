@@ -1,9 +1,8 @@
-import { Account } from '@/models';
+import { IAccountRepository } from '@/repositories/account.repository';
 import { IHashProvider } from '@/provider/hashProvider';
 import { IValidatorProvider } from '@/provider/validatorProvider';
 import { CreateAccountDTO, AccountDataReturn, AccountWithPassword } from '@/interfaces/IAccount';
 import { ExistData, DataNotFound, WrongFormat } from '@/utils/exceptions';
-import { Op } from 'sequelize';
 
 export interface IAccountService {
   createAccount(data: CreateAccountDTO): Promise<AccountDataReturn>;
@@ -14,6 +13,7 @@ export interface IAccountService {
 
 export class AccountService implements IAccountService {
   constructor(
+    private accountRepository: IAccountRepository,
     private hashProvider: IHashProvider,
     private validatorProvider: IValidatorProvider
   ) {}
@@ -27,19 +27,16 @@ export class AccountService implements IAccountService {
       throw new WrongFormat('Password must be at least 8 characters and contain letters and numbers');
     }
 
-    const existingEmail = await Account.findOne({
-      where: { email: data.email.toLowerCase().trim() },
-      paranoid: false,
-    });
+    const normalizedEmail = data.email.toLowerCase().trim();
 
-    if (existingEmail) {
+    if (await this.accountRepository.existsByEmail(normalizedEmail)) {
       throw new ExistData('Email already in use');
     }
 
     const hashedPassword = await this.hashProvider.hashString(data.password);
 
-    const newAccount = await Account.create({
-      email: data.email.toLowerCase().trim(),
+    const newAccount = await this.accountRepository.create({
+      email: normalizedEmail,
       username: '',
       password: hashedPassword,
     });
@@ -58,36 +55,27 @@ export class AccountService implements IAccountService {
       throw new WrongFormat('Adventurer name cannot be empty');
     }
 
-    const existingUsername = await Account.findOne({
-      where: {
-        username: { [Op.iLike]: trimmed },
-        id: { [Op.ne]: accountId },
-      },
-      paranoid: false,
-    });
-
-    if (existingUsername) {
+    if (await this.accountRepository.existsByUsernameExcludingId(trimmed, accountId)) {
       throw new ExistData('Adventurer name already taken');
     }
 
-    const account = await Account.findByPk(accountId);
+    const account = await this.accountRepository.findOneById(accountId);
     if (!account) {
       throw new DataNotFound('Account not found');
     }
 
-    account.username = trimmed;
-    await account.save();
+    const updatedAccount = await this.accountRepository.updateUsername(account, trimmed);
 
     return {
-      id: account.id,
-      username: account.username,
-      email: account.email,
-      createdAt: account.created_at,
+      id: updatedAccount.id,
+      username: updatedAccount.username,
+      email: updatedAccount.email,
+      createdAt: updatedAccount.created_at,
     };
   }
 
   async getAccountById(id: string): Promise<AccountDataReturn> {
-    const account = await Account.findByPk(id);
+    const account = await this.accountRepository.findOneById(id);
 
     if (!account) {
       throw new DataNotFound('Account not found');
@@ -103,14 +91,7 @@ export class AccountService implements IAccountService {
 
   async getAccountByIdentifier(identifier: string): Promise<AccountWithPassword> {
     const trimmed = identifier.trim();
-    const account = await Account.findOne({
-      where: {
-        [Op.or]: [
-          { email: trimmed.toLowerCase() },
-          { username: trimmed },
-        ],
-      },
-    });
+    const account = await this.accountRepository.findOneByEmailOrUsername(trimmed.toLowerCase(), trimmed);
 
     if (!account) {
       throw new DataNotFound('Account not found');

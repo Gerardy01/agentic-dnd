@@ -1,4 +1,4 @@
-import { CampaignModeEnum } from '@/utils/enums';
+import { CampaignModeEnum, GenerationTypeEnum } from '@/utils/enums';
 
 // ==========================================
 // Types
@@ -35,13 +35,20 @@ export interface CreateCampaignGameStateDTO {
   position?: GameStatePositionItem[] | null;
 }
 
-export interface ContinueCampaignDTO {
-  successParameter: CampaignSuccessParameter;
+export interface StartGenerationRecord {
+  processId: string;
+  type: GenerationTypeEnum;
+  /** Null while a create generation has not committed its campaign yet */
+  campaignId: number | null;
 }
 
 // ==========================================
 // Return Types
 // ==========================================
+
+export type ActiveGenerationReturn = StartGenerationRecord & {
+  startedAt: Date;
+};
 
 export type CampaignSuccessParameter = {
   world: boolean;
@@ -101,3 +108,26 @@ export type CampaignListReturn = {
   successParameter?: CampaignSuccessParameter;
 };
 
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateCampaignRecord = {
+  account_id: string;
+  name: string;
+  theme_prompt: string;
+  language: string;
+};
+
+export type CreateCampaignGameStateRecord = {
+  campaign_id: number;
+  mode: string;
+  party_level: number;
+  short_rest_count: number;
+  in_game_time: string | null;
+  in_game_weather: string | null;
+  current_poi_id: number | null;
+  chapter_summary: string | null;
+  position: GameStatePositionItem[] | null;
+};

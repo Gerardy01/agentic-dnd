@@ -130,3 +130,25 @@ export type ItemDataReturn = {
   overrideBonus: StatBonus[] | null;
   createdAt: Date;
 };
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateItemRecord = {
+  campaign_id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  appearance: string | null;
+  type: string;
+  category: string | null;
+  rarity: string | null;
+  equip_slot: string | null;
+  cost: number;
+  weight: number;
+  weapon_properties: WeaponProperties | null;
+  armor_properties: ArmorProperties | null;
+  flat_bonus: StatBonus[] | null;
+  override_bonus: StatBonus[] | null;
+};

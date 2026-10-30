@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Spell } from '@/models';
+import { ISpellRepository } from '@/repositories/spell.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
@@ -98,7 +99,10 @@ export interface ISpellService {
 export class SpellService implements ISpellService {
   private logger = new LoggerService('SpellService');
 
-  constructor(private aiProvider: IAIProvider) {}
+  constructor(
+    private spellRepository: ISpellRepository,
+    private aiProvider: IAIProvider
+  ) {}
 
   // ------------------------------------------
   // Prompt methods
@@ -315,7 +319,7 @@ export class SpellService implements ISpellService {
    * generation and as an in-game AI tool call (create_spell).
    */
   async create(data: CreateSpellDTO, campaignId: number, transaction?: Transaction): Promise<SpellDataReturn> {
-    const spell = await Spell.create(this.toRecord(data, campaignId), { transaction: transaction ?? undefined });
+    const spell = await this.spellRepository.create(this.toRecord(data, campaignId), transaction);
 
     return this.toReturn(spell);
   }
@@ -323,23 +327,20 @@ export class SpellService implements ISpellService {
   async createBulk(data: CreateSpellDTO[], campaignId: number, transaction?: Transaction): Promise<SpellDataReturn[]> {
     if (data.length === 0) return [];
 
-    const spells = await Spell.bulkCreate(
+    const spells = await this.spellRepository.bulkCreate(
       data.map((spellData) => this.toRecord(spellData, campaignId)),
-      { transaction: transaction ?? undefined, returning: true }
+      transaction
     );
 
     return spells.map((spell) => this.toReturn(spell));
   }
 
   async countByCampaignId(campaignId: number): Promise<number> {
-    return Spell.count({ where: { campaign_id: campaignId } });
+    return await this.spellRepository.countByCampaignId(campaignId);
   }
 
   async getByCampaignId(campaignId: number): Promise<SpellDataReturn[]> {
-    const spells = await Spell.findAll({
-      where: { campaign_id: campaignId },
-      order: [['created_at', 'ASC']],
-    });
+    const spells = await this.spellRepository.findAllByCampaignId(campaignId);
 
     return spells.map((spell) => this.toReturn(spell));
   }
@@ -347,10 +348,7 @@ export class SpellService implements ISpellService {
   async getByIds(spellIds: number[]): Promise<SpellDataReturn[]> {
     if (spellIds.length === 0) return [];
 
-    const spells = await Spell.findAll({
-      where: { id: spellIds },
-      order: [['level', 'ASC'], ['name', 'ASC']],
-    });
+    const spells = await this.spellRepository.findAllByIds(spellIds);
 
     return spells.map((spell) => this.toReturn(spell));
   }

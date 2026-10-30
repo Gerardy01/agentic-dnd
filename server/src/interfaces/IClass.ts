@@ -82,6 +82,15 @@ export type CreateClassResourceRecord = {
   resource_recovery: ResourceRecovery | null;
 };
 
+export type CreateClassRecord = {
+  campaign_id: number;
+  name: string;
+  description: string | null;
+  hit_die: number;
+  features: ClassFeature[];
+  spellcasting_properties: SpellcastingProperties | null;
+};
+
 export interface ClassSpellLinkDTO {
   classId: number;
   spellId: number;

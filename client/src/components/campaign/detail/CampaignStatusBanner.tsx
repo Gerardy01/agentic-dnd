@@ -59,8 +59,10 @@ export default function CampaignStatusBanner({
     progressTotal,
     isAllSuccess,
     firstFailedModule,
+    blockingGeneration,
     successParameter: currentSuccessParameter,
     continueCampaign,
+    handleGoToBlockingGeneration,
   } = useCampaignContinuation(
     campaignId,
     successParameter,
@@ -82,6 +84,22 @@ export default function CampaignStatusBanner({
         description={t('campaigns.generationIncompleteDescDetail')}
         style={styles.warningAlert}
       />
+
+      {/* Another generation of the account is running, so this one cannot continue yet */}
+      {blockingGeneration && (
+        <Alert
+          type="info"
+          showIcon
+          message={t('campaigns.generationBusyAlert')}
+          description={t('campaigns.generationBusyDesc')}
+          action={
+            <Button size="small" onClick={handleGoToBlockingGeneration}>
+              {t('campaigns.goToRunningGeneration')}
+            </Button>
+          }
+          style={styles.errorAlert}
+        />
+      )}
 
       {/* Error Message */}
       {errorMsg && (
@@ -156,6 +174,7 @@ export default function CampaignStatusBanner({
                     size="small"
                     icon={<ForwardOutlined />}
                     loading={loading}
+                    disabled={!!blockingGeneration}
                     onClick={continueCampaign}
                     style={styles.inlineContinueBtn}
                   >
@@ -174,6 +193,7 @@ export default function CampaignStatusBanner({
           <Button
             type="primary"
             icon={<ForwardOutlined />}
+            disabled={!!blockingGeneration}
             onClick={continueCampaign}
             style={styles.continueButton}
             size="large"

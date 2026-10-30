@@ -1,3 +1,5 @@
+import type { ActiveGenerationReturn } from '@/interfaces/ICampaign';
+
 export class ExistData extends Error {
   constructor(message: string) {
     super(message);
@@ -30,5 +32,12 @@ export class Forbidden extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'ForbiddenError';
+  }
+}
+
+export class GenerationInProgress extends Error {
+  constructor(message: string, public readonly activeGeneration: ActiveGenerationReturn) {
+    super(message);
+    this.name = 'GenerationInProgressError';
   }
 }
