@@ -9,6 +9,7 @@ import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import { SpellcasterClassContext } from '@/interfaces/ISpell';
+import { DataNotFound } from '@/utils/exceptions';
 import {
   CreateClassDTO,
   GenerateClassesDTO,
@@ -145,6 +146,7 @@ export interface IClassService {
   linkSpellsToClasses(links: ClassSpellLinkDTO[], transaction?: Transaction): Promise<void>;
   getSpellLinksByClassIds(classIds: number[]): Promise<ClassSpellLinkDTO[]>;
   getByCampaignId(campaignId: number): Promise<ClassDataReturn[]>;
+  getById(classId: number, campaignId: number, transaction?: Transaction): Promise<ClassDataReturn>;
   countByCampaignId(campaignId: number): Promise<number>;
   getSpellcasterClasses(classes: ClassDataReturn[]): SpellcasterClassContext[];
 }
@@ -535,6 +537,16 @@ export class ClassService implements IClassService {
     const classes = await this.classRepository.findAllByCampaignIdWithResources(campaignId);
 
     return classes.map((cls) => this.toReturn(cls));
+  }
+
+  async getById(classId: number, campaignId: number, transaction?: Transaction): Promise<ClassDataReturn> {
+    const cls = await this.classRepository.findOneByIdWithResources(classId, campaignId, transaction);
+
+    if (!cls) {
+      throw new DataNotFound('Class not found');
+    }
+
+    return this.toReturn(cls);
   }
 
   /**

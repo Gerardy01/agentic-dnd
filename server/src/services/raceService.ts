@@ -6,6 +6,7 @@ import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
+import { DataNotFound } from '@/utils/exceptions';
 import {
   CreateRaceDTO,
   GenerateRacesDTO,
@@ -66,6 +67,7 @@ export interface IRaceService {
   create(data: CreateRaceDTO, campaignId: number, transaction?: Transaction): Promise<RaceDataReturn>;
   createBulk(data: CreateRaceDTO[], campaignId: number, transaction?: Transaction): Promise<RaceDataReturn[]>;
   getByCampaignId(campaignId: number): Promise<RaceDataReturn[]>;
+  getById(raceId: number, campaignId: number, transaction?: Transaction): Promise<RaceDataReturn>;
   countByCampaignId(campaignId: number): Promise<number>;
 }
 
@@ -258,6 +260,16 @@ export class RaceService implements IRaceService {
     const races = await this.raceRepository.findAllByCampaignId(campaignId);
 
     return races.map((race) => this.toReturn(race));
+  }
+
+  async getById(raceId: number, campaignId: number, transaction?: Transaction): Promise<RaceDataReturn> {
+    const race = await this.raceRepository.findOneById(raceId, campaignId, transaction);
+
+    if (!race) {
+      throw new DataNotFound('Race not found');
+    }
+
+    return this.toReturn(race);
   }
 
   private toRecord(data: CreateRaceDTO, campaignId: number): CreateRaceRecord {

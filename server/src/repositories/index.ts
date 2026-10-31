@@ -19,6 +19,11 @@ import { NpcCombatProfileRepository } from '@/repositories/npcCombatProfile.repo
 import { ItemRepository } from '@/repositories/item.repository';
 import { SpellRepository } from '@/repositories/spell.repository';
 import { QuestRepository } from '@/repositories/quest.repository';
+import { CharacterRepository } from '@/repositories/character.repository';
+import { CharacterFeatTraitRepository } from '@/repositories/characterFeatTrait.repository';
+import { CharacterResourceRepository } from '@/repositories/characterResource.repository';
+import { CharacterSpellcastingRepository } from '@/repositories/characterSpellcasting.repository';
+import { CharacterSpellRepository } from '@/repositories/characterSpell.repository';
 
 export const accountRepository = new AccountRepository();
 export const otpAuthRepository = new OtpAuthRepository();
@@ -41,3 +46,8 @@ export const npcCombatProfileRepository = new NpcCombatProfileRepository();
 export const itemRepository = new ItemRepository();
 export const spellRepository = new SpellRepository();
 export const questRepository = new QuestRepository();
+export const characterRepository = new CharacterRepository();
+export const characterFeatTraitRepository = new CharacterFeatTraitRepository();
+export const characterResourceRepository = new CharacterResourceRepository();
+export const characterSpellcastingRepository = new CharacterSpellcastingRepository();
+export const characterSpellRepository = new CharacterSpellRepository();

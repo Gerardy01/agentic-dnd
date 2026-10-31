@@ -26,6 +26,7 @@ class Character extends Model {
   declare public personality: string | null;
   declare public backstory: string | null;
   declare public mannerism: string | null;
+  declare public readonly createdAt: Date;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }

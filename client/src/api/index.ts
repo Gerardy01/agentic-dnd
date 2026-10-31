@@ -8,6 +8,7 @@ import { RaceApi } from './raceApi';
 import { NpcApi } from './npcApi';
 import { ItemApi } from './itemApi';
 import { SpellApi } from './spellApi';
+import { CharacterApi } from './characterApi';
 
 export const authApi = new AuthApi();
 export const accountApi = new AccountApi();
@@ -19,3 +20,4 @@ export const raceApi = new RaceApi();
 export const npcApi = new NpcApi();
 export const itemApi = new ItemApi();
 export const spellApi = new SpellApi();
+export const characterApi = new CharacterApi();

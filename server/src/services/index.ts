@@ -11,6 +11,7 @@ import { ItemService } from '@/services/itemService';
 import { SpellService } from '@/services/spellService';
 import { QuestService } from '@/services/questService';
 import { GenerationTrackerService } from '@/services/generationTrackerService';
+import { CharacterService } from '@/services/character.service';
 
 import {
   bcryptHashProvider,
@@ -44,6 +45,11 @@ import {
   itemRepository,
   spellRepository,
   questRepository,
+  characterRepository,
+  characterFeatTraitRepository,
+  characterResourceRepository,
+  characterSpellcastingRepository,
+  characterSpellRepository,
 } from '@/repositories';
 
 export const accountService = new AccountService(accountRepository, bcryptHashProvider, validatorProvider);
@@ -68,6 +74,14 @@ export const itemService = new ItemService(itemRepository, aiProvider);
 export const spellService = new SpellService(spellRepository, aiProvider);
 export const questService = new QuestService(questRepository);
 export const generationTrackerService = new GenerationTrackerService();
+export const characterService = new CharacterService(
+  characterRepository,
+  characterFeatTraitRepository,
+  characterResourceRepository,
+  characterSpellcastingRepository,
+  characterSpellRepository,
+  aiProvider
+);
 
 export { LoggerService, ILoggerService } from '@/services/loggerService';
 

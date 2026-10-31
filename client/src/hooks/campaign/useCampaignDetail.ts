@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { CampaignTabEnum, type CampaignTabType } from '@/utils/enums';
-import { campaignApi, worldApi, factionApi, classApi, raceApi, npcApi, itemApi, spellApi } from '@/api';
+import { campaignApi, worldApi, factionApi, classApi, raceApi, npcApi, itemApi, spellApi, characterApi } from '@/api';
+import useStaticModal from '@/hooks/global/useStaticModal';
+import { CAMPAIGN_MODULE_KEYS } from '@/hooks/campaign/useCampaignContinuation';
 import type { CampaignListReturn, CampaignCountsReturn } from '@/models/campaignInterfaces';
 import type { AreaWithDetailsReturn, POIDataReturn } from '@/models/worldInterfaces';
 import type { FactionDataReturn } from '@/models/factionInterfaces';
@@ -57,11 +59,19 @@ export default function useCampaignDetail() {
   const [activeTab, setActiveTab] = useState<CampaignTabType>(CampaignTabEnum.OVERVIEW);
   const [selectedNode, setSelectedNode] = useState<SelectedMapNode | null>(null);
   const [treeSearchQuery, setTreeSearchQuery] = useState<string>('');
+  const [startLoading, setStartLoading] = useState<boolean>(false);
+
+  const { serverErrorModal } = useStaticModal();
 
   // Tabs whose request is in flight, so a tab is never fetched twice at once
   const fetchingTabsRef = useRef<Set<CampaignTabType>>(new Set());
 
   const campaignId = Number(id);
+
+  // Generation is complete once every module up to spells is generated (same check as the status banner)
+  const isGenerationComplete = campaign?.successParameter
+    ? CAMPAIGN_MODULE_KEYS.every((moduleKey) => campaign.successParameter?.[moduleKey] === true)
+    : false;
 
   // Overview data only: the campaign itself and the count of every module
   const fetchCampaignOverview = useCallback(async (showPageLoading: boolean) => {
@@ -200,6 +210,27 @@ export default function useCampaignDetail() {
     navigate('/campaigns');
   };
 
+  // Play needs a character, so a campaign without one goes to character creation first
+  const handleStartCampaign = async (): Promise<void> => {
+    setStartLoading(true);
+    try {
+      const [err, characters] = await characterApi.getCharacters(campaignId);
+      if (err) {
+        serverErrorModal();
+        return;
+      }
+
+      if (characters.length === 0) {
+        navigate(`/campaigns/${campaignId}/character/new`);
+        return;
+      }
+
+      navigate(`/campaigns/${campaignId}/play`);
+    } finally {
+      setStartLoading(false);
+    }
+  };
+
   const handleChangeTab = (targetTab: string) => {
     setActiveTab(targetTab as CampaignTabType);
   };
@@ -238,6 +269,9 @@ export default function useCampaignDetail() {
     handleSelectArea,
     handleSelectPOI,
     handleBackToCampaigns,
+    handleStartCampaign,
+    startLoading,
+    isGenerationComplete,
     refreshCampaignData,
   };
 }

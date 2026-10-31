@@ -1,4 +1,4 @@
-import { Button, Tabs } from 'antd';
+import { Button, Tabs, Tooltip } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -13,6 +13,7 @@ import {
   ThunderboltOutlined,
   FireOutlined,
   DeleteOutlined,
+  PlayCircleOutlined,
 } from '@ant-design/icons';
 import useCampaignDetail from '@/hooks/campaign/useCampaignDetail';
 import useDeleteCampaign from '@/hooks/campaign/useDeleteCampaign';
@@ -54,6 +55,9 @@ export default function CampaignDetail() {
     handleSelectArea,
     handleSelectPOI,
     handleBackToCampaigns,
+    handleStartCampaign,
+    startLoading,
+    isGenerationComplete,
     refreshCampaignData,
   } = useCampaignDetail();
 
@@ -201,10 +205,12 @@ export default function CampaignDetail() {
           </div>
           <div style={styles.headerText}>
             <div style={styles.badgeRow}>
-              <span className="pill pill-success">
-                <span className="pill-dot" />
-                {t('campaigns.statusActive')}
-              </span>
+              {campaign.isActive && (
+                <span className="pill pill-success">
+                  <span className="pill-dot" />
+                  {t('campaigns.statusActive')}
+                </span>
+              )}
               <span className="pill">
                 {t('campaignDetail.narratedIn', { language: languageName })}
               </span>
@@ -216,15 +222,29 @@ export default function CampaignDetail() {
           </div>
         </div>
 
-        <Button
-          danger
-          type="text"
-          icon={<DeleteOutlined />}
-          onClick={openModal}
-          style={styles.deleteBtn}
-        >
-          {t('campaignDetail.delete.button')}
-        </Button>
+        <div style={styles.headerActions}>
+          <Button
+            danger
+            type="text"
+            icon={<DeleteOutlined />}
+            onClick={openModal}
+            style={styles.deleteBtn}
+          >
+            {t('campaignDetail.delete.button')}
+          </Button>
+          <Tooltip title={isGenerationComplete ? undefined : t('campaignDetail.startCampaignDisabled')}>
+            <Button
+              type="primary"
+              size="large"
+              icon={<PlayCircleOutlined />}
+              loading={startLoading}
+              disabled={!isGenerationComplete}
+              onClick={handleStartCampaign}
+            >
+              {t('campaignDetail.startCampaign')}
+            </Button>
+          </Tooltip>
+        </div>
       </header>
 
       <DeleteCampaignModal
@@ -325,6 +345,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     WebkitLineClamp: 2,
     WebkitBoxOrient: 'vertical',
     overflow: 'hidden',
+  },
+  headerActions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
   },
   deleteBtn: {
     fontWeight: 600,

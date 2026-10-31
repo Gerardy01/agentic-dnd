@@ -8,6 +8,7 @@ import { RaceOrchestration } from '@/orchestration/raceOrchestration';
 import { NpcOrchestration } from '@/orchestration/npcOrchestration';
 import { ItemOrchestration } from '@/orchestration/itemOrchestration';
 import { SpellOrchestration } from '@/orchestration/spellOrchestration';
+import { CharacterOrchestration } from '@/orchestration/characterOrchestration';
 import { accountService, authService } from '@/services';
 import {
   campaignService,
@@ -19,6 +20,7 @@ import {
   itemService,
   spellService,
   generationTrackerService,
+  characterService,
 } from '@/services';
 import { bcryptHashProvider } from '@/provider';
 
@@ -79,4 +81,13 @@ export const itemOrchestration = new ItemOrchestration(
 export const spellOrchestration = new SpellOrchestration(
   spellService,
   campaignService
+);
+
+export const characterOrchestration = new CharacterOrchestration(
+  characterService,
+  campaignService,
+  classService,
+  raceService,
+  spellService,
+  worldService
 );

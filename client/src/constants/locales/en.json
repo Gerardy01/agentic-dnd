@@ -444,6 +444,166 @@
     "inscribed": "Inscribed {{date}}",
     "startingRegion": "Starting region: {{region}}",
     "areasCount": "{{count}} Areas",
-    "themeVisionNote": "Your original vision"
+    "themeVisionNote": "Your original vision",
+    "startCampaign": "Start Campaign",
+    "startCampaignDisabled": "Finish generating this world before starting the campaign."
+  },
+  "createCharacter": {
+    "backToCampaign": "Back to Campaign",
+    "badge": "Forge Your Hero",
+    "title": "Create Your Character",
+    "previous": "Back",
+    "next": "Continue",
+    "submit": "Begin the Adventure",
+    "errorTitle": "The character could not be created",
+    "successTitle": "Character created",
+    "successMessage": "{{name}} steps into the world.",
+    "random": {
+      "button": "Randomize",
+      "rolling": "Rolling...",
+      "tooltip": "Let the AI forge a random character. This replaces everything you have entered so far.",
+      "successTitle": "A hero is rolled",
+      "successMessage": "{{name}} is ready. Review each step, then begin the adventure."
+    },
+    "steps": {
+      "origin": "Origin",
+      "abilities": "Abilities",
+      "skills": "Skills",
+      "spells": "Spells",
+      "persona": "Persona"
+    },
+    "stepSubtitles": {
+      "origin": "Name your hero and choose the race and class they were born to.",
+      "abilities": "Spend 27 points on your ability scores, then place your +2 and +1 bonuses.",
+      "skills": "Choose the skills your hero has trained in.",
+      "spells": "Choose the cantrips and spells your hero starts with.",
+      "persona": "Describe who your hero is. Every field is optional."
+    },
+    "origin": {
+      "nameLabel": "Character Name",
+      "namePlaceholder": "e.g. Kaelen Duskbriar",
+      "alignmentLabel": "Alignment",
+      "alignmentPlaceholder": "Choose an alignment",
+      "raceTitle": "Race",
+      "classTitle": "Class",
+      "noRaces": "This campaign has no races yet.",
+      "noClasses": "This campaign has no classes yet.",
+      "raceMeta": "Speed {{speed}} ft · {{traits}} traits",
+      "hitDie": "Hit die d{{die}}",
+    "hoverHint": "Hover over a race or class to read its details.",
+    "speedLabel": "Speed",
+    "languagesLabel": "Languages",
+    "traitsLabel": "Racial Traits",
+    "featuresLabel": "Level 1 Features",
+    "resourcesLabel": "Resources",
+    "spellcastingLabel": "Spellcasting",
+    "spellcastingValue": "{{ability}} · {{type}}",
+    "noDetails": "No details recorded.",
+      "spellcaster": "Spellcaster"
+    },
+    "alignments": {
+      "lawfulGood": "Lawful Good",
+      "neutralGood": "Neutral Good",
+      "chaoticGood": "Chaotic Good",
+      "lawfulNeutral": "Lawful Neutral",
+      "trueNeutral": "True Neutral",
+      "chaoticNeutral": "Chaotic Neutral",
+      "lawfulEvil": "Lawful Evil",
+      "neutralEvil": "Neutral Evil",
+      "chaoticEvil": "Chaotic Evil"
+    },
+    "abilities": {
+      "str": "Strength",
+      "dex": "Dexterity",
+      "con": "Constitution",
+      "int": "Intelligence",
+      "wis": "Wisdom",
+      "cha": "Charisma"
+    },
+    "abilitiesShort": {
+      "str": "STR",
+      "dex": "DEX",
+      "con": "CON",
+      "int": "INT",
+      "wis": "WIS",
+      "cha": "CHA"
+    },
+    "abilitiesStep": {
+      "pointBuyHint": "Point buy: scores range from 8 to 15 and you have {{budget}} points to spend.",
+      "pointsRemaining": "{{points}} points left",
+      "increase": "Increase",
+      "decrease": "Decrease",
+      "cost": "Cost {{cost}}",
+      "final": "Final {{score}} ({{modifier}})",
+      "bonusTitle": "Ability Score Increase",
+      "bonusHint": "Add +2 to one ability and +1 to a different one.",
+      "bonusMajor": "+{{value}} bonus",
+      "bonusMinor": "+{{value}} bonus",
+      "bonusPlaceholder": "Choose an ability"
+    },
+    "skillsStep": {
+      "hint": "Choose {{count}} skills (2 from your class, 2 from your background). Trained skills add +{{bonus}}.",
+      "chosen": "{{chosen}} / {{count}} chosen"
+    },
+    "skills": {
+      "Acrobatics": "Acrobatics",
+      "Animal Handling": "Animal Handling",
+      "Arcana": "Arcana",
+      "Athletics": "Athletics",
+      "Deception": "Deception",
+      "History": "History",
+      "Insight": "Insight",
+      "Intimidation": "Intimidation",
+      "Investigation": "Investigation",
+      "Medicine": "Medicine",
+      "Nature": "Nature",
+      "Perception": "Perception",
+      "Performance": "Performance",
+      "Persuasion": "Persuasion",
+      "Religion": "Religion",
+      "Sleight of Hand": "Sleight of Hand",
+      "Stealth": "Stealth",
+      "Survival": "Survival"
+    },
+    "spellsStep": {
+      "summary": "Spellcasting ability: {{ability}} · Level 1 spell slots: {{slots}}",
+      "preparedHint": "You prepare spells from your class list. Your other level 1 class spells stay in your spellbook, unprepared.",
+      "knownHint": "These are the spells you know permanently.",
+      "cantrips": "Cantrips",
+      "preparedSpells": "Prepared Spells (Level 1)",
+      "knownSpells": "Known Spells (Level 1)",
+      "chosen": "{{chosen}} / {{count}} chosen",
+      "noCantrips": "No cantrips to choose at this level.",
+      "noLeveledSpells": "No level 1 spells to choose for this class.",
+      "noSlotsYet": "This class gains spell slots at a later level, so it starts with cantrips only."
+    },
+    "persona": {
+      "appearanceLabel": "Appearance",
+      "appearancePlaceholder": "How does your hero look?",
+      "personalityLabel": "Personality",
+      "personalityPlaceholder": "Traits, ideals, bonds and flaws",
+      "backstoryLabel": "Backstory",
+      "backstoryPlaceholder": "Where does your hero come from?",
+      "mannerismLabel": "Mannerism",
+      "mannerismPlaceholder": "Habits, quirks, the way they speak"
+    },
+    "summary": {
+      "title": "Character Sheet",
+      "unnamed": "Unnamed Hero",
+      "notChosen": "—",
+      "subline": "Level {{level}} {{race}} {{className}}",
+      "hp": "HP",
+      "ac": "AC",
+      "speed": "Speed",
+      "languages": "Languages",
+      "featTraits": "Features & Traits",
+      "resources": "Resources",
+      "balanceNote": "Your starting coin is granted by the Dungeon Master when the adventure begins."
+    }
+  },
+  "campaignPlay": {
+    "backToCampaign": "Back to Campaign",
+    "characterLine": "Level {{level}} · HP {{hp}}/{{maxHp}} · AC {{ac}} · Speed {{speed}} ft",
+    "narrativeComingSoon": "The Dungeon Master is preparing the tale. Narrative play is coming soon."
   }
 }

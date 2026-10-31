@@ -15,6 +15,8 @@ import Dashboard from '@/pages/Dashboard';
 import Campaigns from '@/pages/Campaigns';
 import CreateCampaign from '@/pages/CreateCampaign';
 import CampaignDetail from '@/pages/CampaignDetail';
+import CreateCharacter from '@/pages/CreateCharacter';
+import CampaignPlay from '@/pages/CampaignPlay';
 import NotFound from '@/pages/NotFound';
 
 export default function App() {
@@ -38,6 +40,8 @@ export default function App() {
                   <Route path="/campaigns" element={<Campaigns />} />
                   <Route path="/campaigns/new" element={<CreateCampaign />} />
                   <Route path="/campaigns/:id" element={<CampaignDetail />} />
+                  <Route path="/campaigns/:id/character/new" element={<CreateCharacter />} />
+                  <Route path="/campaigns/:id/play" element={<CampaignPlay />} />
                   <Route path="/workshop" element={<Dashboard />} />
                   <Route path="/settings" element={<Dashboard />} />
                 </Route>

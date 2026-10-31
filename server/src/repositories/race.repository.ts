@@ -11,6 +11,7 @@ export interface IRaceRepository {
   bulkCreate(records: CreateRaceRecord[], transaction?: Transaction): Promise<Race[]>;
   countByCampaignId(campaignId: number): Promise<number>;
   findAllByCampaignId(campaignId: number): Promise<Race[]>;
+  findOneById(raceId: number, campaignId: number, transaction?: Transaction): Promise<Race | null>;
 }
 
 export class RaceRepository implements IRaceRepository {
@@ -30,6 +31,13 @@ export class RaceRepository implements IRaceRepository {
     return await Race.findAll({
       where: { campaign_id: campaignId },
       order: [['created_at', 'ASC']],
+    });
+  }
+
+  async findOneById(raceId: number, campaignId: number, transaction?: Transaction): Promise<Race | null> {
+    return await Race.findOne({
+      where: { id: raceId, campaign_id: campaignId },
+      transaction: transaction ?? undefined,
     });
   }
 }
