@@ -53,7 +53,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
       <div style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
-            <ThunderboltOutlined style={{ marginRight: 8, color: '#722B2B' }} />
+            <ThunderboltOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />
             {t('campaignDetail.spells.title')}
           </Title>
           <Paragraph style={styles.subtitle}>
@@ -66,7 +66,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
           <Select value={schoolFilter} onChange={setSchoolFilter} style={styles.filterSelect} options={schoolOptions} />
           <Select value={attackFilter} onChange={setAttackFilter} style={styles.attackFilterSelect} options={attackOptions} />
           <Input
-            prefix={<SearchOutlined style={{ color: '#8A7A66' }} />}
+            prefix={<SearchOutlined style={{ color: 'var(--color-ink-subtle)' }} />}
             placeholder={t('campaignDetail.spells.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -93,7 +93,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
                       style={{
                         ...styles.iconWrap,
                         borderColor: schoolColor,
-                        boxShadow: `0 0 12px ${schoolColor}33`,
+                        boxShadow: `0 0 12px color-mix(in srgb, ${schoolColor} 20%, transparent)`,
                       }}
                     >
                       <ThunderboltOutlined style={{ fontSize: '20px', color: schoolColor }} />
@@ -119,7 +119,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
                   {/* Attack Mechanics */}
                   {spell.attackProperties && (
                     <div style={styles.propsRow}>
-                      <FireOutlined style={{ color: '#722B2B', marginRight: 4 }} />
+                      <FireOutlined style={{ color: 'var(--color-crimson)', marginRight: 4 }} />
                       <Text style={styles.propValue}>
                         {spell.attackProperties.damages.join(' + ') || t('campaignDetail.spells.noDamage')}
                       </Text>
@@ -134,7 +134,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
                   {/* Saving Throw Mechanics */}
                   {spell.spellSaveProperties && (
                     <div style={styles.propsRow}>
-                      <SafetyOutlined style={{ color: '#3E6A8A', marginRight: 4 }} />
+                      <SafetyOutlined style={{ color: 'var(--color-info)', marginRight: 4 }} />
                       <Text style={styles.propValue}>
                         {t('campaignDetail.spells.saveShort', {
                           stat: spell.spellSaveProperties.savingThrowStat.toUpperCase(),
@@ -182,7 +182,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
           styles={{
             mask: {
               backdropFilter: 'blur(8px)',
-              backgroundColor: 'rgba(43, 31, 23, 0.85)',
+              backgroundColor: 'rgba(var(--color-scrim-rgb), 0.85)',
             },
             body: styles.modalBody,
           }}
@@ -230,7 +230,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
               {selectedSpell.attackProperties && (
                 <div style={styles.mechItem}>
                   <Text style={styles.mechLabel}>{t('campaignDetail.spells.modal.damage')}</Text>
-                  <Text style={{ ...styles.mechVal, color: '#722B2B' }}>
+                  <Text style={{ ...styles.mechVal, color: 'var(--color-crimson)' }}>
                     {selectedSpell.attackProperties.damages.join(' + ') || '-'}
                   </Text>
                 </div>
@@ -238,7 +238,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
               {selectedSpell.spellSaveProperties && (
                 <div style={styles.mechItem}>
                   <Text style={styles.mechLabel}>{t('campaignDetail.spells.modal.savingThrow')}</Text>
-                  <Text style={{ ...styles.mechVal, color: '#3E6A8A' }}>
+                  <Text style={{ ...styles.mechVal, color: 'var(--color-info)' }}>
                     {selectedSpell.spellSaveProperties.savingThrowStat.toUpperCase()}
                   </Text>
                 </div>
@@ -255,7 +255,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
             {selectedSpell.attackProperties && (
               <div style={styles.modalSection}>
                 <Text style={styles.modalSectionTitle}>
-                  <AimOutlined style={{ marginRight: 6, color: '#722B2B' }} />
+                  <AimOutlined style={{ marginRight: 6, color: 'var(--color-crimson)' }} />
                   {t('campaignDetail.spells.modal.attackTitle')}
                 </Text>
                 <Paragraph style={styles.modalText}>
@@ -276,7 +276,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
             {selectedSpell.spellSaveProperties && (
               <div style={styles.modalSection}>
                 <Text style={styles.modalSectionTitle}>
-                  <SafetyOutlined style={{ marginRight: 6, color: '#3E6A8A' }} />
+                  <SafetyOutlined style={{ marginRight: 6, color: 'var(--color-info)' }} />
                   {t('campaignDetail.spells.modal.saveTitle')}
                 </Text>
                 <Space size={[6, 6]} wrap>
@@ -323,14 +323,14 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   title: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '28px',
   },
   subtitle: {
     margin: '4px 0 0',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     lineHeight: 1.5,
   },
@@ -348,14 +348,14 @@ const styles: { [key: string]: React.CSSProperties } = {
   searchInput: {
     width: '240px',
     borderRadius: '8px',
-    background: '#F3EAD2',
-    borderColor: '#DDD0AE',
-    color: '#2B1F17',
+    background: 'var(--color-surface-alt)',
+    borderColor: 'var(--color-border)',
+    color: 'var(--color-ink)',
     height: '38px',
   },
   spellCard: {
-    background: 'linear-gradient(135deg, rgba(250, 243, 224, 0.95) 0%, rgba(250, 243, 224, 0.98) 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, rgba(var(--color-surface-rgb), 0.95) 0%, rgba(var(--color-surface-rgb), 0.98) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
     padding: '4px',
     transition: 'all 0.25s ease',
@@ -363,7 +363,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.11)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
   },
   cardHeader: {
     display: 'flex',
@@ -375,8 +375,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '42px',
     height: '42px',
     borderRadius: '10px',
-    background: 'rgba(250, 243, 224, 0.9)',
-    border: '1px solid #CDBE96',
+    background: 'rgba(var(--color-surface-rgb), 0.9)',
+    border: '1px solid var(--color-border-strong)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -388,7 +388,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   spellName: {
     margin: '0 0 6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -403,7 +403,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '11px',
     fontFamily: 'var(--font-body)',
     fontWeight: 700,
-    background: 'rgba(250, 243, 224, 0.8)',
+    background: 'rgba(var(--color-surface-rgb), 0.8)',
     margin: 0,
   },
   schoolTag: {
@@ -413,9 +413,9 @@ const styles: { [key: string]: React.CSSProperties } = {
     margin: 0,
   },
   rangeTag: {
-    background: 'rgba(250, 243, 224, 0.6)',
-    border: '1px solid #DDD0AE',
-    color: '#6B5A48',
+    background: 'rgba(var(--color-surface-rgb), 0.6)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-ink-muted)',
     borderRadius: '4px',
     fontSize: '10.5px',
     margin: 0,
@@ -429,7 +429,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   propValue: {
     fontSize: '14px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontWeight: 700,
     fontFamily: 'var(--font-body)',
   },
@@ -437,12 +437,12 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '11px',
     padding: '0 4px',
     margin: 0,
-    background: '#FAF3E0',
-    border: '1px solid #DDD0AE',
-    color: '#8B5E2B',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-bronze)',
   },
   description: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '12.5px',
     lineHeight: 1.5,
     marginBottom: '10px',
@@ -452,26 +452,26 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: '10px',
-    borderTop: '1px solid #DDD0AE',
+    borderTop: '1px solid var(--color-border)',
     marginTop: 'auto',
   },
   inspectText: {
     fontSize: '13px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontFamily: 'var(--font-body)',
     letterSpacing: '0.3px',
     fontWeight: 600,
   },
   inspectArrow: {
     fontSize: '12px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
   },
   emptyContainer: {
     padding: '60px 0',
     textAlign: 'center',
   },
   emptyTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -479,7 +479,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   emptySubtitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     maxWidth: '400px',
     margin: '0 auto',
@@ -501,8 +501,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '56px',
     height: '56px',
     borderRadius: '14px',
-    background: 'rgba(250, 243, 224, 0.9)',
-    border: '1px solid #CDBE96',
+    background: 'rgba(var(--color-surface-rgb), 0.9)',
+    border: '1px solid var(--color-border-strong)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -517,7 +517,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontFamily: 'var(--font-body)',
     fontSize: '12px',
     fontWeight: 700,
-    background: 'rgba(250, 243, 224, 0.8)',
+    background: 'rgba(var(--color-surface-rgb), 0.8)',
   },
   modalTag: {
     fontFamily: 'var(--font-body)',
@@ -525,20 +525,20 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   modalTitle: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '31px',
   },
   modalDivider: {
-    borderColor: '#DDD0AE',
+    borderColor: 'var(--color-border)',
     margin: '4px 0',
   },
   mechanicsBar: {
     display: 'flex',
     justifyContent: 'space-around',
-    background: 'rgba(250, 243, 224, 0.85)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.85)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '12px',
   },
@@ -549,13 +549,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   mechLabel: {
     fontSize: '12px',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontFamily: 'var(--font-body)',
     textTransform: 'uppercase',
   },
   mechVal: {
     fontSize: '16px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     fontWeight: 700,
   },
@@ -567,12 +567,12 @@ const styles: { [key: string]: React.CSSProperties } = {
   modalSectionTitle: {
     fontFamily: 'var(--font-body)',
     fontSize: '14px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     letterSpacing: '0.5px',
     fontWeight: 700,
   },
   modalText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.6,
     margin: 0,

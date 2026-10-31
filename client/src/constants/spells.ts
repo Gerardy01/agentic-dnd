@@ -1,14 +1,14 @@
-const DEFAULT_SCHOOL_COLOR = '#6B5A48';
+const DEFAULT_SCHOOL_COLOR = 'var(--color-ink-muted)';
 
 const SCHOOL_COLOR_MAP: Record<string, string> = {
-  abjuration: '#3E6A8A',
-  conjuration: '#B7791F',
+  abjuration: 'var(--color-info)',
+  conjuration: 'var(--color-warning)',
   divination: '#2F8076',
   enchantment: '#A8336F',
-  evocation: '#A33A2E',
+  evocation: 'var(--color-error)',
   illusion: '#7A4B8F',
-  necromancy: '#3F7D4A',
-  transmutation: '#8B5E2B',
+  necromancy: 'var(--color-success)',
+  transmutation: 'var(--color-bronze)',
 };
 
 export const getSchoolColor = (school: string | null): string =>

@@ -40,7 +40,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
       <div style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
-            <UserOutlined style={{ marginRight: 8, color: '#722B2B' }} />
+            <UserOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />
             {t('campaignDetail.races.title')}
           </Title>
           <Paragraph style={styles.subtitle}>
@@ -49,7 +49,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
         </div>
 
         <Input
-          prefix={<SearchOutlined style={{ color: '#8A7A66' }} />}
+          prefix={<SearchOutlined style={{ color: 'var(--color-ink-subtle)' }} />}
           placeholder={t('campaignDetail.races.searchPlaceholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -98,7 +98,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
                 {/* Languages preview */}
                 {race.languages && race.languages.length > 0 && (
                   <div style={styles.languagesPreview}>
-                    <GlobalOutlined style={{ color: '#6B5A48', marginRight: 6, fontSize: '13px' }} />
+                    <GlobalOutlined style={{ color: 'var(--color-ink-muted)', marginRight: 6, fontSize: '13px' }} />
                     <Space size={[4, 4]} wrap>
                       {race.languages.map((lang, idx) => (
                         <Tag key={idx} style={styles.langTag}>
@@ -146,7 +146,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
           styles={{
             mask: {
               backdropFilter: 'blur(8px)',
-              backgroundColor: 'rgba(43, 31, 23, 0.85)',
+              backgroundColor: 'rgba(var(--color-scrim-rgb), 0.85)',
             },
             body: styles.modalBody,
           }}
@@ -155,7 +155,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
             {/* Modal Header */}
             <div style={styles.modalHeader}>
               <div style={styles.modalIconWrap}>
-                <UserOutlined style={{ fontSize: '26px', color: '#722B2B' }} />
+                <UserOutlined style={{ fontSize: '26px', color: 'var(--color-crimson)' }} />
               </div>
               <div style={{ flex: 1 }}>
                 <div style={styles.modalBadgeRow}>
@@ -189,7 +189,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
             {selectedRace.languages && selectedRace.languages.length > 0 && (
               <div style={styles.modalSection}>
                 <Text style={styles.modalSectionTitle}>
-                  <GlobalOutlined style={{ marginRight: 6, color: '#8B5E2B' }} />
+                  <GlobalOutlined style={{ marginRight: 6, color: 'var(--color-bronze)' }} />
                   {t('campaignDetail.races.modal.languagesTitle')}
                 </Text>
                 <div style={{ marginTop: 8 }}>
@@ -207,7 +207,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
             {/* Racial Traits */}
             <div style={styles.modalSection}>
               <Text style={styles.modalSectionTitle}>
-                <ThunderboltOutlined style={{ marginRight: 6, color: '#722B2B' }} />
+                <ThunderboltOutlined style={{ marginRight: 6, color: 'var(--color-crimson)' }} />
                 {t('campaignDetail.races.modal.traitsTitle')}
               </Text>
 
@@ -261,28 +261,28 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   title: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '28px',
   },
   subtitle: {
     margin: '4px 0 0',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     lineHeight: 1.5,
   },
   searchInput: {
     width: '300px',
     borderRadius: '8px',
-    background: '#F3EAD2',
-    borderColor: '#DDD0AE',
-    color: '#2B1F17',
+    background: 'var(--color-surface-alt)',
+    borderColor: 'var(--color-border)',
+    color: 'var(--color-ink)',
     height: '38px',
   },
   raceCard: {
-    background: 'linear-gradient(135deg, rgba(250, 243, 224, 0.95) 0%, rgba(250, 243, 224, 0.98) 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, rgba(var(--color-surface-rgb), 0.95) 0%, rgba(var(--color-surface-rgb), 0.98) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
     padding: '4px',
     transition: 'all 0.25s ease',
@@ -290,7 +290,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.11)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
   },
   cardHeader: {
     display: 'flex',
@@ -302,8 +302,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '42px',
     height: '42px',
     borderRadius: '10px',
-    background: 'linear-gradient(135deg, rgba(114, 43, 43, 0.25) 0%, rgba(139, 94, 43, 0.1) 100%)',
-    border: '1px solid rgba(114, 43, 43, 0.6)',
+    background: 'linear-gradient(135deg, rgba(var(--color-crimson-rgb), 0.25) 0%, rgba(var(--color-bronze-rgb), 0.1) 100%)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.6)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -311,8 +311,8 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   cardIcon: {
     fontSize: '20px',
-    color: '#722B2B',
-    filter: 'drop-shadow(0 0 6px rgba(114, 43, 43, 0.6))',
+    color: 'var(--color-crimson)',
+    filter: 'drop-shadow(0 0 6px rgba(var(--color-crimson-rgb), 0.6))',
   },
   headerInfo: {
     flex: 1,
@@ -320,7 +320,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   raceName: {
     margin: '0 0 6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -344,7 +344,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     margin: 0,
   },
   description: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '12.5px',
     lineHeight: 1.6,
     marginBottom: '12px',
@@ -356,9 +356,9 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '14px',
   },
   langTag: {
-    background: 'rgba(250, 243, 224, 0.7)',
-    border: '1px solid #DDD0AE',
-    color: '#8B5E2B',
+    background: 'rgba(var(--color-surface-rgb), 0.7)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-bronze)',
     borderRadius: '4px',
     fontSize: '10.5px',
     padding: '0 6px',
@@ -368,26 +368,26 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: '10px',
-    borderTop: '1px solid #DDD0AE',
+    borderTop: '1px solid var(--color-border)',
     marginTop: 'auto',
   },
   inspectText: {
     fontSize: '13px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontFamily: 'var(--font-body)',
     letterSpacing: '0.3px',
     fontWeight: 600,
   },
   inspectArrow: {
     fontSize: '12px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
   },
   emptyContainer: {
     padding: '60px 0',
     textAlign: 'center',
   },
   emptyTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -395,7 +395,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   emptySubtitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     maxWidth: '400px',
     margin: '0 auto',
@@ -417,12 +417,12 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '56px',
     height: '56px',
     borderRadius: '14px',
-    background: 'linear-gradient(135deg, rgba(114, 43, 43, 0.3) 0%, rgba(139, 94, 43, 0.15) 100%)',
-    border: '1px solid rgba(114, 43, 43, 0.8)',
+    background: 'linear-gradient(135deg, rgba(var(--color-crimson-rgb), 0.3) 0%, rgba(var(--color-bronze-rgb), 0.15) 100%)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.8)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0 0 20px rgba(114, 43, 43, 0.3)',
+    boxShadow: '0 0 20px rgba(var(--color-crimson-rgb), 0.3)',
   },
   modalBadgeRow: {
     display: 'flex',
@@ -442,13 +442,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   modalTitle: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '31px',
   },
   modalDivider: {
-    borderColor: '#DDD0AE',
+    borderColor: 'var(--color-border)',
     margin: '4px 0',
   },
   modalSection: {
@@ -459,12 +459,12 @@ const styles: { [key: string]: React.CSSProperties } = {
   modalSectionTitle: {
     fontFamily: 'var(--font-body)',
     fontSize: '14px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     letterSpacing: '0.5px',
     fontWeight: 700,
   },
   modalDescription: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '13.5px',
     lineHeight: 1.7,
     margin: 0,
@@ -481,11 +481,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginTop: '6px',
   },
   traitCard: {
-    background: 'rgba(250, 243, 224, 0.85)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.85)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '12px 14px',
-    borderLeft: '3px solid #722B2B',
+    borderLeft: '3px solid var(--color-crimson)',
   },
   traitHeader: {
     display: 'flex',
@@ -494,7 +494,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   traitName: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     fontSize: '14px',
     fontWeight: 700,
@@ -507,13 +507,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     margin: 0,
   },
   traitDescription: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '12.5px',
     lineHeight: 1.6,
     margin: 0,
   },
   noTraitsText: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '13px',
     fontStyle: 'italic',
   },

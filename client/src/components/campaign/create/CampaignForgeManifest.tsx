@@ -87,7 +87,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderBottom: `1px solid ${palette.border}`,
   },
   itemHighlight: {
-    background: 'rgba(114, 43, 43, 0.06)',
+    background: 'rgba(var(--color-crimson-rgb), 0.06)',
   },
   itemLeft: {
     display: 'flex',

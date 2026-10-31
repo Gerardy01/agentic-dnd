@@ -77,7 +77,7 @@ export default function ClassDetailModal({
       styles={{
         mask: {
           backdropFilter: 'blur(8px)',
-          backgroundColor: 'rgba(43, 31, 23, 0.85)',
+          backgroundColor: 'rgba(var(--color-scrim-rgb), 0.85)',
         },
         body: styles.modalBody,
         header: styles.modalHeader,
@@ -138,7 +138,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   modalHeader: {
     background: 'transparent',
-    borderBottom: '1px solid #DDD0AE',
+    borderBottom: '1px solid var(--color-border)',
     paddingBottom: '16px',
     marginBottom: '20px',
   },
@@ -154,8 +154,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '48px',
     height: '48px',
     borderRadius: '12px',
-    background: 'rgba(114, 43, 43, 0.15)',
-    border: '1px solid rgba(114, 43, 43, 0.35)',
+    background: 'rgba(var(--color-crimson-rgb), 0.15)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.35)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -163,7 +163,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   titleIcon: {
     fontSize: '24px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
   },
   badgeRow: {
     display: 'flex',
@@ -181,7 +181,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   classTitle: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '34px',
@@ -195,7 +195,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '8px',
   },
   sectionTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -205,18 +205,18 @@ const styles: { [key: string]: React.CSSProperties } = {
     gap: '8px',
   },
   sectionIcon: {
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontSize: '16px',
   },
   descriptionBox: {
-    background: 'rgba(250, 243, 224, 0.6)',
-    border: '1px solid #DDD0AE',
-    borderLeft: '4px solid #722B2B',
+    background: 'rgba(var(--color-surface-rgb), 0.6)',
+    border: '1px solid var(--color-border)',
+    borderLeft: '4px solid var(--color-crimson)',
     borderRadius: '8px',
     padding: '14px 18px',
   },
   descText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.7,
     margin: 0,

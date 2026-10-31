@@ -1,6 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ConfigProvider, App as AntApp } from 'antd';
-import { theme } from '@/constants/theme';
+import useApp from '@/hooks/global/useApp';
 
 // Layout route guards
 import ProtectedRoutes from '@/components/global/ProtectedRoutes';
@@ -18,8 +18,10 @@ import CampaignDetail from '@/pages/CampaignDetail';
 import NotFound from '@/pages/NotFound';
 
 export default function App() {
+  const { antdTheme } = useApp();
+
   return (
-    <ConfigProvider theme={theme}>
+    <ConfigProvider theme={antdTheme}>
       <AntApp>
         <Router>
           <Routes>

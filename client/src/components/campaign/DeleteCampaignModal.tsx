@@ -104,10 +104,10 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
   },
   warningIcon: {
-    color: '#A33A2E',
+    color: 'var(--color-error)',
     fontSize: '20px',
   },
   modalContent: {
@@ -119,26 +119,26 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   description: {
     marginBottom: '16px',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
   },
   campaignNameBox: {
     padding: '12px 16px',
-    background: 'rgba(114, 43, 43, 0.08)',
-    border: '1px solid rgba(114, 43, 43, 0.3)',
+    background: 'rgba(var(--color-crimson-rgb), 0.08)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.3)',
     borderRadius: '8px',
     marginBottom: '20px',
   },
   campaignNameLabel: {
     display: 'block',
     marginBottom: '4px',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '13px',
     fontFamily: 'var(--font-body)',
   },
   campaignNameText: {
     fontSize: '15px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
   },
   inputGroup: {
@@ -147,7 +147,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   inputLabel: {
     display: 'block',
     marginBottom: '8px',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     fontFamily: 'var(--font-body)',
   },

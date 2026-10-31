@@ -96,15 +96,15 @@ export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) 
 
 const styles: { [key: string]: React.CSSProperties } = {
   card: {
-    background: '#FAF3E0',
-    border: '1px solid #DDD0AE',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
     borderRadius: '20px',
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'space-between',
     padding: '10px',
-    boxShadow: '0 2px 10px rgba(70, 45, 20, 0.06)',
+    boxShadow: '0 2px 10px rgba(var(--color-shadow-rgb), 0.06)',
   },
   cardHeader: {
     display: 'flex',
@@ -116,7 +116,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '48px',
     height: '48px',
     borderRadius: '14px',
-    background: '#722B2B',
+    background: 'var(--color-crimson)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -146,15 +146,15 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   campaignTitle: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontSize: '26px',
     fontWeight: 700,
     lineHeight: 1.15,
   },
   promptSection: {
-    background: '#F3EAD2',
-    border: '1px solid #DDD0AE',
+    background: 'var(--color-surface-alt)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
     padding: '14px',
     marginBottom: '16px',
@@ -167,11 +167,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   promptIcon: {
-    color: '#8B5E2B',
+    color: 'var(--color-bronze)',
     fontSize: '12px',
   },
   promptLabel: {
-    color: '#8B5E2B',
+    color: 'var(--color-bronze)',
     fontSize: '11.5px',
     fontFamily: 'var(--font-body)',
     letterSpacing: '1.5px',
@@ -179,7 +179,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 600,
   },
   promptText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.65,
     margin: 0,
@@ -191,19 +191,19 @@ const styles: { [key: string]: React.CSSProperties } = {
     flexWrap: 'wrap',
     gap: '10px',
     paddingTop: '10px',
-    borderTop: '1px solid #DDD0AE',
+    borderTop: '1px solid var(--color-border)',
   },
   dateWrapper: {
-    color: '#8A7A66',
+    color: 'var(--color-ink-subtle)',
   },
   dateIcon: {
     fontSize: '12px',
-    color: '#8A7A66',
+    color: 'var(--color-ink-subtle)',
   },
   dateText: {
     whiteSpace: 'nowrap',
     fontSize: '12.5px',
-    color: '#8A7A66',
+    color: 'var(--color-ink-subtle)',
     fontFamily: 'var(--font-body)',
   },
   actionBtn: {

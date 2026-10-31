@@ -129,7 +129,7 @@ export default function ClassSpellsTab({
 
                     {spell.attackProperties && (
                       <div style={styles.propsRow}>
-                        <FireOutlined style={{ color: '#722B2B' }} />
+                        <FireOutlined style={{ color: 'var(--color-crimson)' }} />
                         <Text style={styles.propValue}>
                           {spell.attackProperties.damages.join(' + ') || t('campaignDetail.spells.noDamage')}
                         </Text>
@@ -143,7 +143,7 @@ export default function ClassSpellsTab({
 
                     {spell.spellSaveProperties && (
                       <div style={styles.propsRow}>
-                        <SafetyOutlined style={{ color: '#3E6A8A' }} />
+                        <SafetyOutlined style={{ color: 'var(--color-info)' }} />
                         <Text style={styles.propValue}>
                           {t('campaignDetail.spells.saveShort', {
                             stat: spell.spellSaveProperties.savingThrowStat.toUpperCase(),
@@ -168,13 +168,13 @@ export default function ClassSpellsTab({
 
 const styles: { [key: string]: React.CSSProperties } = {
   infoCard: {
-    background: 'rgba(250, 243, 224, 0.6)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.6)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '16px',
   },
   fieldLabel: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '12px',
     fontFamily: 'var(--font-body)',
     display: 'block',
@@ -183,17 +183,17 @@ const styles: { [key: string]: React.CSSProperties } = {
     letterSpacing: '0.5px',
   },
   fieldValue: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '14px',
     fontWeight: 600,
     fontFamily: 'var(--font-body)',
   },
   innerDivider: {
-    borderColor: '#DDD0AE',
+    borderColor: 'var(--color-border)',
     margin: '12px 0',
   },
   progressionTitle: {
-    color: '#8B5E2B',
+    color: 'var(--color-bronze)',
     fontSize: '12px',
     fontFamily: 'var(--font-body)',
     display: 'block',
@@ -218,13 +218,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: '4px',
   },
   levelSpellsCount: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '13px',
     fontFamily: 'var(--font-body)',
   },
   spellCard: {
-    background: '#F3EAD2',
-    border: '1px solid #DDD0AE',
+    background: 'var(--color-surface-alt)',
+    border: '1px solid var(--color-border)',
     borderRadius: '6px',
     padding: '2px',
   },
@@ -237,7 +237,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   spellName: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '14px',
     fontFamily: 'var(--font-body)',
   },
@@ -250,13 +250,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: '4px',
     fontSize: '10.5px',
     fontFamily: 'var(--font-body)',
-    background: 'rgba(250, 243, 224, 0.8)',
+    background: 'rgba(var(--color-surface-rgb), 0.8)',
     margin: 0,
   },
   rangeTag: {
-    background: 'rgba(250, 243, 224, 0.6)',
-    border: '1px solid #DDD0AE',
-    color: '#6B5A48',
+    background: 'rgba(var(--color-surface-rgb), 0.6)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-ink-muted)',
     borderRadius: '4px',
     fontSize: '10.5px',
     margin: 0,
@@ -270,7 +270,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   propValue: {
     fontSize: '13px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontWeight: 700,
     fontFamily: 'var(--font-body)',
   },
@@ -278,12 +278,12 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '11px',
     padding: '0 4px',
     margin: 0,
-    background: '#FAF3E0',
-    border: '1px solid #DDD0AE',
-    color: '#8B5E2B',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-bronze)',
   },
   spellDesc: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '13px',
     lineHeight: 1.6,
     margin: 0,

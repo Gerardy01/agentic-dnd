@@ -30,15 +30,15 @@ interface CampaignStatusBannerProps {
 }
 
 const MODULE_ICON_MAP: Record<CampaignModuleKey, React.ReactNode> = {
-  world: <GlobalOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  factions: <TeamOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  areas: <EnvironmentOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  pois: <PushpinOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  classes: <BookOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  races: <UserOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  npcs: <SmileOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  items: <GiftOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
-  spells: <ThunderboltOutlined style={{ color: '#8B5E2B', fontSize: '15px' }} />,
+  world: <GlobalOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  factions: <TeamOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  areas: <EnvironmentOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  pois: <PushpinOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  classes: <BookOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  races: <UserOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  npcs: <SmileOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  items: <GiftOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
+  spells: <ThunderboltOutlined style={{ color: 'var(--color-bronze)', fontSize: '15px' }} />,
 };
 
 export default function CampaignStatusBanner({
@@ -211,21 +211,21 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '24px',
     padding: '20px',
     borderRadius: '12px',
-    background: 'linear-gradient(135deg, rgba(250, 243, 224, 0.95) 0%, rgba(250, 243, 224, 0.98) 100%)',
-    border: '1px solid rgba(114, 43, 43, 0.5)',
-    boxShadow: '0 4px 16px rgba(114, 43, 43, 0.15)',
+    background: 'linear-gradient(135deg, rgba(var(--color-surface-rgb), 0.95) 0%, rgba(var(--color-surface-rgb), 0.98) 100%)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.5)',
+    boxShadow: '0 4px 16px rgba(var(--color-crimson-rgb), 0.15)',
   },
   warningAlert: {
     marginBottom: '16px',
     borderRadius: '8px',
-    background: 'rgba(114, 43, 43, 0.15)',
-    border: '1px solid rgba(114, 43, 43, 0.5)',
+    background: 'rgba(var(--color-crimson-rgb), 0.15)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.5)',
   },
   errorAlert: {
     marginBottom: '16px',
     borderRadius: '8px',
-    background: 'rgba(163, 58, 46, 0.15)',
-    border: '1px solid #A33A2E',
+    background: 'rgba(var(--color-error-rgb), 0.15)',
+    border: '1px solid var(--color-error)',
   },
   moduleList: {
     display: 'flex',
@@ -238,15 +238,15 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: '10px 14px',
-    background: 'rgba(250, 243, 224, 0.85)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.85)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     transition: 'all 0.2s ease',
   },
   moduleItemHighlight: {
-    border: '1px solid rgba(114, 43, 43, 0.6)',
-    background: 'linear-gradient(90deg, rgba(114, 43, 43, 0.12) 0%, rgba(250, 243, 224, 0.95) 100%)',
-    boxShadow: '0 0 12px rgba(114, 43, 43, 0.2)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.6)',
+    background: 'linear-gradient(90deg, rgba(var(--color-crimson-rgb), 0.12) 0%, rgba(var(--color-surface-rgb), 0.95) 100%)',
+    boxShadow: '0 0 12px rgba(var(--color-crimson-rgb), 0.2)',
   },
   moduleLeft: {
     display: 'flex',
@@ -259,14 +259,14 @@ const styles: { [key: string]: React.CSSProperties } = {
     justifyContent: 'center',
   },
   checkIcon: {
-    color: '#3F7D4A',
+    color: 'var(--color-success)',
     fontSize: '16px',
     filter: 'drop-shadow(0 0 4px rgba(63, 125, 74, 0.5))',
   },
   crossIcon: {
-    color: '#A33A2E',
+    color: 'var(--color-error)',
     fontSize: '16px',
-    filter: 'drop-shadow(0 0 4px rgba(163, 58, 46, 0.5))',
+    filter: 'drop-shadow(0 0 4px rgba(var(--color-error-rgb), 0.5))',
   },
   moduleMeta: {
     display: 'flex',
@@ -283,7 +283,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     justifyContent: 'center',
   },
   moduleTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '14px',
     fontFamily: 'var(--font-body)',
     letterSpacing: '0.5px',
@@ -302,14 +302,14 @@ const styles: { [key: string]: React.CSSProperties } = {
     textTransform: 'uppercase',
   },
   inlineContinueBtn: {
-    background: 'linear-gradient(135deg, #722B2B 0%, #8B5E2B 100%)',
-    borderColor: '#722B2B',
+    background: 'linear-gradient(135deg, var(--color-crimson) 0%, var(--color-bronze) 100%)',
+    borderColor: 'var(--color-crimson)',
     color: '#FFFFFF',
     fontFamily: 'var(--font-body)',
     fontWeight: 600,
     fontSize: '12px',
     letterSpacing: '0.5px',
-    boxShadow: '0 2px 8px rgba(114, 43, 43, 0.4)',
+    boxShadow: '0 2px 8px rgba(var(--color-crimson-rgb), 0.4)',
   },
   buttonGroup: {
     display: 'flex',
@@ -323,6 +323,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 600,
     letterSpacing: '0.5px',
     fontFamily: 'var(--font-body)',
-    boxShadow: '0 4px 16px rgba(114, 43, 43, 0.4)',
+    boxShadow: '0 4px 16px rgba(var(--color-crimson-rgb), 0.4)',
   },
 };

@@ -290,7 +290,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     height: '80px',
     borderRadius: '22px',
     background: palette.crimson,
-    boxShadow: '0 8px 20px rgba(114, 43, 43, 0.3)',
+    boxShadow: '0 8px 20px rgba(var(--color-crimson-rgb), 0.3)',
     flexShrink: 0,
   },
   logoIcon: {

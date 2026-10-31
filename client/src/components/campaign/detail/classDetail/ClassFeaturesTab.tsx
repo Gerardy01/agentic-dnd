@@ -25,7 +25,7 @@ export default function ClassFeaturesTab({ features }: ClassFeaturesTabProps): R
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={
-          <span style={{ color: '#6B5A48' }}>
+          <span style={{ color: 'var(--color-ink-muted)' }}>
             {t('campaignDetail.classes.modal.noFeatures')}
           </span>
         }
@@ -100,13 +100,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: '4px',
   },
   levelFeaturesCount: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '13px',
     fontFamily: 'var(--font-body)',
   },
   featureCard: {
-    background: '#F3EAD2',
-    border: '1px solid #DDD0AE',
+    background: 'var(--color-surface-alt)',
+    border: '1px solid var(--color-border)',
     borderRadius: '6px',
     padding: '2px',
   },
@@ -117,7 +117,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   featureName: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '14px',
     fontFamily: 'var(--font-body)',
   },
@@ -128,7 +128,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: '4px',
   },
   featureDesc: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '13px',
     lineHeight: 1.6,
     margin: 0,

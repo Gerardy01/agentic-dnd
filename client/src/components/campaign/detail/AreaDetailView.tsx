@@ -38,7 +38,7 @@ export default function AreaDetailView({ area, onSelectPOI }: AreaDetailViewProp
         </Title>
         {area.descriptiveLocation && (
           <Text style={styles.locationSubtitle}>
-            <CompassOutlined style={{ marginRight: 6, color: '#8B5E2B' }} />
+            <CompassOutlined style={{ marginRight: 6, color: 'var(--color-bronze)' }} />
             {area.descriptiveLocation}
           </Text>
         )}
@@ -115,7 +115,7 @@ export default function AreaDetailView({ area, onSelectPOI }: AreaDetailViewProp
                 >
                   <div style={styles.poiContent}>
                     <div style={styles.poiIconWrap}>
-                      <CompassOutlined style={{ color: '#722B2B', fontSize: '16px' }} />
+                      <CompassOutlined style={{ color: 'var(--color-crimson)', fontSize: '16px' }} />
                     </div>
                     <div style={styles.poiMeta}>
                       <Text style={styles.poiName} ellipsis>
@@ -135,7 +135,7 @@ export default function AreaDetailView({ area, onSelectPOI }: AreaDetailViewProp
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
-              <Text style={{ color: '#8A7A66', fontSize: '14px' }}>
+              <Text style={{ color: 'var(--color-ink-subtle)', fontSize: '14px' }}>
                 {t('campaignDetail.map.noPOIs')}
               </Text>
             }
@@ -154,10 +154,10 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   header: {
     padding: '16px 20px',
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #FAF3E0 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.11)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
   },
   badgeRow: {
     display: 'flex',
@@ -175,25 +175,25 @@ const styles: { [key: string]: React.CSSProperties } = {
   depthTag: {
     fontSize: '12px',
     borderRadius: '4px',
-    color: '#6B5A48',
-    background: 'rgba(70, 45, 20, 0.04)',
-    borderColor: '#CDBE96',
+    color: 'var(--color-ink-muted)',
+    background: 'rgba(var(--color-shadow-rgb), 0.04)',
+    borderColor: 'var(--color-border-strong)',
   },
   title: {
     margin: '0 0 6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '34px',
   },
   locationSubtitle: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     fontStyle: 'italic',
   },
   sectionCard: {
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #F3EAD2 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
   },
   sectionHeader: {
@@ -203,11 +203,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '12px',
   },
   sectionIcon: {
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontSize: '15px',
   },
   sectionTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     letterSpacing: '0.5px',
     fontSize: '14px',
@@ -215,17 +215,17 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 600,
   },
   bodyText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.7,
     margin: 0,
   },
   loreCard: {
-    background: 'linear-gradient(135deg, #F3EAD2 0%, #EDE3C6 100%)',
+    background: 'linear-gradient(135deg, var(--color-surface-alt) 0%, var(--color-surface-alt) 100%)',
     border: '1px solid #D9C79A',
-    borderLeft: '4px solid #8B5E2B',
+    borderLeft: '4px solid var(--color-bronze)',
     borderRadius: '12px',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.14)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.14)',
   },
   loreHeader: {
     display: 'flex',
@@ -234,7 +234,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '12px',
   },
   loreIcon: {
-    color: '#8B5E2B',
+    color: 'var(--color-bronze)',
     fontSize: '22px',
     marginTop: '2px',
   },
@@ -250,13 +250,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   loreTitle: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '24px',
   },
   loreContent: {
-    color: '#4A3B2C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.8,
     margin: 0,
@@ -270,8 +270,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: '3px 8px',
   },
   poiItem: {
-    background: 'rgba(250, 243, 224, 0.7)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.7)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '12px 14px',
     display: 'flex',
@@ -291,7 +291,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '32px',
     height: '32px',
     borderRadius: '6px',
-    background: 'rgba(114, 43, 43, 0.12)',
+    background: 'rgba(var(--color-crimson-rgb), 0.12)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -304,17 +304,17 @@ const styles: { [key: string]: React.CSSProperties } = {
     flex: 1,
   },
   poiName: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontWeight: 600,
     fontSize: '14px',
     fontFamily: 'var(--font-body)',
   },
   poiDescription: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '12px',
   },
   poiArrow: {
-    color: '#8A7A66',
+    color: 'var(--color-ink-subtle)',
     fontSize: '13px',
     marginLeft: '8px',
   },

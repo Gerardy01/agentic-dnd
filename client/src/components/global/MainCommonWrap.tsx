@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import useMainCommonWrap from '@/hooks/global/useMainCommonWrap';
 import InitModal from '@/components/global/InitModal';
+import ThemeToggle from '@/components/global/ThemeToggle';
 import { palette } from '@/constants/theme';
 
 const { Sider, Content } = Layout;
@@ -66,6 +67,7 @@ export default function MainCommonWrap() {
                 {!collapsed && <MoreOutlined style={styles.userMore} />}
               </Button>
             </Dropdown>
+            <ThemeToggle collapsed={collapsed} />
             <Button
               type="text"
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}

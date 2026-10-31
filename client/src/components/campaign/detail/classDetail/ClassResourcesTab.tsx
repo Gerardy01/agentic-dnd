@@ -28,7 +28,7 @@ export default function ClassResourcesTab({ resources }: ClassResourcesTabProps)
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={
-          <span style={{ color: '#6B5A48' }}>
+          <span style={{ color: 'var(--color-ink-muted)' }}>
             {t('campaignDetail.classes.modal.noResources')}
           </span>
         }
@@ -89,8 +89,8 @@ export default function ClassResourcesTab({ resources }: ClassResourcesTabProps)
 
 const styles: { [key: string]: React.CSSProperties } = {
   resourceCard: {
-    background: 'rgba(250, 243, 224, 0.6)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.6)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '14px 16px',
   },
@@ -104,7 +104,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   resourceName: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     fontSize: '15px',
   },
@@ -120,7 +120,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     letterSpacing: '0.5px',
   },
   resourceDesc: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '13px',
     lineHeight: 1.6,
     margin: '0 0 10px',
@@ -129,7 +129,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginTop: '6px',
   },
   poolTitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '11px',
     fontFamily: 'var(--font-body)',
     textTransform: 'uppercase',

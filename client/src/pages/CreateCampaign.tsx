@@ -339,7 +339,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: '14px',
     fontSize: '20px',
     fontWeight: 700,
-    boxShadow: '0 8px 22px rgba(114, 43, 43, 0.35)',
+    boxShadow: '0 8px 22px rgba(var(--color-crimson-rgb), 0.35)',
   },
   submitHint: {
     margin: 0,

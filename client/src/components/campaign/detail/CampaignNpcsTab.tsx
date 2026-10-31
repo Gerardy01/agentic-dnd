@@ -62,7 +62,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
       <div style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
-            <SmileOutlined style={{ marginRight: 8, color: '#722B2B' }} />
+            <SmileOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />
             {t('campaignDetail.npcs.title')}
           </Title>
           <Paragraph style={styles.subtitle}>
@@ -83,7 +83,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
             ]}
           />
           <Input
-            prefix={<SearchOutlined style={{ color: '#8A7A66' }} />}
+            prefix={<SearchOutlined style={{ color: 'var(--color-ink-subtle)' }} />}
             placeholder={t('campaignDetail.npcs.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -137,7 +137,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
                 {/* Location */}
                 {npc.location && (
                   <div style={styles.locationRow}>
-                    <EnvironmentOutlined style={{ color: '#8B5E2B', marginRight: 6 }} />
+                    <EnvironmentOutlined style={{ color: 'var(--color-bronze)', marginRight: 6 }} />
                     <Text style={styles.locationText} ellipsis>
                       {npc.location.poiName}
                     </Text>
@@ -153,7 +153,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
                 {npc.mannerism && (
                   <div style={styles.mannerismBox}>
                     <div style={styles.mannerismHeader}>
-                      <CommentOutlined style={{ color: '#8B5E2B', marginRight: 4, fontSize: '12px' }} />
+                      <CommentOutlined style={{ color: 'var(--color-bronze)', marginRight: 4, fontSize: '12px' }} />
                       <Text style={styles.mannerismTitle}>Roleplay Mannerism</Text>
                     </div>
                     <Paragraph style={styles.mannerismText} ellipsis={{ rows: 2 }}>
@@ -199,7 +199,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
           styles={{
             mask: {
               backdropFilter: 'blur(8px)',
-              backgroundColor: 'rgba(43, 31, 23, 0.85)',
+              backgroundColor: 'rgba(var(--color-scrim-rgb), 0.85)',
             },
             body: styles.modalBody,
           }}
@@ -208,7 +208,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
             {/* Modal Header */}
             <div style={styles.modalHeader}>
               <div style={styles.modalIconWrap}>
-                <SmileOutlined style={{ fontSize: '28px', color: '#722B2B' }} />
+                <SmileOutlined style={{ fontSize: '28px', color: 'var(--color-crimson)' }} />
               </div>
               <div style={{ flex: 1 }}>
                 <div style={styles.modalBadgeRow}>
@@ -242,7 +242,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
             {selectedNpc.mannerism && (
               <div style={styles.modalMannerismCard}>
                 <div style={styles.modalMannerismHeader}>
-                  <CommentOutlined style={{ color: '#722B2B', fontSize: '14px' }} />
+                  <CommentOutlined style={{ color: 'var(--color-crimson)', fontSize: '14px' }} />
                   <Text style={styles.modalMannerismTitle}>
                     {t('campaignDetail.npcs.modal.mannerismTitle')}
                   </Text>
@@ -359,7 +359,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
                             {selectedNpc.combatProfile.actions && selectedNpc.combatProfile.actions.length > 0 && (
                               <div style={styles.modalSection}>
                                 <Text style={styles.modalSectionTitle}>
-                                  <ThunderboltOutlined style={{ marginRight: 6, color: '#722B2B' }} />
+                                  <ThunderboltOutlined style={{ marginRight: 6, color: 'var(--color-crimson)' }} />
                                   {t('campaignDetail.npcs.modal.actionsTitle')}
                                 </Text>
                                 <div style={styles.actionsList}>
@@ -404,14 +404,14 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   title: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '28px',
   },
   subtitle: {
     margin: '4px 0 0',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     lineHeight: 1.5,
   },
@@ -426,14 +426,14 @@ const styles: { [key: string]: React.CSSProperties } = {
   searchInput: {
     width: '260px',
     borderRadius: '8px',
-    background: '#F3EAD2',
-    borderColor: '#DDD0AE',
-    color: '#2B1F17',
+    background: 'var(--color-surface-alt)',
+    borderColor: 'var(--color-border)',
+    color: 'var(--color-ink)',
     height: '38px',
   },
   npcCard: {
-    background: 'linear-gradient(135deg, rgba(250, 243, 224, 0.95) 0%, rgba(250, 243, 224, 0.98) 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, rgba(var(--color-surface-rgb), 0.95) 0%, rgba(var(--color-surface-rgb), 0.98) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
     padding: '4px',
     transition: 'all 0.25s ease',
@@ -441,7 +441,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.11)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
   },
   cardHeader: {
     display: 'flex',
@@ -453,8 +453,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '42px',
     height: '42px',
     borderRadius: '10px',
-    background: 'linear-gradient(135deg, rgba(114, 43, 43, 0.25) 0%, rgba(139, 94, 43, 0.1) 100%)',
-    border: '1px solid rgba(114, 43, 43, 0.6)',
+    background: 'linear-gradient(135deg, rgba(var(--color-crimson-rgb), 0.25) 0%, rgba(var(--color-bronze-rgb), 0.1) 100%)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.6)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -462,8 +462,8 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   cardIcon: {
     fontSize: '20px',
-    color: '#722B2B',
-    filter: 'drop-shadow(0 0 6px rgba(114, 43, 43, 0.6))',
+    color: 'var(--color-crimson)',
+    filter: 'drop-shadow(0 0 6px rgba(var(--color-crimson-rgb), 0.6))',
   },
   headerInfo: {
     flex: 1,
@@ -471,7 +471,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   npcName: {
     margin: '0 0 6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -507,19 +507,19 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   locationText: {
     fontSize: '13px',
-    color: '#8B5E2B',
+    color: 'var(--color-bronze)',
     fontFamily: 'var(--font-body)',
     fontWeight: 600,
   },
   personalitySnippet: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '12.5px',
     lineHeight: 1.5,
     marginBottom: '10px',
   },
   mannerismBox: {
-    background: 'rgba(114, 43, 43, 0.08)',
-    borderLeft: '3px solid #722B2B',
+    background: 'rgba(var(--color-crimson-rgb), 0.08)',
+    borderLeft: '3px solid var(--color-crimson)',
     borderRadius: '4px',
     padding: '8px 10px',
     marginBottom: '12px',
@@ -531,14 +531,14 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   mannerismTitle: {
     fontSize: '10.5px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontFamily: 'var(--font-body)',
     fontWeight: 700,
     letterSpacing: '0.5px',
     textTransform: 'uppercase',
   },
   mannerismText: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '13px',
     lineHeight: 1.5,
     margin: 0,
@@ -549,26 +549,26 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: '10px',
-    borderTop: '1px solid #DDD0AE',
+    borderTop: '1px solid var(--color-border)',
     marginTop: 'auto',
   },
   inspectText: {
     fontSize: '13px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontFamily: 'var(--font-body)',
     letterSpacing: '0.3px',
     fontWeight: 600,
   },
   inspectArrow: {
     fontSize: '12px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
   },
   emptyContainer: {
     padding: '60px 0',
     textAlign: 'center',
   },
   emptyTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -576,7 +576,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   emptySubtitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     maxWidth: '400px',
     margin: '0 auto',
@@ -598,12 +598,12 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '56px',
     height: '56px',
     borderRadius: '14px',
-    background: 'linear-gradient(135deg, rgba(114, 43, 43, 0.3) 0%, rgba(139, 94, 43, 0.15) 100%)',
-    border: '1px solid rgba(114, 43, 43, 0.8)',
+    background: 'linear-gradient(135deg, rgba(var(--color-crimson-rgb), 0.3) 0%, rgba(var(--color-bronze-rgb), 0.15) 100%)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.8)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0 0 20px rgba(114, 43, 43, 0.3)',
+    boxShadow: '0 0 20px rgba(var(--color-crimson-rgb), 0.3)',
   },
   modalBadgeRow: {
     display: 'flex',
@@ -617,21 +617,21 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   modalTitle: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '31px',
   },
   modalDivider: {
-    borderColor: '#DDD0AE',
+    borderColor: 'var(--color-border)',
     margin: '4px 0',
   },
   modalMannerismCard: {
-    background: 'linear-gradient(135deg, rgba(114, 43, 43, 0.15) 0%, rgba(139, 94, 43, 0.08) 100%)',
-    border: '1px solid rgba(114, 43, 43, 0.5)',
+    background: 'linear-gradient(135deg, rgba(var(--color-crimson-rgb), 0.15) 0%, rgba(var(--color-bronze-rgb), 0.08) 100%)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.5)',
     borderRadius: '10px',
     padding: '12px 16px',
-    boxShadow: '0 0 16px rgba(114, 43, 43, 0.15)',
+    boxShadow: '0 0 16px rgba(var(--color-crimson-rgb), 0.15)',
   },
   modalMannerismHeader: {
     display: 'flex',
@@ -642,13 +642,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   modalMannerismTitle: {
     fontFamily: 'var(--font-body)',
     fontSize: '13px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontWeight: 700,
     letterSpacing: '0.5px',
     textTransform: 'uppercase',
   },
   modalMannerismText: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '14px',
     lineHeight: 1.6,
     margin: 0,
@@ -672,12 +672,12 @@ const styles: { [key: string]: React.CSSProperties } = {
   modalSectionTitle: {
     fontFamily: 'var(--font-body)',
     fontSize: '14px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     letterSpacing: '0.5px',
     fontWeight: 700,
   },
   modalSectionText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.6,
     margin: 0,
@@ -691,8 +691,8 @@ const styles: { [key: string]: React.CSSProperties } = {
   combatStatBar: {
     display: 'flex',
     justifyContent: 'space-around',
-    background: 'rgba(250, 243, 224, 0.85)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.85)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '12px',
   },
@@ -703,13 +703,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   combatStatLabel: {
     fontSize: '12px',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontFamily: 'var(--font-body)',
     textTransform: 'uppercase',
   },
   combatStatValue: {
     fontSize: '18px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     fontWeight: 700,
   },
@@ -723,20 +723,20 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    background: 'rgba(250, 243, 224, 0.7)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.7)',
+    border: '1px solid var(--color-border)',
     borderRadius: '6px',
     padding: '6px',
   },
   abilityKey: {
     fontSize: '11px',
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontFamily: 'var(--font-body)',
     fontWeight: 700,
   },
   abilityVal: {
     fontSize: '14px',
-    color: '#8B5E2B',
+    color: 'var(--color-bronze)',
     fontWeight: 700,
   },
   actionsList: {
@@ -746,13 +746,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginTop: '6px',
   },
   actionCard: {
-    background: 'rgba(250, 243, 224, 0.75)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.75)',
+    border: '1px solid var(--color-border)',
     borderRadius: '6px',
     padding: '8px 12px',
   },
   actionName: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     fontSize: '14px',
     fontWeight: 700,
@@ -760,7 +760,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '2px',
   },
   actionDesc: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '13px',
     lineHeight: 1.5,
     margin: 0,

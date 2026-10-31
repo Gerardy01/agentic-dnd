@@ -135,7 +135,7 @@ export default function POIDetailView({
 
         {poi.descriptiveLocation && (
           <Text style={styles.locationSubtitle}>
-            <EnvironmentOutlined style={{ marginRight: 6, color: '#8B5E2B' }} />
+            <EnvironmentOutlined style={{ marginRight: 6, color: 'var(--color-bronze)' }} />
             {poi.descriptiveLocation}
           </Text>
         )}
@@ -159,7 +159,7 @@ export default function POIDetailView({
         <Card style={styles.mapCard}>
           <div style={styles.mapHeader}>
             <div style={styles.mapTitleBlock}>
-              <CompassOutlined style={{ color: '#722B2B', fontSize: '16px' }} />
+              <CompassOutlined style={{ color: 'var(--color-crimson)', fontSize: '16px' }} />
               <Text style={styles.mapTitle}>{t('campaignDetail.map.asciiTitle')}</Text>
 
               {parsedMapData && (
@@ -177,7 +177,7 @@ export default function POIDetailView({
             <div style={styles.actionButtons}>
               <Button
                 size="small"
-                icon={copiedAscii ? <CheckOutlined style={{ color: '#3F7D4A' }} /> : <CopyOutlined />}
+                icon={copiedAscii ? <CheckOutlined style={{ color: 'var(--color-success)' }} /> : <CopyOutlined />}
                 onClick={handleCopyAscii}
                 style={styles.actionBtn}
               >
@@ -187,7 +187,7 @@ export default function POIDetailView({
               {parsedMapData && (
                 <Button
                   size="small"
-                  icon={copiedJson ? <CheckOutlined style={{ color: '#3F7D4A' }} /> : <CodeOutlined />}
+                  icon={copiedJson ? <CheckOutlined style={{ color: 'var(--color-success)' }} /> : <CodeOutlined />}
                   onClick={handleCopyJson}
                   style={styles.actionBtn}
                 >
@@ -242,7 +242,7 @@ export default function POIDetailView({
             <div style={styles.legendContainer}>
               <div style={styles.legendHeader}>
                 <div style={styles.legendTitleRow}>
-                  <AppstoreOutlined style={{ color: '#722B2B', fontSize: '14px' }} />
+                  <AppstoreOutlined style={{ color: 'var(--color-crimson)', fontSize: '14px' }} />
                   <Text style={styles.legendTitle}>{t('campaignDetail.map.legendTitle')}</Text>
                 </div>
                 <Text style={styles.legendHint}>{t('campaignDetail.map.hoverHint')}</Text>
@@ -295,10 +295,10 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   header: {
     padding: '16px 20px',
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #FAF3E0 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.11)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
   },
   topNavRow: {
     display: 'flex',
@@ -308,7 +308,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   backBtn: {
     padding: 0,
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontFamily: 'var(--font-body)',
     fontSize: '13px',
     letterSpacing: '0.3px',
@@ -322,19 +322,19 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   title: {
     margin: '0 0 6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '34px',
   },
   locationSubtitle: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     fontStyle: 'italic',
   },
   sectionCard: {
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #F3EAD2 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
   },
   sectionHeader: {
@@ -344,11 +344,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '10px',
   },
   sectionIcon: {
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontSize: '15px',
   },
   sectionTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     letterSpacing: '0.5px',
     fontSize: '14px',
@@ -356,16 +356,16 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 600,
   },
   bodyText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.7,
     margin: 0,
   },
   mapCard: {
-    background: 'linear-gradient(135deg, #F3EAD2 0%, #EDE3C6 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface-alt) 0%, var(--color-surface-alt) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
-    boxShadow: '0 6px 24px rgba(70, 45, 20, 0.18)',
+    boxShadow: '0 6px 24px rgba(var(--color-shadow-rgb), 0.18)',
     overflow: 'hidden',
   },
   mapHeader: {
@@ -383,7 +383,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     flexWrap: 'wrap',
   },
   mapTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     fontSize: '14px',
     fontWeight: 600,
@@ -407,9 +407,9 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '12px',
     borderRadius: '4px',
     padding: '0 6px',
-    color: '#6B5A48',
-    background: 'rgba(70, 45, 20, 0.04)',
-    borderColor: '#CDBE96',
+    color: 'var(--color-ink-muted)',
+    background: 'rgba(var(--color-shadow-rgb), 0.04)',
+    borderColor: 'var(--color-border-strong)',
   },
   actionButtons: {
     display: 'flex',
@@ -420,17 +420,17 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontFamily: 'var(--font-body)',
     fontSize: '12px',
     borderRadius: '4px',
-    background: 'rgba(70, 45, 20, 0.05)',
-    borderColor: '#CDBE96',
-    color: '#2B1F17',
+    background: 'rgba(var(--color-shadow-rgb), 0.05)',
+    borderColor: 'var(--color-border-strong)',
+    color: 'var(--color-ink)',
   },
   asciiContainer: {
-    background: '#F3EAD2',
-    border: '1px solid #EFE6CC',
+    background: 'var(--color-surface-alt)',
+    border: '1px solid var(--color-surface-alt)',
     borderRadius: '8px',
     padding: '16px',
     overflowX: 'auto',
-    boxShadow: 'inset 0 3px 12px rgba(70, 45, 20, 0.32)',
+    boxShadow: 'inset 0 3px 12px rgba(var(--color-shadow-rgb), 0.32)',
   },
   gridWrapper: {
     display: 'inline-block',
@@ -449,15 +449,15 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontFamily: "'Courier New', Courier, Consolas, monospace",
     fontSize: '14px',
     fontWeight: 500,
-    color: '#9A6A2E',
+    color: 'var(--color-bronze)',
     textShadow: '0 0 3px rgba(232, 168, 84, 0.25)',
     cursor: 'pointer',
     transition: 'all 0.15s ease',
   },
   gridCellHovered: {
     color: '#FFFFFF',
-    backgroundColor: '#722B2B',
-    boxShadow: '0 0 8px rgba(114, 43, 43, 0.6)',
+    backgroundColor: 'var(--color-crimson)',
+    boxShadow: '0 0 8px rgba(var(--color-crimson-rgb), 0.6)',
     borderRadius: '2px',
     fontWeight: 700,
     transform: 'scale(1.15)',
@@ -471,14 +471,14 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontFamily: "'Courier New', Courier, Consolas, monospace",
     fontSize: '14px',
     lineHeight: 1.25,
-    color: '#9A6A2E',
+    color: 'var(--color-bronze)',
     textShadow: '0 0 4px rgba(232, 168, 84, 0.3)',
     whiteSpace: 'pre',
   },
   legendContainer: {
     marginTop: '16px',
     paddingTop: '16px',
-    borderTop: '1px solid #EFE6CC',
+    borderTop: '1px solid var(--color-surface-alt)',
   },
   legendHeader: {
     display: 'flex',
@@ -494,7 +494,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     gap: '6px',
   },
   legendTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
     fontSize: '13px',
     letterSpacing: '0.5px',
@@ -502,13 +502,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 600,
   },
   legendHint: {
-    color: '#8A7A66',
+    color: 'var(--color-ink-subtle)',
     fontSize: '12px',
     fontStyle: 'italic',
   },
   legendItem: {
-    background: '#F3EAD2',
-    border: '1px solid #DDD0AE',
+    background: 'var(--color-surface-alt)',
+    border: '1px solid var(--color-border)',
     borderRadius: '6px',
     padding: '8px 10px',
     display: 'flex',
@@ -518,26 +518,26 @@ const styles: { [key: string]: React.CSSProperties } = {
     transition: 'all 0.2s ease',
   },
   legendItemHovered: {
-    background: 'rgba(114, 43, 43, 0.15)',
-    borderColor: '#722B2B',
-    boxShadow: '0 2px 10px rgba(114, 43, 43, 0.25)',
+    background: 'rgba(var(--color-crimson-rgb), 0.15)',
+    borderColor: 'var(--color-crimson)',
+    boxShadow: '0 2px 10px rgba(var(--color-crimson-rgb), 0.25)',
     transform: 'translateY(-1px)',
   },
   symbolBadge: {
     width: '28px',
     height: '28px',
     borderRadius: '4px',
-    background: '#F3EAD2',
-    border: '1px solid #CDBE96',
+    background: 'var(--color-surface-alt)',
+    border: '1px solid var(--color-border-strong)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     fontFamily: "'Courier New', Courier, monospace",
     fontSize: '14px',
     fontWeight: 700,
-    color: '#9A6A2E',
+    color: 'var(--color-bronze)',
     flexShrink: 0,
-    boxShadow: 'inset 0 1px 4px rgba(70, 45, 20, 0.18)',
+    boxShadow: 'inset 0 1px 4px rgba(var(--color-shadow-rgb), 0.18)',
   },
   legendMeta: {
     display: 'flex',
@@ -546,13 +546,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     flex: 1,
   },
   legendName: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '13px',
     fontWeight: 500,
     lineHeight: 1.3,
   },
   legendCount: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '11px',
     fontFamily: 'var(--font-body)',
   },

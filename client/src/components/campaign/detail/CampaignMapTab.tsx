@@ -140,7 +140,7 @@ export default function CampaignMapTab({
           <Card style={styles.explorerCard}>
             <div style={styles.explorerHeader}>
               <div style={styles.explorerTitleBlock}>
-                <FolderOpenOutlined style={{ color: '#722B2B', fontSize: '16px' }} />
+                <FolderOpenOutlined style={{ color: 'var(--color-crimson)', fontSize: '16px' }} />
                 <Title level={4} style={styles.explorerTitle}>
                   {t('campaignDetail.map.explorerTitle')}
                 </Title>
@@ -152,7 +152,7 @@ export default function CampaignMapTab({
 
             {/* Search Input */}
             <Input
-              prefix={<SearchOutlined style={{ color: '#8A7A66' }} />}
+              prefix={<SearchOutlined style={{ color: 'var(--color-ink-subtle)' }} />}
               placeholder={t('campaignDetail.map.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -174,7 +174,7 @@ export default function CampaignMapTab({
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
                   description={
-                    <Text style={{ color: '#8A7A66', fontSize: '14px' }}>
+                    <Text style={{ color: 'var(--color-ink-subtle)', fontSize: '14px' }}>
                       No matching locations
                     </Text>
                   }
@@ -206,7 +206,7 @@ export default function CampaignMapTab({
             <Card style={styles.emptyCard}>
               <div style={styles.emptyContent}>
                 <div style={styles.emptyIconWrap}>
-                  <AimOutlined style={{ color: '#722B2B', fontSize: '32px' }} />
+                  <AimOutlined style={{ color: 'var(--color-crimson)', fontSize: '32px' }} />
                 </div>
                 <Title level={3} style={styles.emptyTitle}>
                   {t('campaignDetail.map.emptySelectTitle')}
@@ -228,13 +228,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: '4px 0',
   },
   explorerCard: {
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #F3EAD2 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.11)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
   },
   explorerHeader: {
     marginBottom: '12px',
@@ -247,27 +247,27 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   explorerTitle: {
     margin: 0,
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
   },
   explorerSubtitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '13px',
     margin: 0,
     lineHeight: 1.5,
   },
   searchInput: {
     marginBottom: '14px',
-    background: 'rgba(250, 243, 224, 0.8)',
-    borderColor: '#CDBE96',
+    background: 'rgba(var(--color-surface-rgb), 0.8)',
+    borderColor: 'var(--color-border-strong)',
     borderRadius: '6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
   },
   treeWrapper: {
-    background: 'rgba(250, 243, 224, 0.6)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.6)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '12px 8px',
     maxHeight: '520px',
@@ -275,7 +275,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   tree: {
     background: 'transparent',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
   },
   treeNodeRow: {
     display: 'inline-flex',
@@ -284,11 +284,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: '2px 0',
   },
   areaIcon: {
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontSize: '14px',
   },
   areaTitle: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontSize: '14px',
     fontWeight: 500,
     fontFamily: 'var(--font-body)',
@@ -298,9 +298,9 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '11px',
     borderRadius: '3px',
     padding: '0 5px',
-    color: '#6B5A48',
-    background: 'rgba(70, 45, 20, 0.04)',
-    borderColor: '#CDBE96',
+    color: 'var(--color-ink-muted)',
+    background: 'rgba(var(--color-shadow-rgb), 0.04)',
+    borderColor: 'var(--color-border-strong)',
   },
   countTag: {
     fontSize: '11px',
@@ -309,11 +309,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontFamily: 'var(--font-body)',
   },
   poiIcon: {
-    color: '#8B5E2B',
+    color: 'var(--color-bronze)',
     fontSize: '14px',
   },
   poiTitle: {
-    color: '#4A3B2C',
+    color: 'var(--color-ink-soft)',
     fontSize: '13px',
     maxWidth: '130px',
   },
@@ -324,8 +324,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontFamily: 'var(--font-body)',
   },
   emptyCard: {
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #F3EAD2 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
     height: '100%',
     display: 'flex',
@@ -345,8 +345,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '64px',
     height: '64px',
     borderRadius: '16px',
-    background: 'rgba(114, 43, 43, 0.12)',
-    border: '1px solid rgba(114, 43, 43, 0.3)',
+    background: 'rgba(var(--color-crimson-rgb), 0.12)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.3)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -354,13 +354,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   emptyTitle: {
     margin: '0 0 8px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '25px',
   },
   emptySubtitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     lineHeight: 1.6,
     margin: 0,

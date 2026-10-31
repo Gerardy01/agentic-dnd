@@ -75,6 +75,10 @@
     "adventurerId": "Scroll ID",
     "logout": "Leave Realm"
   },
+  "theme": {
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode"
+  },
   "menu": {
     "dashboard": "Dashboard",
     "campaigns": "Campaigns",

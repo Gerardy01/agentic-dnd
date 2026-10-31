@@ -2,12 +2,6 @@
   --font-heading: 'Cormorant Garamond', 'Palatino Linotype', Georgia, serif;
   --font-display: 'Cormorant SC', 'Cormorant Garamond', Georgia, serif;
   --font-body: 'Spectral', Georgia, 'Times New Roman', serif;
-
-  --color-page: #eee5cc;
-  --color-surface: #faf3e0;
-  --color-border: #ddd0ae;
-  --color-ink: #2b1f17;
-  --color-crimson: #722b2b;
 }
 
 * {
@@ -53,7 +47,7 @@ h6,
 }
 
 ::selection {
-  background: rgba(114, 43, 43, 0.2);
+  background: rgba(var(--color-crimson-rgb), 0.2);
 }
 
 :focus-visible {
@@ -72,13 +66,13 @@ h6,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cdbe96;
+  background: var(--color-border-strong);
   border-radius: 6px;
   border: 2px solid var(--color-page);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #8b5e2b;
+  background: var(--color-bronze);
 }
 
 /* Ant Design Global Overrides */
@@ -89,15 +83,15 @@ h6,
 
 .ant-form-item-label > label {
   font-weight: 600;
-  color: #4a3b2c;
+  color: var(--color-ink-soft);
 }
 
 .ant-btn-primary {
-  box-shadow: 0 2px 8px rgba(114, 43, 43, 0.25) !important;
+  box-shadow: 0 2px 8px rgba(var(--color-crimson-rgb), 0.25) !important;
 }
 
 .ant-btn-primary:hover {
-  box-shadow: 0 4px 14px rgba(114, 43, 43, 0.35) !important;
+  box-shadow: 0 4px 14px rgba(var(--color-crimson-rgb), 0.35) !important;
 }
 
 .ant-tabs-nav::before {
@@ -106,7 +100,7 @@ h6,
 
 .ant-modal .ant-modal-content {
   border: 1px solid var(--color-border);
-  box-shadow: 0 24px 60px rgba(60, 38, 18, 0.28);
+  box-shadow: 0 24px 60px rgba(var(--color-shadow-rgb), 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -134,8 +128,8 @@ h6,
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 600;
-  color: #4a3b2c;
-  background: #e8dfc2;
+  color: var(--color-ink-soft);
+  background: var(--color-chip);
   border: 1px solid var(--color-border);
   border-radius: 999px;
   padding: 7px 18px;
@@ -144,8 +138,8 @@ h6,
 }
 
 .forge-seed:hover:not(:disabled) {
-  background: #f1e8cc;
-  border-color: #8b5e2b;
+  background: var(--color-surface-alt);
+  border-color: var(--color-bronze);
   color: var(--color-crimson);
 }
 
@@ -173,8 +167,8 @@ h6,
 
 .campaign-card:hover {
   transform: translateY(-3px);
-  border-color: #8b5e2b !important;
-  box-shadow: 0 14px 32px rgba(70, 45, 20, 0.16) !important;
+  border-color: var(--color-bronze) !important;
+  box-shadow: 0 14px 32px rgba(var(--color-shadow-rgb), 0.16) !important;
 }
 
 /* Pills & badges */
@@ -184,8 +178,8 @@ h6,
   gap: 6px;
   padding: 4px 14px;
   border-radius: 999px;
-  background: #e8dfc2;
-  color: #5a4a39;
+  background: var(--color-chip);
+  color: var(--color-ink-soft);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 1px;
@@ -208,8 +202,8 @@ h6,
   min-width: 26px;
   padding: 0 8px;
   border-radius: 999px;
-  background: #e8dfc2;
-  color: #5a4a39;
+  background: var(--color-chip);
+  color: var(--color-ink-soft);
   font-size: 12px;
   font-weight: 600;
   line-height: 22px;
@@ -227,12 +221,12 @@ h6,
 }
 
 .campaign-tabs .ant-tabs-tab-active .tab-count {
-  background: #722b2b;
+  background: var(--color-crimson);
   color: #f4ebd3;
 }
 
 .campaign-tabs .ant-tabs-body-holder {
-  background: #faf3e0;
+  background: var(--color-surface);
 }
 
 .campaign-tabs .ant-tabs-ink-bar {
@@ -266,7 +260,7 @@ h6,
 }
 
 .overview-link:hover {
-  background: rgba(139, 94, 43, 0.08);
+  background: rgba(var(--color-bronze-rgb), 0.08);
   padding-left: 14px;
 }
 
@@ -294,7 +288,7 @@ h6,
 .ant-tag-gold,
 .ant-tag-volcano,
 .ant-tag-yellow {
-  background: #e8dfc2 !important;
+  background: var(--color-chip) !important;
   border-color: #d5c79e !important;
   color: #7a4f1f !important;
 }
@@ -372,4 +366,47 @@ h6,
   .skeleton-map {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Dark mode: preset tag + pill colours */
+:root[data-theme='dark'] .pill-success {
+  background: #24382a;
+  color: #8fcf9c;
+}
+
+:root[data-theme='dark'] .ant-tag-orange,
+:root[data-theme='dark'] .ant-tag-gold,
+:root[data-theme='dark'] .ant-tag-volcano,
+:root[data-theme='dark'] .ant-tag-yellow {
+  background: #3b2f1c !important;
+  border-color: #5a4727 !important;
+  color: #e0b46c !important;
+}
+
+:root[data-theme='dark'] .ant-tag-purple {
+  background: #34283a !important;
+  border-color: #51405a !important;
+  color: #c9a2d8 !important;
+}
+
+:root[data-theme='dark'] .ant-tag-cyan,
+:root[data-theme='dark'] .ant-tag-geekblue,
+:root[data-theme='dark'] .ant-tag-blue {
+  background: #1f3038 !important;
+  border-color: #35505c !important;
+  color: #8fc0dc !important;
+}
+
+:root[data-theme='dark'] .ant-tag-magenta,
+:root[data-theme='dark'] .ant-tag-red {
+  background: #3d2420 !important;
+  border-color: #5e3a34 !important;
+  color: #ee9a8e !important;
+}
+
+:root[data-theme='dark'] .ant-tag-green,
+:root[data-theme='dark'] .ant-tag-success {
+  background: #24382a !important;
+  border-color: #3a5942 !important;
+  color: #8fcf9c !important;
 }

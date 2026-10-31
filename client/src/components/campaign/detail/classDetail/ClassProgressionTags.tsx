@@ -31,19 +31,19 @@ const styles: { [key: string]: React.CSSProperties } = {
     gap: '6px',
   },
   progressionBadge: {
-    background: 'rgba(70, 45, 20, 0.04)',
-    border: '1px solid #DDD0AE',
-    color: '#2B1F17',
+    background: 'rgba(var(--color-shadow-rgb), 0.04)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-ink)',
     borderRadius: '4px',
     padding: '2px 8px',
     fontSize: '12px',
   },
   progLvl: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontFamily: 'var(--font-body)',
   },
   progVal: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontWeight: 700,
   },
 };

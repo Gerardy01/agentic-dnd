@@ -40,7 +40,7 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
       <div style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
-            <TeamOutlined style={{ marginRight: 8, color: '#722B2B' }} />
+            <TeamOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />
             {t('campaignDetail.factions.title')}
           </Title>
           <Paragraph style={styles.subtitle}>
@@ -49,7 +49,7 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
         </div>
 
         <Input
-          prefix={<SearchOutlined style={{ color: '#8A7A66' }} />}
+          prefix={<SearchOutlined style={{ color: 'var(--color-ink-subtle)' }} />}
           placeholder={t('campaignDetail.factions.searchPlaceholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -86,7 +86,7 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
                 <div style={styles.influenceSection}>
                   <div style={styles.influenceLabelRow}>
                     <Text style={styles.influenceLabel}>
-                      <ThunderboltOutlined style={{ marginRight: 4, color: '#8B5E2B' }} />
+                      <ThunderboltOutlined style={{ marginRight: 4, color: 'var(--color-bronze)' }} />
                       {t('campaignDetail.factions.influenceLabel')}
                     </Text>
                     <Text style={styles.influenceValue}>{faction.influence}%</Text>
@@ -95,10 +95,10 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
                     percent={faction.influence}
                     showInfo={false}
                     strokeColor={{
-                      '0%': '#8B5E2B',
-                      '100%': '#722B2B',
+                      '0%': 'var(--color-bronze)',
+                      '100%': 'var(--color-crimson)',
                     }}
-                    trailColor="#DDD0AE"
+                    trailColor="var(--color-border)"
                     size="small"
                   />
                 </div>
@@ -147,7 +147,7 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
           styles={{
             mask: {
               backdropFilter: 'blur(8px)',
-              backgroundColor: 'rgba(43, 31, 23, 0.85)',
+              backgroundColor: 'rgba(var(--color-scrim-rgb), 0.85)',
             },
             body: styles.modalBody,
           }}
@@ -175,7 +175,7 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
             <div style={styles.influenceSection}>
               <div style={styles.influenceLabelRow}>
                 <Text style={styles.influenceLabel}>
-                  <ThunderboltOutlined style={{ marginRight: 4, color: '#8B5E2B' }} />
+                  <ThunderboltOutlined style={{ marginRight: 4, color: 'var(--color-bronze)' }} />
                   {t('campaignDetail.factions.influenceLabel')}
                 </Text>
                 <Text style={styles.influenceValue}>{selectedFaction.influence}%</Text>
@@ -184,10 +184,10 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
                 percent={selectedFaction.influence}
                 showInfo={false}
                 strokeColor={{
-                  '0%': '#8B5E2B',
-                  '100%': '#722B2B',
+                  '0%': 'var(--color-bronze)',
+                  '100%': 'var(--color-crimson)',
                 }}
-                trailColor="#DDD0AE"
+                trailColor="var(--color-border)"
                 size="small"
               />
             </div>
@@ -223,28 +223,28 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   title: {
     margin: '0 0 4px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '28px',
   },
   subtitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
     margin: 0,
   },
   searchInput: {
     width: '260px',
-    background: 'rgba(250, 243, 224, 0.8)',
-    borderColor: '#CDBE96',
+    background: 'rgba(var(--color-surface-rgb), 0.8)',
+    borderColor: 'var(--color-border-strong)',
     borderRadius: '6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
   },
   factionCard: {
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #F3EAD2 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
-    boxShadow: '0 4px 16px rgba(70, 45, 20, 0.11)',
+    boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
@@ -260,8 +260,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '40px',
     height: '40px',
     borderRadius: '10px',
-    background: 'rgba(114, 43, 43, 0.12)',
-    border: '1px solid rgba(114, 43, 43, 0.3)',
+    background: 'rgba(var(--color-crimson-rgb), 0.12)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.3)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -269,7 +269,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   cardIcon: {
     fontSize: '20px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
   },
   headerInfo: {
     flex: 1,
@@ -277,7 +277,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   factionName: {
     margin: '0 0 4px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '22px',
@@ -290,8 +290,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: '1px 6px',
   },
   influenceSection: {
-    background: 'rgba(250, 243, 224, 0.6)',
-    border: '1px solid #DDD0AE',
+    background: 'rgba(var(--color-surface-rgb), 0.6)',
+    border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '10px 12px',
     marginBottom: '14px',
@@ -303,13 +303,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   influenceLabel: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '12px',
     fontFamily: 'var(--font-body)',
     textTransform: 'uppercase',
   },
   influenceValue: {
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontWeight: 700,
     fontSize: '13px',
   },
@@ -317,7 +317,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     flex: 1,
   },
   descText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.6,
     margin: 0,
@@ -327,19 +327,19 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: '10px',
-    borderTop: '1px solid #DDD0AE',
+    borderTop: '1px solid var(--color-border)',
     marginTop: '12px',
   },
   inspectText: {
     fontSize: '13px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
     fontFamily: 'var(--font-body)',
     letterSpacing: '0.3px',
     fontWeight: 600,
   },
   inspectArrow: {
     fontSize: '12px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
   },
   modalBody: {
     padding: '20px 8px 8px',
@@ -358,8 +358,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '56px',
     height: '56px',
     borderRadius: '14px',
-    background: 'rgba(114, 43, 43, 0.12)',
-    border: '1px solid rgba(114, 43, 43, 0.3)',
+    background: 'rgba(var(--color-crimson-rgb), 0.12)',
+    border: '1px solid rgba(var(--color-crimson-rgb), 0.3)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -367,7 +367,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   modalIcon: {
     fontSize: '26px',
-    color: '#722B2B',
+    color: 'var(--color-crimson)',
   },
   modalHeaderInfo: {
     flex: 1,
@@ -375,13 +375,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   modalTitle: {
     margin: '4px 0 0',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-heading)',
     fontWeight: 700,
     fontSize: '31px',
   },
   modalDivider: {
-    borderColor: '#DDD0AE',
+    borderColor: 'var(--color-border)',
     margin: '4px 0',
   },
   modalSection: {
@@ -392,20 +392,20 @@ const styles: { [key: string]: React.CSSProperties } = {
   modalSectionTitle: {
     fontFamily: 'var(--font-body)',
     fontSize: '14px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     letterSpacing: '0.5px',
     fontWeight: 700,
   },
   modalText: {
-    color: '#5E4E3C',
+    color: 'var(--color-ink-soft)',
     fontSize: '14px',
     lineHeight: 1.6,
     margin: 0,
     whiteSpace: 'pre-line',
   },
   emptyCard: {
-    background: 'linear-gradient(135deg, #FAF3E0 0%, #F3EAD2 100%)',
-    border: '1px solid #DDD0AE',
+    background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)',
+    border: '1px solid var(--color-border)',
     borderRadius: '12px',
     padding: '40px 20px',
     textAlign: 'center',
@@ -415,11 +415,11 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   emptyTitle: {
     margin: '0 0 6px',
-    color: '#2B1F17',
+    color: 'var(--color-ink)',
     fontFamily: 'var(--font-body)',
   },
   emptySubtitle: {
-    color: '#6B5A48',
+    color: 'var(--color-ink-muted)',
     fontSize: '14px',
   },
 };
