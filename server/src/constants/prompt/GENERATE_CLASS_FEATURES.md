@@ -20,6 +20,10 @@ You will receive:
 - `level`: The level at which this feature is gained (integer between 1 and 20).
 - `type`: "passive" or "active".
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- `type`: `"passive"` | `"active"`
+
 ## Output Format
 Return ONLY valid JSON matching this exact structure:
 {

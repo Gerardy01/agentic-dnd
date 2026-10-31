@@ -72,6 +72,18 @@ function slugify(name: string): string {
     .trim();
 }
 
+// How many items are detailed concurrently
+const ITEM_DETAIL_BATCH_SIZE = 5;
+
+type ItemStubAI = z.infer<typeof ItemBriefItemAISchema>;
+
+// Mutable so every concurrently running item reports against the same counter
+type ItemGenerationProgress = {
+  completedItems: number;
+  totalItems: number;
+  onProgress?: GenerationProgressCallback;
+};
+
 // ==========================================
 // Interface
 // ==========================================
@@ -127,7 +139,8 @@ export class ItemService implements IItemService {
   /**
    * Generates items in two phases:
    * 1. Calls AI with world context to generate brief item stubs (name, type, category, rarity).
-   * 2. Loops through each stub, calling AI to generate full details (description, appearance, properties, bonuses).
+   * 2. Expands the stubs in batches of ITEM_DETAIL_BATCH_SIZE, one AI call per item with the items of a batch running
+   *    concurrently, to generate full details (description, appearance, properties, bonuses).
    * 3. Persists all detailed items to the DB in bulk.
    */
   async generateItems(
@@ -170,78 +183,108 @@ export class ItemService implements IItemService {
       `Generated ${briefParsed.items.length} brief items: ${briefParsed.items.map((i) => `"${i.name}"`).join(', ')}`
     );
 
-    // Detail pass: expand each stub into a fully detailed item
+    // Detail pass: expand each stub into a fully detailed item, one AI call per item.
+    // Items in a batch run concurrently; Promise.all keeps input order.
     const itemsToCreate: CreateItemDTO[] = [];
+    const progress: ItemGenerationProgress = {
+      completedItems: 0,
+      totalItems: briefParsed.items.length,
+      onProgress,
+    };
 
-    for (let i = 0; i < briefParsed.items.length; i++) {
-      const stub = briefParsed.items[i];
-      onProgress?.({
-        message: `Detailing item ${i + 1}/${briefParsed.items.length}: "${stub.name}"`,
-        current: i,
-        total: briefParsed.items.length,
-      });
-      this.logger.info(`[${i + 1}/${briefParsed.items.length}] Generating details for item "${stub.name}"...`);
-
-      const detailSystemPrompt = this.getItemDetailPrompt();
-      const otherItemsBrief = JSON.stringify(
-        briefParsed.items.filter((item) => item.name !== stub.name),
-        null,
-        2
+    for (let batchStart = 0; batchStart < briefParsed.items.length; batchStart += ITEM_DETAIL_BATCH_SIZE) {
+      const batchStubs = briefParsed.items.slice(batchStart, batchStart + ITEM_DETAIL_BATCH_SIZE);
+      this.logger.info(
+        `[${batchStart + 1}-${batchStart + batchStubs.length}/${briefParsed.items.length}] Generating ${batchStubs.length} item(s) concurrently...`
       );
 
-      const detailUserMessage = [
-        this.getLanguageInstruction(),
-        '',
-        `Theme: ${data.themePrompt}`,
-        `Campaign language: ${data.language}`,
-        '',
-        'World context:',
-        worldContext,
-        '',
-        'Other items brief (for context and variety):',
-        otherItemsBrief,
-        '',
-        'Target item brief (you MUST expand this one):',
-        JSON.stringify(stub, null, 2),
-      ].join('\n');
-
-      const detailRaw = await this.aiProvider.chatJSON<ItemDetailAIResponse>([
-        { role: 'system', content: detailSystemPrompt },
-        { role: 'user', content: detailUserMessage },
-      ]);
-
-      const detailParsed = ItemDetailAISchema.parse(detailRaw);
-
-      // Enforce equip_slot rules based on type
-      let resolvedEquipSlot = detailParsed.equipSlot;
-      if (detailParsed.type === 'weapon') {
-        resolvedEquipSlot = 'hand';
-      } else if (detailParsed.type === 'armor') {
-        resolvedEquipSlot = 'armor';
-      }
-
-      itemsToCreate.push({
-        name: detailParsed.name || stub.name,
-        slug: slugify(detailParsed.name || stub.name),
-        description: detailParsed.description,
-        appearance: detailParsed.appearance,
-        type: detailParsed.type,
-        category: detailParsed.category,
-        rarity: detailParsed.rarity,
-        equipSlot: resolvedEquipSlot,
-        cost: detailParsed.cost,
-        weight: detailParsed.weight,
-        weaponProperties: detailParsed.type === 'weapon' ? detailParsed.weaponProperties : null,
-        armorProperties: detailParsed.type === 'armor' ? detailParsed.armorProperties : null,
-        flatBonus: detailParsed.flatBonus,
-        overrideBonus: detailParsed.overrideBonus,
-      });
+      const batchItems = await Promise.all(
+        batchStubs.map((stub, offset) =>
+          this.generateItemFromStub(data, worldContext, stub, briefParsed.items, batchStart + offset, progress)
+        )
+      );
+      itemsToCreate.push(...batchItems);
     }
 
     const results = await this.createBulk(itemsToCreate, campaignId, transaction);
     this.logger.success(`Successfully saved ${results.length} items in bulk`);
 
     return results;
+  }
+
+  /**
+   * Expands one item stub into a fully detailed item with a single AI call.
+   */
+  private async generateItemFromStub(
+    data: GenerateItemsDTO,
+    worldContext: string,
+    stub: ItemStubAI,
+    allStubs: ItemStubAI[],
+    stubIndex: number,
+    progress: ItemGenerationProgress
+  ): Promise<CreateItemDTO> {
+    progress.onProgress?.({
+      message: `Detailing item ${stubIndex + 1}/${allStubs.length}: "${stub.name}"`,
+      current: progress.completedItems,
+      total: progress.totalItems,
+    });
+    this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating details for item "${stub.name}"...`);
+
+    const detailSystemPrompt = this.getItemDetailPrompt();
+    const otherItemsBrief = JSON.stringify(
+      allStubs.filter((item) => item.name !== stub.name),
+      null,
+      2
+    );
+
+    const detailUserMessage = [
+      this.getLanguageInstruction(),
+      '',
+      `Theme: ${data.themePrompt}`,
+      `Campaign language: ${data.language}`,
+      '',
+      'World context:',
+      worldContext,
+      '',
+      'Other items brief (for context and variety):',
+      otherItemsBrief,
+      '',
+      'Target item brief (you MUST expand this one):',
+      JSON.stringify(stub, null, 2),
+    ].join('\n');
+
+    const detailRaw = await this.aiProvider.chatJSON<ItemDetailAIResponse>([
+      { role: 'system', content: detailSystemPrompt },
+      { role: 'user', content: detailUserMessage },
+    ]);
+
+    const detailParsed = ItemDetailAISchema.parse(detailRaw);
+    progress.completedItems++;
+
+    // Enforce equip_slot rules based on type
+    let resolvedEquipSlot = detailParsed.equipSlot;
+    if (detailParsed.type === 'weapon') {
+      resolvedEquipSlot = 'hand';
+    } else if (detailParsed.type === 'armor') {
+      resolvedEquipSlot = 'armor';
+    }
+
+    return {
+      name: detailParsed.name || stub.name,
+      slug: slugify(detailParsed.name || stub.name),
+      description: detailParsed.description,
+      appearance: detailParsed.appearance,
+      type: detailParsed.type,
+      category: detailParsed.category,
+      rarity: detailParsed.rarity,
+      equipSlot: resolvedEquipSlot,
+      cost: detailParsed.cost,
+      weight: detailParsed.weight,
+      weaponProperties: detailParsed.type === 'weapon' ? detailParsed.weaponProperties : null,
+      armorProperties: detailParsed.type === 'armor' ? detailParsed.armorProperties : null,
+      flatBonus: detailParsed.flatBonus,
+      overrideBonus: detailParsed.overrideBonus,
+    };
   }
 
   // ------------------------------------------

@@ -96,6 +96,36 @@ type FormattedPoiContext = {
   asciiMap: unknown;
 };
 
+// How many NPCs run their prompt chain concurrently
+const NPC_DETAIL_BATCH_SIZE = 5;
+
+type NpcStubAI = z.infer<typeof NpcBriefItemAISchema>;
+
+// Mutable so every concurrently running NPC reports against the same counter
+type NpcGenerationProgress = {
+  completedNpcs: number;
+  totalNpcs: number;
+  onProgress?: GenerationProgressCallback;
+};
+
+// Everything a single NPC's prompt chain needs from the surrounding generation run
+type NpcGenerationContext = {
+  data: GenerateNpcsDTO;
+  worldContext: string;
+  formattedPois: FormattedPoiContext[];
+  validRaceIds: Set<number>;
+  fallbackRaceId: number | null;
+  validPoiIds: Set<number>;
+  fallbackPoiId: number;
+};
+
+type GeneratedNpcDraft = {
+  dto: CreateNpcDTO;
+  poiId: number;
+  position: NpcPosition;
+  combatProfile: NpcCombatProfileAIResponse | null;
+};
+
 function formatPoisForContext(pois: GenerateNpcsDTO['pois']): FormattedPoiContext[] {
   return pois.map((poi) => {
     let asciiMap: unknown = poi.map ?? null;
@@ -245,113 +275,42 @@ export class NpcService implements INpcService {
     const validPoiIds = new Set(data.pois.map((p) => p.id));
     const fallbackPoiId = data.pois[0]?.id ?? 1;
 
-    const npcsToCreate: { dto: CreateNpcDTO; poiId: number; position: NpcPosition }[] = [];
-    const combatProfilesToCreate: { dto: NpcCombatProfileAIResponse; index: number }[] = [];
+    const progress: NpcGenerationProgress = {
+      completedNpcs: 0,
+      totalNpcs: briefParsed.npcs.length,
+      onProgress,
+    };
+    const generationContext: NpcGenerationContext = {
+      data,
+      worldContext,
+      formattedPois,
+      validRaceIds,
+      fallbackRaceId,
+      validPoiIds,
+      fallbackPoiId,
+    };
 
-    for (let i = 0; i < briefParsed.npcs.length; i++) {
-      const stub = briefParsed.npcs[i];
-      const resolvedRaceId = validRaceIds.has(stub.raceId) ? stub.raceId : fallbackRaceId;
-      const resolvedPoiId = validPoiIds.has(stub.poiId) ? stub.poiId : fallbackPoiId;
-
-      onProgress?.({
-        message: `Detailing NPC ${i + 1}/${briefParsed.npcs.length}: "${stub.name}"`,
-        current: i,
-        total: briefParsed.npcs.length,
-      });
-      this.logger.info(`[${i + 1}/${briefParsed.npcs.length}] Generating details for NPC "${stub.name}"...`);
-
-      const selectedRace = data.races.find((r) => r.id === resolvedRaceId);
-      const selectedPoi = formattedPois.find((p) => p.id === resolvedPoiId);
-      const otherNpcsBrief = JSON.stringify(
-        briefParsed.npcs.filter((n) => n.name !== stub.name),
-        null,
-        2
+    // Each NPC runs its own detail → combat profile chain; NPCs in a batch run concurrently.
+    // Promise.all keeps input order, which the saved NPCs and their combat profiles rely on.
+    const generatedNpcs: GeneratedNpcDraft[] = [];
+    for (let batchStart = 0; batchStart < briefParsed.npcs.length; batchStart += NPC_DETAIL_BATCH_SIZE) {
+      const batchStubs = briefParsed.npcs.slice(batchStart, batchStart + NPC_DETAIL_BATCH_SIZE);
+      this.logger.info(
+        `[${batchStart + 1}-${batchStart + batchStubs.length}/${briefParsed.npcs.length}] Generating ${batchStubs.length} NPC(s) concurrently...`
       );
 
-      const detailSystemPrompt = this.getNpcDetailPrompt();
-      const detailUserMessage = [
-        this.getLanguageInstruction(),
-        '',
-        `Theme: ${data.themePrompt}`,
-        `Campaign language: ${data.language}`,
-        '',
-        'World context:',
-        worldContext,
-        '',
-        'Selected Race:',
-        JSON.stringify(selectedRace ?? { id: resolvedRaceId }, null, 2),
-        '',
-        'Selected Location (POI):',
-        JSON.stringify(selectedPoi ?? { id: resolvedPoiId }, null, 2),
-        '',
-        'Other NPCs brief (for context and variety):',
-        otherNpcsBrief,
-        '',
-        'Target NPC brief (you MUST expand this one):',
-        JSON.stringify(
-          {
-            name: stub.name,
-            alignment: stub.alignment,
-            personality: stub.personality,
-            raceId: resolvedRaceId,
-            poiId: resolvedPoiId,
-            position: stub.position,
-          },
-          null,
-          2
-        ),
-      ].join('\n');
-
-      const detailRaw = await this.aiProvider.chatJSON<NpcDetailAIResponse>([
-        { role: 'system', content: detailSystemPrompt },
-        { role: 'user', content: detailUserMessage },
-      ]);
-
-      const detailParsed = NpcDetailAISchema.parse(detailRaw);
-
-      npcsToCreate.push({
-        dto: {
-          name: detailParsed.name || stub.name,
-          raceId: resolvedRaceId,
-          alignment: detailParsed.alignment || stub.alignment,
-          appearance: detailParsed.appearance,
-          personality: detailParsed.personality || stub.personality,
-          backstory: detailParsed.backstory,
-          mannerism: detailParsed.mannerism,
-          memory: [],
-          npcRelationship: [],
-          playerRelationship: [],
-          isCompanion: false,
-        },
-        poiId: resolvedPoiId,
-        position: stub.position,
-      });
-
-      if (stub.isCombatNpc) {
-        this.logger.info(`Generating combat profile for NPC "${stub.name}"...`);
-        const combatSystemPrompt = this.getNpcCombatProfilePrompt();
-        const combatUserMessage = [
-          this.getLanguageInstruction(),
-          '',
-          `Theme: ${data.themePrompt}`,
-          `Campaign language: ${data.language}`,
-          '',
-          'NPC Detail:',
-          JSON.stringify(detailParsed, null, 2),
-        ].join('\n');
-
-        const combatRaw = await this.aiProvider.chatJSON<NpcCombatProfileAIResponse>([
-          { role: 'system', content: combatSystemPrompt },
-          { role: 'user', content: combatUserMessage },
-        ]);
-
-        const combatParsed = NpcCombatProfileAISchema.parse(combatRaw);
-        combatProfilesToCreate.push({
-          dto: combatParsed,
-          index: i,
-        });
-      }
+      const batchNpcs = await Promise.all(
+        batchStubs.map((stub, offset) =>
+          this.generateNpcFromStub(generationContext, stub, briefParsed.npcs, batchStart + offset, progress)
+        )
+      );
+      generatedNpcs.push(...batchNpcs);
     }
+
+    const npcsToCreate = generatedNpcs.map(({ dto, poiId, position }) => ({ dto, poiId, position }));
+    const combatProfilesToCreate = generatedNpcs.flatMap((npc, index) =>
+      npc.combatProfile ? [{ dto: npc.combatProfile, index }] : []
+    );
 
     const createdNpcs = await this.createBulk(
       npcsToCreate.map((item) => item.dto),
@@ -384,6 +343,122 @@ export class NpcService implements INpcService {
 
     this.logger.success(`Successfully saved ${results.length} NPCs in bulk`);
     return results;
+  }
+
+  /**
+   * Runs the detail → combat profile prompt chain for one NPC stub.
+   * The combat profile reads the generated detail, so the two calls stay sequential;
+   * concurrency happens between NPCs.
+   */
+  private async generateNpcFromStub(
+    context: NpcGenerationContext,
+    stub: NpcStubAI,
+    allStubs: NpcStubAI[],
+    stubIndex: number,
+    progress: NpcGenerationProgress
+  ): Promise<GeneratedNpcDraft> {
+    const { data, worldContext, formattedPois } = context;
+    const resolvedRaceId = context.validRaceIds.has(stub.raceId) ? stub.raceId : context.fallbackRaceId;
+    const resolvedPoiId = context.validPoiIds.has(stub.poiId) ? stub.poiId : context.fallbackPoiId;
+
+    progress.onProgress?.({
+      message: `Detailing NPC ${stubIndex + 1}/${allStubs.length}: "${stub.name}"`,
+      current: progress.completedNpcs,
+      total: progress.totalNpcs,
+    });
+    this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating details for NPC "${stub.name}"...`);
+
+    const selectedRace = data.races.find((r) => r.id === resolvedRaceId);
+    const selectedPoi = formattedPois.find((p) => p.id === resolvedPoiId);
+    const otherNpcsBrief = JSON.stringify(
+      allStubs.filter((n) => n.name !== stub.name),
+      null,
+      2
+    );
+
+    const detailSystemPrompt = this.getNpcDetailPrompt();
+    const detailUserMessage = [
+      this.getLanguageInstruction(),
+      '',
+      `Theme: ${data.themePrompt}`,
+      `Campaign language: ${data.language}`,
+      '',
+      'World context:',
+      worldContext,
+      '',
+      'Selected Race:',
+      JSON.stringify(selectedRace ?? { id: resolvedRaceId }, null, 2),
+      '',
+      'Selected Location (POI):',
+      JSON.stringify(selectedPoi ?? { id: resolvedPoiId }, null, 2),
+      '',
+      'Other NPCs brief (for context and variety):',
+      otherNpcsBrief,
+      '',
+      'Target NPC brief (you MUST expand this one):',
+      JSON.stringify(
+        {
+          name: stub.name,
+          alignment: stub.alignment,
+          personality: stub.personality,
+          raceId: resolvedRaceId,
+          poiId: resolvedPoiId,
+          position: stub.position,
+        },
+        null,
+        2
+      ),
+    ].join('\n');
+
+    const detailRaw = await this.aiProvider.chatJSON<NpcDetailAIResponse>([
+      { role: 'system', content: detailSystemPrompt },
+      { role: 'user', content: detailUserMessage },
+    ]);
+
+    const detailParsed = NpcDetailAISchema.parse(detailRaw);
+
+    let combatProfile: NpcCombatProfileAIResponse | null = null;
+    if (stub.isCombatNpc) {
+      this.logger.info(`Generating combat profile for NPC "${stub.name}"...`);
+      const combatSystemPrompt = this.getNpcCombatProfilePrompt();
+      const combatUserMessage = [
+        this.getLanguageInstruction(),
+        '',
+        `Theme: ${data.themePrompt}`,
+        `Campaign language: ${data.language}`,
+        '',
+        'NPC Detail:',
+        JSON.stringify(detailParsed, null, 2),
+      ].join('\n');
+
+      const combatRaw = await this.aiProvider.chatJSON<NpcCombatProfileAIResponse>([
+        { role: 'system', content: combatSystemPrompt },
+        { role: 'user', content: combatUserMessage },
+      ]);
+
+      combatProfile = NpcCombatProfileAISchema.parse(combatRaw);
+    }
+
+    progress.completedNpcs++;
+
+    return {
+      dto: {
+        name: detailParsed.name || stub.name,
+        raceId: resolvedRaceId,
+        alignment: detailParsed.alignment || stub.alignment,
+        appearance: detailParsed.appearance,
+        personality: detailParsed.personality || stub.personality,
+        backstory: detailParsed.backstory,
+        mannerism: detailParsed.mannerism,
+        memory: [],
+        npcRelationship: [],
+        playerRelationship: [],
+        isCompanion: false,
+      },
+      poiId: resolvedPoiId,
+      position: stub.position,
+      combatProfile,
+    };
   }
 
   // ------------------------------------------

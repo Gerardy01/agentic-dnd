@@ -49,6 +49,12 @@ If type = "armor":
 4. Items should feel grounded in the world theme — not generic.
 5. Return ONLY valid JSON matching the exact schema below.
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- `type`: `"gear"` | `"weapon"` | `"armor"`
+- `category`: exactly one of the category values listed in the Category Rules
+- `rarity`: `"common"` | `"uncommon"` | `"rare"` | `"very_rare"` | `"legendary"` | `"artifact"`
+
 ## Output Format
 Return ONLY valid JSON matching this exact structure:
 {

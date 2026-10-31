@@ -16,7 +16,6 @@ import useCreateCampaign, {
 } from '@/hooks/campaign/useCreateCampaign';
 
 // components
-import CampaignForgeProgress from '@/components/campaign/create/CampaignForgeProgress';
 import CampaignForgeProgressModal from '@/components/campaign/create/CampaignForgeProgressModal';
 import CampaignForgeManifest from '@/components/campaign/create/CampaignForgeManifest';
 import CampaignForgeSummary from '@/components/campaign/create/CampaignForgeSummary';
@@ -156,19 +155,6 @@ export default function CreateCampaign() {
                 ))}
               </div>
 
-              {loading && (
-                <div style={styles.progressWrap}>
-                  <CampaignForgeProgress
-                    percent={progressPercent}
-                    subPercent={progressSubPercent}
-                    step={progressStep}
-                    subStep={progressSubStep}
-                    stepCurrent={progressCurrent}
-                    stepTotal={progressTotal}
-                  />
-                </div>
-              )}
-
               <div style={styles.submitArea}>
                 <Button
                   type="primary"
@@ -193,16 +179,6 @@ export default function CreateCampaign() {
               ) : (
                 <Alert type="warning" showIcon message={t('campaigns.generationIncompleteAlert')} />
               )}
-
-              <CampaignForgeProgressModal
-                open={loading}
-                percent={progressPercent}
-                subPercent={progressSubPercent}
-                step={progressStep}
-                subStep={progressSubStep}
-                stepCurrent={progressCurrent}
-                stepTotal={progressTotal}
-              />
 
               <CampaignForgeManifest
                 creationResult={creationResult}
@@ -245,6 +221,17 @@ export default function CreateCampaign() {
 
         <CampaignForgeSummary />
       </div>
+
+      {/* Shown for the first generation and for continuing it, so progress never sits inside the page */}
+      <CampaignForgeProgressModal
+        open={loading}
+        percent={progressPercent}
+        subPercent={progressSubPercent}
+        step={progressStep}
+        subStep={progressSubStep}
+        stepCurrent={progressCurrent}
+        stepTotal={progressTotal}
+      />
     </div>
   );
 }
@@ -339,9 +326,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     flexWrap: 'wrap',
     gap: '10px',
-  },
-  progressWrap: {
-    marginTop: '24px',
   },
   submitArea: {
     marginTop: '32px',

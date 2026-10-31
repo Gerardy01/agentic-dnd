@@ -30,13 +30,16 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
     searchQuery,
     levelFilter,
     schoolFilter,
+    attackFilter,
     levelOptions,
     schoolOptions,
+    attackOptions,
     filteredSpells,
     selectedSpell,
     setSearchQuery,
     setLevelFilter,
     setSchoolFilter,
+    setAttackFilter,
     getLevelLabel,
     handleSelectSpell,
     handleCloseSpell,
@@ -61,6 +64,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
         <div style={styles.filterGroup}>
           <Select value={levelFilter} onChange={setLevelFilter} style={styles.filterSelect} options={levelOptions} />
           <Select value={schoolFilter} onChange={setSchoolFilter} style={styles.filterSelect} options={schoolOptions} />
+          <Select value={attackFilter} onChange={setAttackFilter} style={styles.attackFilterSelect} options={attackOptions} />
           <Input
             prefix={<SearchOutlined style={{ color: '#8A7A66' }} />}
             placeholder={t('campaignDetail.spells.searchPlaceholder')}
@@ -337,6 +341,9 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   filterSelect: {
     width: '130px',
+  },
+  attackFilterSelect: {
+    width: '170px',
   },
   searchInput: {
     width: '240px',

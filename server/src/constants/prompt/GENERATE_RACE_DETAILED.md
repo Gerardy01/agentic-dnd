@@ -30,6 +30,10 @@ Each trait needs:
 - `description`: Rules and narrative effect. Be clear and specific. (string, max 1250 chars).
 - `type`: "passive" or "active".
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- trait `type`: `"passive"` | `"active"`
+
 ## Output Format
 Return ONLY valid JSON matching this exact structure:
 {

@@ -53,6 +53,12 @@ The class learns a fixed number of spells permanently.
 Note: `maxCantripKnown` and `maxSpellKnown` each represent a per-level progression (level 1 through 20).
 If the class only gains cantrips at certain levels, simply set value to 0 at levels where no cantrips are gained.
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- `spellcastingAbility`: `"str"` | `"dex"` | `"con"` | `"int"` | `"wis"` | `"cha"`
+- `spellcastingType`: `"full"` | `"half"` | `"third"` | `"pact_magic"`
+- `preparationType`: `"prepared"` | `"known"` | `"pact_magic"`
+
 ## Output Format
 Return ONLY valid JSON matching one of the following shapes:
 

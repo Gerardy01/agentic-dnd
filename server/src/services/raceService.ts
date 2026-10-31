@@ -42,6 +42,18 @@ const RaceDetailAISchema = z.object({
   traits: z.array(RaceTraitItemAISchema).default([]),
 });
 
+// How many races are detailed concurrently
+const RACE_DETAIL_BATCH_SIZE = 5;
+
+type RaceStubAI = z.infer<typeof RaceStubAISchema>;
+
+// Mutable so every concurrently running race reports against the same counter
+type RaceGenerationProgress = {
+  completedRaces: number;
+  totalRaces: number;
+  onProgress?: GenerationProgressCallback;
+};
+
 // ==========================================
 // Interface
 // ==========================================
@@ -130,60 +142,91 @@ export class RaceService implements IRaceService {
     );
 
     const racesToCreate: CreateRaceDTO[] = [];
+    const progress: RaceGenerationProgress = {
+      completedRaces: 0,
+      totalRaces: briefParsed.races.length,
+      onProgress,
+    };
 
-    for (let i = 0; i < briefParsed.races.length; i++) {
-      const stub = briefParsed.races[i];
-      onProgress?.({
-        message: `Detailing race ${i + 1}/${briefParsed.races.length}: "${stub.name}"`,
-        current: i,
-        total: briefParsed.races.length,
-      });
-      this.logger.info(`[${i + 1}/${briefParsed.races.length}] Generating race "${stub.name}"...`);
-
-      // Race Detail Prompt (name, description, speed, languages, traits)
-      const detailSystemPrompt = this.getRaceDetailPrompt();
-      const otherRacesBrief = JSON.stringify(
-        briefParsed.races.filter((r) => r.name !== stub.name),
-        null,
-        2
+    // Each race is an independent AI call; races in a batch run concurrently.
+    // Promise.all keeps input order, so races are saved in the order the brief listed them.
+    for (let batchStart = 0; batchStart < briefParsed.races.length; batchStart += RACE_DETAIL_BATCH_SIZE) {
+      const batchStubs = briefParsed.races.slice(batchStart, batchStart + RACE_DETAIL_BATCH_SIZE);
+      this.logger.info(
+        `[${batchStart + 1}-${batchStart + batchStubs.length}/${briefParsed.races.length}] Generating ${batchStubs.length} race(s) concurrently...`
       );
 
-      const detailUserMessage = [
-        this.getLanguageInstruction(),
-        '',
-        `Theme: ${data.themePrompt}`,
-        `Campaign language: ${data.language}`,
-        '',
-        'World context:',
-        worldContext,
-        '',
-        'Other races brief (for context and variety):',
-        otherRacesBrief,
-        '',
-        'Target race brief (you MUST expand this one):',
-        JSON.stringify({ name: stub.name, description: stub.description }, null, 2),
-      ].join('\n');
-
-      const detailRaw = await this.aiProvider.chatJSON<RaceDetailAIResponse>([
-        { role: 'system', content: detailSystemPrompt },
-        { role: 'user', content: detailUserMessage },
-      ]);
-
-      const detailParsed = RaceDetailAISchema.parse(detailRaw);
-
-      racesToCreate.push({
-        name: detailParsed.name,
-        description: detailParsed.description,
-        speed: detailParsed.speed,
-        languages: detailParsed.languages,
-        traits: detailParsed.traits,
-      });
+      const batchRaces = await Promise.all(
+        batchStubs.map((stub, offset) =>
+          this.generateRaceFromStub(data, worldContext, stub, briefParsed.races, batchStart + offset, progress)
+        )
+      );
+      racesToCreate.push(...batchRaces);
     }
 
     const results = await this.createBulk(racesToCreate, campaignId, transaction);
     this.logger.success(`Successfully saved ${results.length} races in bulk`);
 
     return results;
+  }
+
+  /**
+   * Expands one race stub into a full race (name, description, speed, languages, traits) with a single AI call.
+   */
+  private async generateRaceFromStub(
+    data: GenerateRacesDTO,
+    worldContext: string,
+    stub: RaceStubAI,
+    allStubs: RaceStubAI[],
+    stubIndex: number,
+    progress: RaceGenerationProgress
+  ): Promise<CreateRaceDTO> {
+    progress.onProgress?.({
+      message: `Detailing race ${stubIndex + 1}/${allStubs.length}: "${stub.name}"`,
+      current: progress.completedRaces,
+      total: progress.totalRaces,
+    });
+    this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating race "${stub.name}"...`);
+
+    // Race Detail Prompt (name, description, speed, languages, traits)
+    const detailSystemPrompt = this.getRaceDetailPrompt();
+    const otherRacesBrief = JSON.stringify(
+      allStubs.filter((r) => r.name !== stub.name),
+      null,
+      2
+    );
+
+    const detailUserMessage = [
+      this.getLanguageInstruction(),
+      '',
+      `Theme: ${data.themePrompt}`,
+      `Campaign language: ${data.language}`,
+      '',
+      'World context:',
+      worldContext,
+      '',
+      'Other races brief (for context and variety):',
+      otherRacesBrief,
+      '',
+      'Target race brief (you MUST expand this one):',
+      JSON.stringify({ name: stub.name, description: stub.description }, null, 2),
+    ].join('\n');
+
+    const detailRaw = await this.aiProvider.chatJSON<RaceDetailAIResponse>([
+      { role: 'system', content: detailSystemPrompt },
+      { role: 'user', content: detailUserMessage },
+    ]);
+
+    const detailParsed = RaceDetailAISchema.parse(detailRaw);
+    progress.completedRaces++;
+
+    return {
+      name: detailParsed.name,
+      description: detailParsed.description,
+      speed: detailParsed.speed,
+      languages: detailParsed.languages,
+      traits: detailParsed.traits,
+    };
   }
 
   // ------------------------------------------

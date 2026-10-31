@@ -6,10 +6,13 @@ import { useTranslation } from 'react-i18next';
 // interfaces
 import type { SpellDataReturn } from '@/models/spellInterfaces';
 
+// enums
+import { SpellAttackFilterEnum, type SpellAttackFilterType } from '@/utils/enums';
+
 const ALL_FILTER = 'all';
 
-interface FilterOption {
-  value: string;
+interface FilterOption<TValue extends string = string> {
+  value: TValue;
   label: string;
 }
 
@@ -17,13 +20,16 @@ interface UseCampaignSpellsTabReturn {
   searchQuery: string;
   levelFilter: string;
   schoolFilter: string;
+  attackFilter: SpellAttackFilterType;
   levelOptions: FilterOption[];
   schoolOptions: FilterOption[];
+  attackOptions: FilterOption<SpellAttackFilterType>[];
   filteredSpells: SpellDataReturn[];
   selectedSpell: SpellDataReturn | null;
   setSearchQuery: (query: string) => void;
   setLevelFilter: (level: string) => void;
   setSchoolFilter: (school: string) => void;
+  setAttackFilter: (attackFilter: SpellAttackFilterType) => void;
   getLevelLabel: (level: number) => string;
   handleSelectSpell: (spell: SpellDataReturn) => void;
   handleCloseSpell: () => void;
@@ -36,6 +42,7 @@ export default function useCampaignSpellsTab(spells: SpellDataReturn[]): UseCamp
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [levelFilter, setLevelFilter] = useState<string>(ALL_FILTER);
   const [schoolFilter, setSchoolFilter] = useState<string>(ALL_FILTER);
+  const [attackFilter, setAttackFilter] = useState<SpellAttackFilterType>(SpellAttackFilterEnum.ALL);
   const [selectedSpell, setSelectedSpell] = useState<SpellDataReturn | null>(null);
 
   const getLevelLabel = (level: number): string =>
@@ -60,6 +67,12 @@ export default function useCampaignSpellsTab(spells: SpellDataReturn[]): UseCamp
     ];
   }, [spells, t]);
 
+  const attackOptions = useMemo<FilterOption<SpellAttackFilterType>[]>(() => [
+    { value: SpellAttackFilterEnum.ALL, label: t('campaignDetail.spells.allSpellTypes') },
+    { value: SpellAttackFilterEnum.ATTACK, label: t('campaignDetail.spells.attackSpells') },
+    { value: SpellAttackFilterEnum.NON_ATTACK, label: t('campaignDetail.spells.nonAttackSpells') },
+  ], [t]);
+
   const filteredSpells = useMemo<SpellDataReturn[]>(() => {
     const query = searchQuery.trim().toLowerCase();
 
@@ -73,9 +86,13 @@ export default function useCampaignSpellsTab(spells: SpellDataReturn[]): UseCamp
       const matchesLevel = levelFilter === ALL_FILTER || String(spell.level) === levelFilter;
       const matchesSchool = schoolFilter === ALL_FILTER || spell.school === schoolFilter;
 
-      return matchesSearch && matchesLevel && matchesSchool;
+      const matchesAttack =
+        attackFilter === SpellAttackFilterEnum.ALL ||
+        (attackFilter === SpellAttackFilterEnum.ATTACK) === (spell.attackProperties !== null);
+
+      return matchesSearch && matchesLevel && matchesSchool && matchesAttack;
     });
-  }, [spells, searchQuery, levelFilter, schoolFilter]);
+  }, [spells, searchQuery, levelFilter, schoolFilter, attackFilter]);
 
   const handleSelectSpell = (spell: SpellDataReturn): void => {
     setSelectedSpell(spell);
@@ -89,13 +106,16 @@ export default function useCampaignSpellsTab(spells: SpellDataReturn[]): UseCamp
     searchQuery,
     levelFilter,
     schoolFilter,
+    attackFilter,
     levelOptions,
     schoolOptions,
+    attackOptions,
     filteredSpells,
     selectedSpell,
     setSearchQuery,
     setLevelFilter,
     setSchoolFilter,
+    setAttackFilter,
     getLevelLabel,
     handleSelectSpell,
     handleCloseSpell,

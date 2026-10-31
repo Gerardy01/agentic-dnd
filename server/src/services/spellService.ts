@@ -34,7 +34,11 @@ const SPELL_SCHOOLS = [
 const SAVING_THROW_STATS = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 
 const MAX_SPELL_LEVEL = 9;
-const MAX_BRIEF_SPELLS = 60;
+
+// Only the starting spells are generated up front; the DM creates more (and higher level ones) during the campaign
+const MAX_STARTING_SPELL_LEVEL = 2;
+const MAX_STARTING_SPELLS = 40;
+const SPELL_DETAIL_BATCH_SIZE = 5;
 
 const toLowerCaseTrimmed = (value: unknown): unknown =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -50,7 +54,7 @@ const SpellStubAISchema = z.object({
 });
 
 const SpellBriefListAISchema = z.object({
-  spells: z.array(SpellStubAISchema).min(1).max(MAX_BRIEF_SPELLS),
+  spells: z.array(SpellStubAISchema).min(1),
 });
 
 const SpellAttackPropertiesAISchema = z.object({
@@ -65,6 +69,7 @@ const SpellSavePropertiesAISchema = z.object({
 });
 
 const SpellDetailAISchema = z.object({
+  index: z.number().int().min(0),
   name: z.string().min(1).max(100),
   description: z.string().min(1).max(1000),
   level: z.number().int().min(0).max(MAX_SPELL_LEVEL),
@@ -74,6 +79,11 @@ const SpellDetailAISchema = z.object({
   spellSaveProperties: SpellSavePropertiesAISchema.nullable().optional().default(null),
 });
 
+const SpellDetailBatchAISchema = z.object({
+  spells: z.array(SpellDetailAISchema).min(1).max(SPELL_DETAIL_BATCH_SIZE),
+});
+
+type SpellDetailAI = z.infer<typeof SpellDetailAISchema>;
 type SpellStubAI = z.infer<typeof SpellStubAISchema>;
 
 // ==========================================
@@ -128,7 +138,8 @@ export class SpellService implements ISpellService {
    * Generates spells for the spellcasting classes in three phases:
    * 1. One brief call receives every spellcasting class and returns a de-duplicated roster of spell stubs,
    *    each tagged with the ids of ALL classes that can learn it (a spell can belong to several classes).
-   * 2. Loops through each stub, calling AI to generate full details (description, range, attack/save properties).
+   * 2. Expands the stubs in batches of SPELL_DETAIL_BATCH_SIZE, one AI call per batch, to generate full details
+   *    (description, range, attack/save properties).
    * 3. Persists all spells in bulk.
    *
    * Returns each saved spell with the class ids it belongs to, so the caller can create the class_spells records.
@@ -192,7 +203,7 @@ export class SpellService implements ISpellService {
     ]);
 
     const briefParsed = SpellBriefListAISchema.parse(briefRaw);
-    const stubs = this.mergeStubsByName(briefParsed.spells, data.classes);
+    const stubs = this.limitToStartingSpells(this.mergeStubsByName(briefParsed.spells, data.classes), data.classes);
 
     if (stubs.length === 0) {
       throw new Error('AI returned no spells that could be assigned to a known spellcasting class');
@@ -202,83 +213,172 @@ export class SpellService implements ISpellService {
       `Generated ${stubs.length} brief spells: ${stubs.map((stub) => `"${stub.name}"`).join(', ')}`
     );
 
-    // Detail pass: expand each stub into a fully detailed spell
-    const classesById = new Map(data.classes.map((cls) => [cls.id, cls]));
-    const detailSystemPrompt = this.getSpellDetailPrompt();
+    // Detail pass: expand the stubs into fully detailed spells, one AI call per batch
     const drafts: GeneratedSpellDraft[] = [];
 
-    for (let index = 0; index < stubs.length; index++) {
-      const stub = stubs[index];
+    for (let batchStart = 0; batchStart < stubs.length; batchStart += SPELL_DETAIL_BATCH_SIZE) {
+      const batchStubs = stubs.slice(batchStart, batchStart + SPELL_DETAIL_BATCH_SIZE);
+      const batchLabel = `${batchStart + 1}-${batchStart + batchStubs.length}/${stubs.length}`;
+
       onProgress?.({
-        message: `Detailing spell ${index + 1}/${stubs.length}: "${stub.name}"`,
-        current: index,
+        message: `Detailing spells ${batchLabel}`,
+        current: batchStart,
         total: stubs.length,
       });
-      this.logger.info(`[${index + 1}/${stubs.length}] Generating details for spell "${stub.name}"...`);
+      this.logger.info(`[${batchLabel}] Generating details for ${batchStubs.length} spell(s) in one batch...`);
 
-      const owningClasses = stub.classIds
-        .map((classId) => classesById.get(classId))
-        .filter((cls): cls is SpellcasterClassContext => cls !== undefined);
-
-      const otherSpellsBrief = JSON.stringify(
-        stubs
-          .filter((other) => other.name !== stub.name)
-          .map((other) => ({ name: other.name, level: other.level, school: other.school })),
-        null,
-        2
-      );
-
-      const detailUserMessage = [
-        this.getLanguageInstruction(),
-        '',
-        `Theme: ${data.themePrompt}`,
-        `Campaign language: ${data.language}`,
-        '',
-        'World context:',
-        worldContext,
-        '',
-        'Classes that learn this spell:',
-        JSON.stringify(owningClasses, null, 2),
-        '',
-        'Other spells brief (for context and variety):',
-        otherSpellsBrief,
-        '',
-        'Target spell brief (you MUST expand this one):',
-        JSON.stringify(
-          {
-            name: stub.name,
-            level: stub.level,
-            school: stub.school,
-            briefDescription: stub.briefDescription,
-          },
-          null,
-          2
-        ),
-      ].join('\n');
-
-      const detailRaw = await this.aiProvider.chatJSON([
-        { role: 'system', content: detailSystemPrompt },
-        { role: 'user', content: detailUserMessage },
-      ]);
-
-      const detailParsed = SpellDetailAISchema.parse(detailRaw);
-
-      drafts.push({
-        spell: {
-          name: detailParsed.name || stub.name,
-          description: detailParsed.description,
-          // The brief decides the level, so the class assignment stays consistent with what each class can cast
-          level: stub.level,
-          range: detailParsed.range,
-          school: detailParsed.school,
-          attackProperties: detailParsed.attackProperties,
-          spellSaveProperties: detailParsed.spellSaveProperties,
-        },
-        classIds: stub.classIds,
-      });
+      const batchDrafts = await this.generateSpellDetailBatch(data, worldContext, batchStubs, stubs);
+      drafts.push(...batchDrafts);
     }
 
     return drafts;
+  }
+
+  /**
+   * Expands up to SPELL_DETAIL_BATCH_SIZE stubs with a single AI call.
+   * Each target is sent with its position in the batch and the AI must echo it back,
+   * so a reordered or incomplete response can never attach one spell's details to another stub.
+   */
+  private async generateSpellDetailBatch(
+    data: GenerateSpellsDTO,
+    worldContext: string,
+    batchStubs: SpellStubAI[],
+    allStubs: SpellStubAI[]
+  ): Promise<GeneratedSpellDraft[]> {
+    const classesById = new Map(data.classes.map((cls) => [cls.id, cls]));
+    const owningClassIds = new Set(batchStubs.flatMap((stub) => stub.classIds));
+    const owningClasses = [...owningClassIds]
+      .map((classId) => classesById.get(classId))
+      .filter((cls): cls is SpellcasterClassContext => cls !== undefined);
+
+    const otherSpellsBrief = JSON.stringify(
+      allStubs
+        .filter((other) => !batchStubs.includes(other))
+        .map((other) => ({ name: other.name, level: other.level, school: other.school })),
+      null,
+      2
+    );
+
+    const targetSpellsBrief = JSON.stringify(
+      batchStubs.map((stub, index) => ({
+        index,
+        name: stub.name,
+        level: stub.level,
+        school: stub.school,
+        briefDescription: stub.briefDescription,
+        classIds: stub.classIds,
+      })),
+      null,
+      2
+    );
+
+    const detailUserMessage = [
+      this.getLanguageInstruction(),
+      '',
+      `Theme: ${data.themePrompt}`,
+      `Campaign language: ${data.language}`,
+      '',
+      'World context:',
+      worldContext,
+      '',
+      'Classes that learn these spells:',
+      JSON.stringify(owningClasses, null, 2),
+      '',
+      'Other spells brief (for context and variety):',
+      otherSpellsBrief,
+      '',
+      'Target spell briefs (you MUST expand every one of these):',
+      targetSpellsBrief,
+    ].join('\n');
+
+    const detailRaw = await this.aiProvider.chatJSON([
+      { role: 'system', content: this.getSpellDetailPrompt() },
+      { role: 'user', content: detailUserMessage },
+    ]);
+
+    const details = this.alignDetailsToStubs(SpellDetailBatchAISchema.parse(detailRaw).spells, batchStubs);
+
+    return batchStubs.map((stub, index) => {
+      const detail = details[index];
+
+      return {
+        spell: {
+          name: detail.name || stub.name,
+          description: detail.description,
+          // The brief decides the level, so the class assignment stays consistent with what each class can cast
+          level: stub.level,
+          range: detail.range,
+          school: detail.school,
+          attackProperties: detail.attackProperties,
+          spellSaveProperties: detail.spellSaveProperties,
+        },
+        classIds: stub.classIds,
+      };
+    });
+  }
+
+  /**
+   * Orders the AI details by the batch position they echo back, so details[i] belongs to batchStubs[i],
+   * and verifies every stub got exactly one detail.
+   */
+  private alignDetailsToStubs(details: SpellDetailAI[], batchStubs: SpellStubAI[]): SpellDetailAI[] {
+    const detailsByIndex = new Map(details.map((detail) => [detail.index, detail]));
+    const alignedDetails: SpellDetailAI[] = [];
+    const missingNames: string[] = [];
+
+    batchStubs.forEach((stub, index) => {
+      const detail = detailsByIndex.get(index);
+      if (!detail) {
+        missingNames.push(`"${stub.name}"`);
+        return;
+      }
+
+      alignedDetails.push(detail);
+    });
+
+    // With every index present, a longer response can only mean duplicated indexes
+    if (missingNames.length > 0 || details.length !== batchStubs.length) {
+      throw new Error(
+        `AI returned ${details.length} spell detail(s) for a batch of ${batchStubs.length}` +
+        (missingNames.length > 0 ? `; missing details for: ${missingNames.join(', ')}` : '; some indexes were duplicated')
+      );
+    }
+
+    return alignedDetails;
+  }
+
+  /**
+   * The brief prompt asks for at most MAX_STARTING_SPELLS spells of level 0-2, but the AI does not always obey,
+   * so enforce it here. Spells above the starting level are dropped; when still over the cap, every class keeps
+   * its first spell (so none ends up without spells) and the rest are filled lowest level first.
+   */
+  private limitToStartingSpells(stubs: SpellStubAI[], classes: SpellcasterClassContext[]): SpellStubAI[] {
+    const startingStubs = stubs.filter((stub) => stub.level <= MAX_STARTING_SPELL_LEVEL);
+    if (startingStubs.length < stubs.length) {
+      this.logger.warn(
+        `Dropped ${stubs.length - startingStubs.length} spell(s) above level ${MAX_STARTING_SPELL_LEVEL}`
+      );
+    }
+
+    if (startingStubs.length <= MAX_STARTING_SPELLS) return startingStubs;
+
+    const keptStubs = new Set<SpellStubAI>();
+    for (const cls of classes) {
+      const firstStubOfClass = startingStubs.find((stub) => stub.classIds.includes(cls.id));
+      if (firstStubOfClass) keptStubs.add(firstStubOfClass);
+    }
+
+    // Array.prototype.sort is stable, so spells of the same level keep the order the AI listed them in
+    for (const stub of [...startingStubs].sort((first, second) => first.level - second.level)) {
+      if (keptStubs.size >= MAX_STARTING_SPELLS) break;
+      keptStubs.add(stub);
+    }
+
+    this.logger.warn(
+      `AI returned ${startingStubs.length} starting spells, capped to ${keptStubs.size} (max ${MAX_STARTING_SPELLS})`
+    );
+
+    return startingStubs.filter((stub) => keptStubs.has(stub));
   }
 
   /**

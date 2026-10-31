@@ -40,6 +40,10 @@ This faction's relative power/reach in the world, positioned deliberately agains
 5. Match the language of the theme prompt / world context. If mixed or unclear, default to English.
 6. Stay within character limits — treat them as hard limits, not targets to approach.
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- `reputation`: `"evil"` | `"very bad"` | `"bad"` | `"less bad"` | `"neutral"` | `"towards good"` | `"good"` | `"very good"` | `"angel"`
+
 ## Output format
 Return ONLY a raw JSON object matching this exact shape, with no markdown code fences, no preamble, and no explanation:
 

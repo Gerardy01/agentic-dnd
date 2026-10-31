@@ -37,3 +37,11 @@ export const GenerationTypeEnum = {
 } as const;
 
 export type GenerationType = (typeof GenerationTypeEnum)[keyof typeof GenerationTypeEnum];
+
+export const SpellAttackFilterEnum = {
+  ALL: 'all',
+  ATTACK: 'attack',
+  NON_ATTACK: 'nonAttack',
+} as const;
+
+export type SpellAttackFilterType = (typeof SpellAttackFilterEnum)[keyof typeof SpellAttackFilterEnum];

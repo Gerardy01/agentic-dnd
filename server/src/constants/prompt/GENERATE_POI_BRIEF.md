@@ -34,6 +34,10 @@ Do NOT include full descriptions, NPC names, specific item lists, or lore — th
 5. Stay within all character limits.
 6. Do NOT name NPCs or create specific items — those are generated separately.
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- `type`: `tavern` | `inn` | `shop` | `market` | `temple` | `guild` | `dungeon` | `ruins` | `landmark` | `wilderness` | `cave` | `keep` | `library` | `blacksmith` | `harbor` | `arena` | `prison` | `manor` | `other`
+
 ## Output format
 Return ONLY a raw JSON object with no markdown code fences, no preamble, and no explanation:
 

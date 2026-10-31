@@ -27,6 +27,10 @@ You will receive:
   - A resource that recovers fully on both: `short: { value: 100, type: "percentage" }, long: { value: 100, type: "percentage" }`.
   - A resource that recovers half on a short rest and fully on a long rest: `short: { value: 50, type: "percentage" }, long: { value: 100, type: "percentage" }`.
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- `resourceRecovery.short.type` and `resourceRecovery.long.type`: `"percentage"` | `"flat"`
+
 ## Output Format
 Return ONLY valid JSON matching this exact structure:
 {

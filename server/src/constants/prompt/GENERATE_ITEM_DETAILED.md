@@ -68,6 +68,14 @@ Each element: `{ "modifier": "str" | "dex" | "con" | "int" | "wis" | "cha" | "ac
 4. Match the campaign language for all narrative descriptions. If unclear, default to English.
 5. Return ONLY valid JSON matching the exact schema below.
 
+## Fixed Values (never translate)
+The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
+- `type`: `"gear"` | `"weapon"` | `"armor"`
+- `category`: the exact category value from the brief (for example `"simple_melee_weapons"`, `"light_armor"`, `"potion"`)
+- `rarity`: `"common"` | `"uncommon"` | `"rare"` | `"very_rare"` | `"legendary"` | `"artifact"`
+- `equipSlot`: one of the slot values listed above, or `null`
+- `modifier` inside `flatBonus` / `overrideBonus`: the stat keys listed above (`"str"`, `"dex"`, `"con"`, `"int"`, `"wis"`, `"cha"`, `"ac"`, `"hp"`, ...)
+
 ## Output Format
 Return ONLY valid JSON matching this exact structure:
 {

@@ -256,7 +256,12 @@
       "reputationLabel": "Standing",
       "searchPlaceholder": "Filter factions by name...",
       "emptyTitle": "No Factions Inscribed",
-      "emptySubtitle": "This campaign does not currently feature any recorded factions."
+      "emptySubtitle": "This campaign does not currently feature any recorded factions.",
+      "noDescription": "A mysterious faction whose true motives remain veiled.",
+      "inspectFaction": "Inspect Faction Details",
+      "modal": {
+        "descriptionTitle": "About This Faction"
+      }
     },
     "classes": {
       "title": "Campaign Classes & Disciplines",
@@ -388,6 +393,9 @@
       "level": "Level {{level}}",
       "allLevels": "All Levels",
       "allSchools": "All Schools",
+      "allSpellTypes": "All Spell Types",
+      "attackSpells": "Attack Spells",
+      "nonAttackSpells": "Non-Attack Spells",
       "rangedAttack": "Ranged Attack",
       "meleeAttack": "Melee Attack",
       "noDamage": "No damage",
