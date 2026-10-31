@@ -39,10 +39,12 @@ export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) 
         </div>
         <div style={styles.titleArea}>
           <div style={styles.badgeRow}>
-            <span className="pill pill-success">
-              <span className="pill-dot" />
-              {t('campaigns.statusActive')}
-            </span>
+            {campaign.isActive && (
+              <span className="pill pill-success">
+                <span className="pill-dot" />
+                {t('campaigns.statusActive')}
+              </span>
+            )}
             {campaign.language && (
               <span className="pill">
                 <GlobalOutlined />

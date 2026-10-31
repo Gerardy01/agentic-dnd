@@ -9,7 +9,6 @@ import { IRaceService } from '@/services/raceService';
 import { INpcService } from '@/services/npcService';
 import { IItemService } from '@/services/itemService';
 import { ISpellService } from '@/services/spellService';
-import { IQuestService } from '@/services/questService';
 import { IGenerationTrackerService } from '@/services/generationTrackerService';
 import { LoggerService } from '@/services/loggerService';
 import { sseManager } from '@/utils/sseManager';
@@ -81,7 +80,6 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     private npcService: INpcService,
     private itemService: IItemService,
     private spellService: ISpellService,
-    private questService: IQuestService,
     private generationTrackerService: IGenerationTrackerService,
   ) { }
 
@@ -1062,7 +1060,10 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     }
 
     const campaignIds = campaigns.map((c) => c.id);
-    const worlds = await this.worldService.getWorldsByCampaignIds(campaignIds);
+    const [worlds, activeCampaignIds] = await Promise.all([
+      this.worldService.getWorldsByCampaignIds(campaignIds),
+      this.campaignService.getActiveCampaignIds(campaignIds),
+    ]);
     const worldMap = new Map<number, string | null>();
     for (const world of worlds) {
       worldMap.set(world.campaignId, world.description);
@@ -1075,6 +1076,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
       themePrompt: campaign.themePrompt,
       language: campaign.language,
       worldDescription: worldMap.get(campaign.id) ?? null,
+      isActive: activeCampaignIds.has(campaign.id),
       createdAt: campaign.createdAt,
     }));
   }
@@ -1115,6 +1117,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
 
     // Calculate success parameters
     const successParameter = await this.calculateSuccessParameter(campaignId, world);
+    const activeCampaignIds = await this.campaignService.getActiveCampaignIds([campaign.id]);
 
     return {
       id: campaign.id,
@@ -1123,6 +1126,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
       themePrompt: campaign.themePrompt,
       language: campaign.language,
       worldDescription: world?.description ?? null,
+      isActive: activeCampaignIds.has(campaign.id),
       createdAt: campaign.createdAt,
       successParameter,
     };

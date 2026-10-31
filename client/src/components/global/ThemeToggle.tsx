@@ -25,7 +25,7 @@ export default function ThemeToggle({ collapsed = false }: Props): React.JSX.Ele
       type="text"
       icon={isDark ? <SunOutlined /> : <MoonOutlined />}
       onClick={toggleMode}
-      style={styles.button}
+      style={{ ...styles.button, ...(collapsed ? styles.buttonCollapsed : {}) }}
       aria-label={label}
       title={label}
     >
@@ -39,6 +39,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: palette.sidebarText,
     height: '36px',
     width: '100%',
+    justifyContent: 'flex-start',
+    padding: '0 8px',
+  },
+  buttonCollapsed: {
     justifyContent: 'center',
+    padding: 0,
   },
 };

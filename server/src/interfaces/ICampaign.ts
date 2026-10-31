@@ -104,6 +104,7 @@ export type CampaignListReturn = {
   themePrompt: string | null;
   language: string;
   worldDescription: string | null;
+  isActive: boolean;
   createdAt: Date;
   successParameter?: CampaignSuccessParameter;
 };

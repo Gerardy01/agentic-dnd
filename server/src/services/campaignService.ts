@@ -16,6 +16,7 @@ export interface ICampaignService {
   createGameState(data: CreateCampaignGameStateDTO, transaction?: Transaction): Promise<CampaignGameStateDataReturn>;
   getById(campaignId: number, accountId: string): Promise<CampaignDataReturn>;
   getCampaigns(accountId: string): Promise<CampaignDataReturn[]>;
+  getActiveCampaignIds(campaignIds: number[]): Promise<Set<number>>;
   deleteCampaign(campaignId: number, accountId: string): Promise<void>;
   generateProcessId(): string;
 }
@@ -111,6 +112,30 @@ export class CampaignService implements ICampaignService {
       language: campaign.language,
       createdAt: campaign.created_at,
     }));
+  }
+
+  /**
+   * A campaign counts as active once any play-state field has been set, i.e. the adventure has started.
+   */
+  async getActiveCampaignIds(campaignIds: number[]): Promise<Set<number>> {
+    if (campaignIds.length === 0) {
+      return new Set();
+    }
+
+    const gameStates = await this.campaignGameStateRepository.findAllByCampaignIds(campaignIds);
+
+    return new Set(
+      gameStates
+        .filter(
+          (gameState) =>
+            gameState.in_game_time !== null ||
+            gameState.in_game_weather !== null ||
+            gameState.current_poi_id !== null ||
+            gameState.chapter_summary !== null ||
+            gameState.position !== null
+        )
+        .map((gameState) => gameState.campaign_id)
+    );
   }
 
   async deleteCampaign(campaignId: number, accountId: string): Promise<void> {

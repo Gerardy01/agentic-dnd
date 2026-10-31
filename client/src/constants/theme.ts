@@ -251,8 +251,8 @@ export const getTheme = (mode: ColorMode): ThemeConfig => {
       Menu: {
         darkItemBg: 'transparent',
         darkItemColor: c.sidebarText,
-        darkItemSelectedBg: c.pageBg,
-        darkItemSelectedColor: c.ink,
+        darkItemSelectedBg: isDark ? '#4A382B' : c.pageBg,
+        darkItemSelectedColor: isDark ? '#F4EBD3' : c.ink,
         darkItemHoverBg: 'rgba(238, 229, 204, 0.08)',
         darkItemHoverColor: '#F4EBD3',
         itemBorderRadius: 999,
