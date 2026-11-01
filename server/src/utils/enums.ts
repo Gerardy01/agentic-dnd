@@ -22,3 +22,32 @@ export enum SpellPreparationTypeEnum {
   KNOWN = 'known',
   PACT_MAGIC = 'pact_magic',
 }
+
+export enum PoiTileKindEnum {
+  FLOOR = 'floor',
+  WALL = 'wall',
+  LIQUID = 'liquid',
+  VEGETATION = 'vegetation',
+  OBJECT = 'object',
+  DOOR = 'door',
+}
+
+export enum PoiFloorPatternEnum {
+  PLAIN = 'plain',
+  FLAGSTONE = 'flagstone',
+  PLANK = 'plank',
+  COBBLE = 'cobble',
+  PLATE = 'plate',
+  GRATE = 'grate',
+  DIRT = 'dirt',
+  SAND = 'sand',
+}
+
+export enum PoiWallPatternEnum {
+  STONE = 'stone',
+  BRICK = 'brick',
+  ROCK = 'rock',
+  WOOD = 'wood',
+  RIVET = 'rivet',
+  PLAIN = 'plain',
+}

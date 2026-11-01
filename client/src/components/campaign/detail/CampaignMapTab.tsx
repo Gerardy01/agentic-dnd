@@ -194,6 +194,7 @@ export default function CampaignMapTab({
               />
             ) : (
               <POIDetailView
+                key={selectedNode.data.id}
                 poi={selectedNode.data}
                 parentAreaName={selectedNode.parentAreaName}
                 onBackToArea={() => {

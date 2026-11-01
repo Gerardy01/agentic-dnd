@@ -1,3 +1,5 @@
+import type { PoiTileKindType } from '@/utils/enums';
+
 export interface AreaFactionItem {
   id: number;
   name: string;
@@ -16,6 +18,22 @@ export interface POIAsciiMapData {
   legend: POIAsciiLegendItem[];
 }
 
+export interface PoiTileLight {
+  color: string;
+  radius: number;
+}
+
+export interface PoiTileDisplayEntry {
+  kind: PoiTileKindType;
+  color: string;
+  pattern: string | null;
+  under: string | null;
+  svg: string | null;
+  light: PoiTileLight | null;
+}
+
+export type PoiTileDisplay = Record<string, PoiTileDisplayEntry>;
+
 export type POIDataReturn = {
   id: number;
   areaId: number;
@@ -24,6 +42,7 @@ export type POIDataReturn = {
   descriptiveOverview: string | null;
   descriptiveLocation: string | null;
   map: string | null;
+  tileDisplay: PoiTileDisplay | null;
   createdAt: string;
 };
 

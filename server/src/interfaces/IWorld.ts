@@ -1,3 +1,5 @@
+import { PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
+
 // ==========================================
 // DTOs
 // ==========================================
@@ -39,7 +41,30 @@ export interface CreatePOIDTO {
   descriptiveOverview?: string | null;
   descriptiveLocation?: string | null;
   map?: string | null;
+  tileDisplay?: PoiTileDisplay | null;
 }
+
+// ==========================================
+// POI tile display (how each map symbol is drawn on the canvas)
+// ==========================================
+
+export type PoiTileLight = {
+  /** Hex colour, e.g. "#ffd27a" */
+  color: string;
+  /** Glow radius in tiles */
+  radius: number;
+};
+
+export type PoiTileDisplayEntry = {
+  kind: PoiTileKindEnum;
+  color: string;
+  pattern: PoiFloorPatternEnum | PoiWallPatternEnum | null;
+  under: string | null;
+  svg: string | null;
+  light: PoiTileLight | null;
+};
+
+export type PoiTileDisplay = Record<string, PoiTileDisplayEntry>;
 
 // ==========================================
 // AI Generation Input DTOs
@@ -217,6 +242,7 @@ export type POIDataReturn = {
   descriptiveOverview: string | null;
   descriptiveLocation: string | null;
   map: string | null;
+  tileDisplay: PoiTileDisplay | null;
   createdAt: Date;
 };
 
@@ -274,6 +300,7 @@ export type CreatePOIRecord = {
   descriptive_overview: string | null;
   descriptive_location: string | null;
   map: string | null;
+  tile_display: PoiTileDisplay | null;
 };
 
 export type CreateLoreRecord = {

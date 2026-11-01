@@ -1,6 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '@/config/database';
 import Area from '@/models/area/area.model';
+import { PoiTileDisplay } from '@/interfaces/IWorld';
 
 class POI extends Model {
   declare public id: number;
@@ -10,6 +11,7 @@ class POI extends Model {
   declare public descriptive_overview: string | null;
   declare public descriptive_location: string | null;
   declare public map: string | null;
+  declare public tile_display: PoiTileDisplay | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -49,6 +51,10 @@ POI.init(
     },
     map: {
       type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    tile_display: {
+      type: DataTypes.JSONB,
       allowNull: true,
     },
   },

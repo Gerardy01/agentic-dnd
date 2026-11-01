@@ -45,3 +45,14 @@ export const SpellAttackFilterEnum = {
 } as const;
 
 export type SpellAttackFilterType = (typeof SpellAttackFilterEnum)[keyof typeof SpellAttackFilterEnum];
+
+export const PoiTileKindEnum = {
+  FLOOR: 'floor',
+  WALL: 'wall',
+  LIQUID: 'liquid',
+  VEGETATION: 'vegetation',
+  OBJECT: 'object',
+  DOOR: 'door',
+} as const;
+
+export type PoiTileKindType = (typeof PoiTileKindEnum)[keyof typeof PoiTileKindEnum];

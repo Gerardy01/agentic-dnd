@@ -1,6 +1,4 @@
-import { useState, useMemo } from 'react';
-import { Typography, Tag, Card, Button, message, Tooltip, Row, Col } from 'antd';
-import { useTranslation } from 'react-i18next';
+import { Typography, Tag, Card, Button, Tooltip, Row, Col, Segmented } from 'antd';
 import {
   CompassOutlined,
   CopyOutlined,
@@ -11,7 +9,16 @@ import {
   AppstoreOutlined,
   CodeOutlined,
 } from '@ant-design/icons';
-import type { POIDataReturn, POIAsciiMapData } from '@/models/worldInterfaces';
+
+// hooks
+import { useTranslation } from 'react-i18next';
+import usePOIDetailView, { POIMapViewEnum, type POIMapViewType } from '@/hooks/campaign/detail/usePOIDetailView';
+
+// components
+import POIMapCanvas from '@/components/campaign/detail/POIMapCanvas';
+
+// interfaces
+import type { POIDataReturn } from '@/models/worldInterfaces';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -25,90 +32,29 @@ export default function POIDetailView({
   poi,
   parentAreaName,
   onBackToArea,
-}: POIDetailViewProps) {
+}: POIDetailViewProps): React.JSX.Element {
+  const {
+    parsedMapData,
+    mapWidth,
+    mapHeight,
+    symbolCounts,
+    symbolNames,
+    hoveredSymbol,
+    copiedAscii,
+    copiedJson,
+    hasIllustration,
+    mapView,
+    tilePreviews,
+    setHoveredSymbol,
+    setTilePreviews,
+    handleChangeMapView,
+    handleCopyAscii,
+    handleCopyJson,
+  } = usePOIDetailView(poi);
+
   const { t } = useTranslation();
-  const [copiedAscii, setCopiedAscii] = useState<boolean>(false);
-  const [copiedJson, setCopiedJson] = useState<boolean>(false);
-  const [hoveredSymbol, setHoveredSymbol] = useState<string | null>(null);
 
-  // Attempt to parse structured JSON ASCII map
-  const parsedMapData = useMemo<POIAsciiMapData | null>(() => {
-    if (!poi.map) return null;
-    try {
-      const parsed = JSON.parse(poi.map);
-      if (
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        Array.isArray(parsed.map) &&
-        Array.isArray(parsed.legend)
-      ) {
-        return parsed as POIAsciiMapData;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }, [poi.map]);
-
-  // Derive dimensions from the array itself
-  const mapHeight = parsedMapData ? parsedMapData.map.length : 0;
-  const mapWidth = parsedMapData && parsedMapData.map.length > 0 ? parsedMapData.map[0].length : 0;
-
-  // Symbol lookup table (symbol -> name)
-  const symbolMap = useMemo(() => {
-    const map = new Map<string, string>();
-    if (parsedMapData) {
-      for (const item of parsedMapData.legend) {
-        map.set(item.symbol, item.name);
-      }
-    }
-    return map;
-  }, [parsedMapData]);
-
-  // Count occurrences of each symbol in the map grid
-  const symbolCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    if (parsedMapData) {
-      for (const row of parsedMapData.map) {
-        for (const char of row) {
-          counts.set(char, (counts.get(char) || 0) + 1);
-        }
-      }
-    }
-    return counts;
-  }, [parsedMapData]);
-
-  // Pure text ASCII representation for copying or raw fallback
-  const plainAsciiText = useMemo(() => {
-    if (parsedMapData) {
-      return parsedMapData.map.map((row) => row.join('')).join('\n');
-    }
-    return poi.map || '';
-  }, [parsedMapData, poi.map]);
-
-  const handleCopyAscii = async () => {
-    if (!plainAsciiText) return;
-    try {
-      await navigator.clipboard.writeText(plainAsciiText);
-      setCopiedAscii(true);
-      message.success(t('campaignDetail.map.copied'));
-      setTimeout(() => setCopiedAscii(false), 2500);
-    } catch {
-      // Fallback
-    }
-  };
-
-  const handleCopyJson = async () => {
-    if (!poi.map) return;
-    try {
-      await navigator.clipboard.writeText(poi.map);
-      setCopiedJson(true);
-      message.success(t('campaignDetail.map.copiedJson'));
-      setTimeout(() => setCopiedJson(false), 2500);
-    } catch {
-      // Fallback
-    }
-  };
+  const isIllustrated = mapView === POIMapViewEnum.ILLUSTRATED;
 
   return (
     <div style={styles.container}>
@@ -160,7 +106,9 @@ export default function POIDetailView({
           <div style={styles.mapHeader}>
             <div style={styles.mapTitleBlock}>
               <CompassOutlined style={{ color: 'var(--color-crimson)', fontSize: '16px' }} />
-              <Text style={styles.mapTitle}>{t('campaignDetail.map.asciiTitle')}</Text>
+              <Text style={styles.mapTitle}>
+                {isIllustrated ? t('campaignDetail.map.illustratedTitle') : t('campaignDetail.map.asciiTitle')}
+              </Text>
 
               {parsedMapData && (
                 <div style={styles.tagGroup}>
@@ -175,6 +123,17 @@ export default function POIDetailView({
             </div>
 
             <div style={styles.actionButtons}>
+              {hasIllustration && (
+                <Segmented<POIMapViewType>
+                  size="small"
+                  value={mapView}
+                  onChange={handleChangeMapView}
+                  options={[
+                    { value: POIMapViewEnum.ILLUSTRATED, label: t('campaignDetail.map.viewIllustrated') },
+                    { value: POIMapViewEnum.ASCII, label: t('campaignDetail.map.viewAscii') },
+                  ]}
+                />
+              )}
               <Button
                 size="small"
                 icon={copiedAscii ? <CheckOutlined style={{ color: 'var(--color-success)' }} /> : <CopyOutlined />}
@@ -197,7 +156,17 @@ export default function POIDetailView({
             </div>
           </div>
 
-          {/* Map Grid Container */}
+          {/* Map */}
+          {isIllustrated && parsedMapData && poi.tileDisplay ? (
+            <POIMapCanvas
+              grid={parsedMapData.map}
+              tileDisplay={poi.tileDisplay}
+              legend={parsedMapData.legend}
+              highlightSymbol={hoveredSymbol}
+              onHoverSymbol={setHoveredSymbol}
+              onPreviewsReady={setTilePreviews}
+            />
+          ) : (
           <div style={styles.asciiContainer}>
             {parsedMapData ? (
               <div style={styles.gridWrapper}>
@@ -206,7 +175,7 @@ export default function POIDetailView({
                     {row.map((char, colIdx) => {
                       const isHovered = hoveredSymbol !== null && char === hoveredSymbol;
                       const isDimmed = hoveredSymbol !== null && char !== hoveredSymbol;
-                      const charName = symbolMap.get(char) || char;
+                      const charName = symbolNames.get(char) || char;
 
                       return (
                         <Tooltip
@@ -236,6 +205,7 @@ export default function POIDetailView({
               <pre style={styles.asciiContent}>{poi.map}</pre>
             )}
           </div>
+          )}
 
           {/* Cartographic Legend Section */}
           {parsedMapData && parsedMapData.legend.length > 0 && (
@@ -245,13 +215,16 @@ export default function POIDetailView({
                   <AppstoreOutlined style={{ color: 'var(--color-crimson)', fontSize: '14px' }} />
                   <Text style={styles.legendTitle}>{t('campaignDetail.map.legendTitle')}</Text>
                 </div>
-                <Text style={styles.legendHint}>{t('campaignDetail.map.hoverHint')}</Text>
+                <Text style={styles.legendHint}>
+                  {isIllustrated ? t('campaignDetail.map.illustratedHint') : t('campaignDetail.map.hoverHint')}
+                </Text>
               </div>
 
               <Row gutter={[10, 10]}>
                 {parsedMapData.legend.map((entry, idx) => {
                   const count = symbolCounts.get(entry.symbol) ?? 0;
                   const isHovered = hoveredSymbol === entry.symbol;
+                  const preview = isIllustrated ? tilePreviews[entry.symbol] : undefined;
 
                   return (
                     <Col xs={24} sm={12} md={8} lg={6} key={idx}>
@@ -263,14 +236,19 @@ export default function POIDetailView({
                         onMouseEnter={() => setHoveredSymbol(entry.symbol)}
                         onMouseLeave={() => setHoveredSymbol(null)}
                       >
-                        <div style={styles.symbolBadge}>
-                          {entry.symbol}
-                        </div>
+                        {preview ? (
+                          <img src={preview} alt="" style={styles.tilePreview} />
+                        ) : (
+                          <div style={styles.symbolBadge}>
+                            {entry.symbol}
+                          </div>
+                        )}
                         <div style={styles.legendMeta}>
                           <Text style={styles.legendName} ellipsis>
                             {entry.name}
                           </Text>
                           <Text style={styles.legendCount}>
+                            {preview && <span style={styles.legendSymbol}>{entry.symbol}</span>}
                             {count} {count === 1 ? 'tile' : 'tiles'}
                           </Text>
                         </div>
@@ -538,6 +516,19 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: 'var(--color-bronze)',
     flexShrink: 0,
     boxShadow: 'inset 0 1px 4px rgba(var(--color-shadow-rgb), 0.18)',
+  },
+  tilePreview: {
+    width: '28px',
+    height: '28px',
+    borderRadius: '4px',
+    border: '1px solid var(--color-border-strong)',
+    flexShrink: 0,
+  },
+  legendSymbol: {
+    fontFamily: "'Courier New', Courier, monospace",
+    color: 'var(--color-bronze)',
+    fontWeight: 700,
+    marginRight: '6px',
   },
   legendMeta: {
     display: 'flex',

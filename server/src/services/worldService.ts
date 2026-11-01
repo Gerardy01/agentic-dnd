@@ -9,6 +9,8 @@ import { ILoreRepository } from '@/repositories/lore.repository';
 import { IPOINPCRepository } from '@/repositories/poiNpc.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
+import { sanitizeTileSvg } from '@/utils/svgSanitizer';
+import { PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import {
@@ -34,6 +36,9 @@ import {
   MapDataReturn,
   AreaDataReturn,
   POIDataReturn,
+  PoiTileDisplay,
+  PoiTileDisplayEntry,
+  PoiTileLight,
   LoreDataReturn,
   AreaWithDetailsReturn,
   CreateLoreRecord,
@@ -133,6 +138,59 @@ const POIAsciiSchema = z.object({
 });
 
 type POIAsciiAIResponse = z.infer<typeof POIAsciiSchema>;
+type POIAsciiLegendEntry = z.infer<typeof POIAsciiLegendEntrySchema>;
+
+type POIAsciiResult = {
+  /** JSON string of { map, legend } stored in poi.map */
+  serialized: string;
+  map: string[][];
+  legend: POIAsciiLegendEntry[];
+};
+
+// POI tile display (second pass, after the ASCII map).
+// Every field is optional and checked one by one, so a bad SVG or colour never drops the other tiles.
+const POITileDisplayItemAISchema = z.object({
+  symbol: z.string().min(1),
+  kind: z.string().nullish(),
+  color: z.string().nullish(),
+  pattern: z.string().nullish(),
+  under: z.string().nullish(),
+  svg: z.string().nullish(),
+  light: z.object({ color: z.string(), radius: z.number() }).nullish().catch(null),
+});
+
+const POITileDisplayAISchema = z.object({
+  tiles: z.array(POITileDisplayItemAISchema).default([]),
+});
+
+type POITileDisplayAIResponse = z.infer<typeof POITileDisplayAISchema>;
+type POITileDisplayItemAI = z.infer<typeof POITileDisplayItemAISchema>;
+
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+const MIN_TILE_LIGHT_RADIUS = 1;
+const MAX_TILE_LIGHT_RADIUS = 6;
+
+const DEFAULT_TILE_COLORS: Record<PoiTileKindEnum, string> = {
+  [PoiTileKindEnum.FLOOR]: '#9b9282',
+  [PoiTileKindEnum.WALL]: '#6b645a',
+  [PoiTileKindEnum.LIQUID]: '#2c6f86',
+  [PoiTileKindEnum.VEGETATION]: '#4c7536',
+  [PoiTileKindEnum.OBJECT]: '#8a7a62',
+  [PoiTileKindEnum.DOOR]: '#6b4524',
+};
+
+// Used when the AI leaves out or garbles a tile's kind
+const FALLBACK_TILE_KINDS: Record<string, PoiTileKindEnum> = {
+  '#': PoiTileKindEnum.WALL,
+  '.': PoiTileKindEnum.FLOOR,
+  '~': PoiTileKindEnum.LIQUID,
+  ',': PoiTileKindEnum.VEGETATION,
+  '"': PoiTileKindEnum.VEGETATION,
+  '+': PoiTileKindEnum.DOOR,
+};
+
+const isEnumValue = <T extends string>(values: T[], value: string | null | undefined): value is T =>
+  typeof value === 'string' && (values as string[]).includes(value);
 
 // Context type for area DFS expansion
 type AreaExpansionContext = {
@@ -152,18 +210,32 @@ type AreaExpansionContext = {
 };
 
 // Context type for POI expansion loop
+type POIExpansionResult = CreatePOIDTO & { lore?: { title: string; content: string } | null };
+
+// Shared by the concurrently expanding POIs of one area, so every progress report sees the same counter
+type POIAreaProgress = {
+  areaIndex: number;
+  totalAreas: number;
+  completed: number;
+  total: number;
+};
+
+// How many POIs of one area are expanded concurrently
+const POI_EXPANSION_BATCH_SIZE = 5;
+
 type POIExpansionContext = {
   data: GeneratePOIsDTO;
   campaignId: number;
   transaction: Transaction | undefined;
   detailSystemPrompt: string;
   asciiSystemPrompt: string;
+  tileDisplaySystemPrompt: string;
   worldContext: string;
   mapContext: string;
   totalPOIs: number;
   poiIndex: number;
   savedPOIs: POIDataReturn[];
-  poisToCreate: (CreatePOIDTO & { lore?: { title: string; content: string } | null })[];
+  poisToCreate: POIExpansionResult[];
   onProgress?: GenerationProgressCallback;
 };
 
@@ -181,6 +253,7 @@ export interface IWorldService {
   getPOIBriefPrompt(): string;
   getPOIDetailPrompt(): string;
   getPOIAsciiPrompt(): string;
+  getPOITileDisplayPrompt(): string;
   generateWorld(data: GenerateWorldDTO, campaignId: number, transaction?: Transaction): Promise<WorldDataReturn>;
   generateMap(data: GenerateMapDTO, worldId: number, transaction?: Transaction): Promise<MapDataReturn>;
   generateAreas(data: GenerateAreasDTO, campaignId: number, mapId: number, onProgress?: GenerationProgressCallback, transaction?: Transaction): Promise<AreaDataReturn[]>;
@@ -258,6 +331,10 @@ export class WorldService implements IWorldService {
 
   getPOIAsciiPrompt(): string {
     return loadPrompt('GENERATE_POI_ASCII.md');
+  }
+
+  getPOITileDisplayPrompt(): string {
+    return loadPrompt('GENERATE_POI_TILE_DISPLAY.md');
   }
 
   // ------------------------------------------
@@ -520,11 +597,10 @@ export class WorldService implements IWorldService {
   }
 
   /**
-   * Generates POIs for each leaf area in three sub-phases:
+   * Generates POIs for each leaf area:
    * 1. Brief call — gets 3–5 POI stubs for the area.
-   * 2. Detail loop — expands each stub into a full POI profile.
-   * 3. ASCII call — generates an ASCII map for each detailed POI via chat() (raw text).
-   * Persists each POI after both detail and ASCII are ready.
+   * 2. Per POI, concurrently in batches: detail call → ASCII map call → tile display call.
+   * All POIs and their lore are bulk-saved once every area is done.
    */
   async generatePOIs(
     data: GeneratePOIsDTO,
@@ -549,6 +625,7 @@ export class WorldService implements IWorldService {
       transaction,
       detailSystemPrompt: this.getPOIDetailPrompt(),
       asciiSystemPrompt: this.getPOIAsciiPrompt(),
+      tileDisplaySystemPrompt: this.getPOITileDisplayPrompt(),
       worldContext,
       mapContext,
       totalPOIs: 0,
@@ -676,6 +753,7 @@ export class WorldService implements IWorldService {
         descriptive_overview: data.descriptiveOverview ?? null,
         descriptive_location: data.descriptiveLocation ?? null,
         map: data.map ?? null,
+        tile_display: data.tileDisplay ?? null,
       },
       transaction
     );
@@ -694,6 +772,7 @@ export class WorldService implements IWorldService {
         descriptive_overview: d.descriptiveOverview ?? null,
         descriptive_location: d.descriptiveLocation ?? null,
         map: d.map ?? null,
+        tile_display: d.tileDisplay ?? null,
       })),
       transaction
     );
@@ -826,7 +905,7 @@ export class WorldService implements IWorldService {
   }
 
   /**
-   * Runs the full brief → detail → ASCII pipeline for all POIs in a single area.
+   * Runs the brief list, then detail → ASCII → tile display for every POI of a single area.
    * Called once per leaf area from generatePOIs.
    */
   private async _expandPOIsForArea(
@@ -878,70 +957,101 @@ export class WorldService implements IWorldService {
 
     const briefListContext = JSON.stringify(briefParsed.pois, null, 2);
 
-    // ---- Phase 2: Detail loop + ASCII per POI ----
-    for (let j = 0; j < briefParsed.pois.length; j++) {
-      ctx.poiIndex++;
-      const stub = briefParsed.pois[j];
-      // Fractional area progress: finished areas + share of this area's POIs already done
-      const areaProgress = areaIndex + j / briefParsed.pois.length;
-      ctx.onProgress?.({
-        message: `Area ${areaIndex + 1}/${totalAreas}, POI ${j + 1}/${briefParsed.pois.length}: detailing "${stub.name}" (${stub.type})`,
-        current: areaProgress,
-        total: totalAreas,
-      });
-      this.logger.info(`[POI ${ctx.poiIndex}] Expanding "${stub.name}" (${stub.type})...`);
+    // ---- Phase 2: detail → ASCII → tile display per POI ----
+    // POIs are independent, so a batch of them runs concurrently; each POI's own calls stay in order.
+    // Promise.all keeps input order, so POIs are saved in the order the brief listed them.
+    const stubs = briefParsed.pois;
+    const progress: POIAreaProgress = { areaIndex, totalAreas, completed: 0, total: stubs.length };
 
-      // -- Detail call --
-      const detailUserMessage = [
-        this.getLanguageInstruction(),
-        '',
-        `Theme: ${ctx.data.themePrompt}`,
-        `Campaign language: ${ctx.data.language}`,
-        '',
-        'World context:',
-        ctx.worldContext,
-        '',
-        'Map context:',
-        ctx.mapContext,
-        '',
-        'Parent area context:',
-        areaContext,
-        '',
-        'All POI stubs for this area (for context, avoid overlap):',
-        briefListContext,
-        '',
-        'Target POI stub (expand THIS one):',
-        JSON.stringify({ name: stub.name, type: stub.type, description: stub.description }, null, 2),
-      ].join('\n');
+    for (let batchStart = 0; batchStart < stubs.length; batchStart += POI_EXPANSION_BATCH_SIZE) {
+      const batchStubs = stubs.slice(batchStart, batchStart + POI_EXPANSION_BATCH_SIZE);
+      this.logger.info(
+        `[Area ${areaIndex + 1}/${totalAreas}] Expanding POIs ${batchStart + 1}-${batchStart + batchStubs.length}/${stubs.length} concurrently...`
+      );
 
-      const detailRaw = await this.aiProvider.chatJSON<POIDetailAIResponse>([
-        { role: 'system', content: ctx.detailSystemPrompt },
-        { role: 'user', content: detailUserMessage },
-      ]);
-
-      const detail = POIDetailSchema.parse(detailRaw);
-
-      // -- ASCII call --
-      ctx.onProgress?.({
-        message: `Area ${areaIndex + 1}/${totalAreas}, POI ${j + 1}/${briefParsed.pois.length}: drawing ASCII map of "${detail.name}"`,
-        current: areaProgress,
-        total: totalAreas,
-      });
-      const asciiMap = await this._generatePOIAscii(stub.type, detail, ctx.asciiSystemPrompt);
-
-      // -- Persist --
-      ctx.poisToCreate.push({
-        areaId: area.id,
-        name: detail.name,
-        description: detail.description,
-        descriptiveOverview: detail.descriptiveOverview,
-        descriptiveLocation: detail.descriptiveLocation,
-        map: asciiMap,
-        lore: detail.lore,
-      });
-
-      this.logger.success(`[POI ${ctx.poiIndex}] Processed "${detail.name}" in area "${area.name}"`);
+      const batchPOIs = await Promise.all(
+        batchStubs.map((stub) => this._expandPOI(stub, area, areaContext, briefListContext, progress, ctx))
+      );
+      ctx.poisToCreate.push(...batchPOIs);
     }
+  }
+
+  /**
+   * Runs detail → ASCII → tile display for one POI. Safe to run concurrently with other POIs.
+   */
+  private async _expandPOI(
+    stub: POIStubAIResponse,
+    area: AreaDataReturn,
+    areaContext: string,
+    briefListContext: string,
+    progress: POIAreaProgress,
+    ctx: POIExpansionContext
+  ): Promise<POIExpansionResult> {
+    const poiNumber = ++ctx.poiIndex;
+    const reportProgress = (message: string): void => {
+      ctx.onProgress?.({
+        message: `Area ${progress.areaIndex + 1}/${progress.totalAreas} (${progress.completed}/${progress.total} POIs done): ${message}`,
+        // Fractional area progress: finished areas + share of this area's POIs already done
+        current: progress.areaIndex + progress.completed / progress.total,
+        total: progress.totalAreas,
+      });
+    };
+
+    reportProgress(`detailing "${stub.name}" (${stub.type})`);
+    this.logger.info(`[POI ${poiNumber}] Expanding "${stub.name}" (${stub.type})...`);
+
+    // -- Detail call --
+    const detailUserMessage = [
+      this.getLanguageInstruction(),
+      '',
+      `Theme: ${ctx.data.themePrompt}`,
+      `Campaign language: ${ctx.data.language}`,
+      '',
+      'World context:',
+      ctx.worldContext,
+      '',
+      'Map context:',
+      ctx.mapContext,
+      '',
+      'Parent area context:',
+      areaContext,
+      '',
+      'All POI stubs for this area (for context, avoid overlap):',
+      briefListContext,
+      '',
+      'Target POI stub (expand THIS one):',
+      JSON.stringify({ name: stub.name, type: stub.type, description: stub.description }, null, 2),
+    ].join('\n');
+
+    const detailRaw = await this.aiProvider.chatJSON<POIDetailAIResponse>([
+      { role: 'system', content: ctx.detailSystemPrompt },
+      { role: 'user', content: detailUserMessage },
+    ]);
+
+    const detail = POIDetailSchema.parse(detailRaw);
+
+    // -- ASCII call --
+    reportProgress(`drawing the map of "${detail.name}"`);
+    const poiMap = await this._generatePOIAscii(ctx, stub.type, detail);
+
+    // -- Tile display call --
+    reportProgress(`painting tiles of "${detail.name}"`);
+    const tileDisplay = await this._generatePOITileDisplay(ctx, stub.type, detail, poiMap, poiNumber);
+
+    progress.completed++;
+    reportProgress(`finished "${detail.name}"`);
+    this.logger.success(`[POI ${poiNumber}] Processed "${detail.name}" in area "${area.name}"`);
+
+    return {
+      areaId: area.id,
+      name: detail.name,
+      description: detail.description,
+      descriptiveOverview: detail.descriptiveOverview,
+      descriptiveLocation: detail.descriptiveLocation,
+      map: poiMap.serialized,
+      tileDisplay,
+      lore: detail.lore,
+    };
   }
 
   /**
@@ -968,14 +1078,22 @@ export class WorldService implements IWorldService {
 
   /**
    * Calls AI to generate a structured ASCII map (JSON) for a single POI.
-   * Returns the validated JSON serialised as a string for storage in poi.map.
+   * Returns the validated { map, legend } serialised for poi.map, plus the parsed grid and legend for the tile display pass.
    */
   private async _generatePOIAscii(
+    ctx: POIExpansionContext,
     type: string,
-    detail: POIDetailAIResponse,
-    systemPrompt: string
-  ): Promise<string> {
+    detail: POIDetailAIResponse
+  ): Promise<POIAsciiResult> {
     const userMessage = [
+      this.getLanguageInstruction(),
+      '',
+      `Theme: ${ctx.data.themePrompt}`,
+      `Campaign language: ${ctx.data.language}`,
+      '',
+      'World context:',
+      ctx.worldContext,
+      '',
       `Name: ${detail.name}`,
       `Type: ${type}`,
       '',
@@ -987,7 +1105,7 @@ export class WorldService implements IWorldService {
     ].join('\n');
 
     const raw = await this.aiProvider.chatJSON<POIAsciiAIResponse>([
-      { role: 'system', content: systemPrompt },
+      { role: 'system', content: ctx.asciiSystemPrompt },
       { role: 'user', content: userMessage },
     ]);
 
@@ -1000,13 +1118,145 @@ export class WorldService implements IWorldService {
       return chars.map((cell) => (cell.length > 0 ? cell[0] : ' '));
     });
 
+    // Pad short rows with the edge tile of their row so the grid stays rectangular
+    const mapWidth = Math.max(...normalizedMap.map((row) => row.length));
+    for (const row of normalizedMap) {
+      const padTile = row[row.length - 1] ?? ' ';
+      while (row.length < mapWidth) row.push(padTile);
+    }
+
     // Normalise legend symbols the same way.
     const normalizedLegend = parsed.legend.map((entry) => ({
       ...entry,
       symbol: entry.symbol.length > 0 ? entry.symbol[0] : '?',
     }));
 
-    return JSON.stringify({ map: normalizedMap, legend: normalizedLegend });
+    return {
+      serialized: JSON.stringify({ map: normalizedMap, legend: normalizedLegend }),
+      map: normalizedMap,
+      legend: normalizedLegend,
+    };
+  }
+
+  /**
+   * Calls AI to describe how each map symbol is drawn (kind, colour, texture, object SVG, glow).
+   * A failed call never loses the map: the display is then built from defaults, without object SVGs.
+   */
+  private async _generatePOITileDisplay(
+    ctx: POIExpansionContext,
+    type: string,
+    detail: POIDetailAIResponse,
+    poiMap: POIAsciiResult,
+    poiNumber: number
+  ): Promise<PoiTileDisplay> {
+    const userMessage = [
+      `Theme: ${ctx.data.themePrompt}`,
+      '',
+      'World context:',
+      ctx.worldContext,
+      '',
+      `Name: ${detail.name}`,
+      `Type: ${type}`,
+      '',
+      'Description:',
+      detail.description,
+      '',
+      'Map:',
+      JSON.stringify(poiMap.map.map((row) => row.join('')), null, 2),
+      '',
+      'Legend:',
+      JSON.stringify(poiMap.legend, null, 2),
+    ].join('\n');
+
+    try {
+      const raw = await this.aiProvider.chatJSON<POITileDisplayAIResponse>([
+        { role: 'system', content: ctx.tileDisplaySystemPrompt },
+        { role: 'user', content: userMessage },
+      ]);
+
+      return this._buildPOITileDisplay(poiMap.map, POITileDisplayAISchema.parse(raw).tiles);
+    } catch (error) {
+      this.logger.warn(`[POI ${poiNumber}] Tile display generation failed for "${detail.name}", using defaults: ${error}`);
+      return this._buildPOITileDisplay(poiMap.map, []);
+    }
+  }
+
+  /**
+   * Builds a display entry for every symbol used in the map.
+   * Invalid AI values fall back to safe defaults, and SVGs that fail sanitising are dropped.
+   */
+  private _buildPOITileDisplay(map: string[][], tiles: POITileDisplayItemAI[]): PoiTileDisplay {
+    // Same single-character rule as the map cells
+    const aiTileBySymbol = new Map(tiles.map((entry) => [entry.symbol[0], entry]));
+    const symbolCounts = new Map<string, number>();
+    for (const symbol of map.flat()) {
+      symbolCounts.set(symbol, (symbolCounts.get(symbol) ?? 0) + 1);
+    }
+
+    const tileDisplay: PoiTileDisplay = {};
+    for (const symbol of symbolCounts.keys()) {
+      tileDisplay[symbol] = this._buildPOITileDisplayEntry(symbol, aiTileBySymbol.get(symbol));
+    }
+
+    // Objects stand on ground: the AI's choice when it is ground, otherwise the most common ground tile
+    const groundSymbols = [...symbolCounts.entries()]
+      .filter(([symbol]) => this._isGroundTile(tileDisplay[symbol]))
+      .sort((a, b) => b[1] - a[1])
+      .map(([symbol]) => symbol);
+
+    for (const [symbol, entry] of Object.entries(tileDisplay)) {
+      if (entry.kind !== PoiTileKindEnum.OBJECT && entry.kind !== PoiTileKindEnum.DOOR) continue;
+
+      const requestedUnder = aiTileBySymbol.get(symbol)?.under;
+      const isValidUnder = !!requestedUnder && this._isGroundTile(tileDisplay[requestedUnder]);
+      entry.under = isValidUnder ? requestedUnder : (groundSymbols[0] ?? null);
+    }
+
+    return tileDisplay;
+  }
+
+  private _buildPOITileDisplayEntry(symbol: string, aiTile: POITileDisplayItemAI | undefined): PoiTileDisplayEntry {
+    const kind = isEnumValue(Object.values(PoiTileKindEnum), aiTile?.kind)
+      ? aiTile.kind
+      : (FALLBACK_TILE_KINDS[symbol] ?? PoiTileKindEnum.OBJECT);
+    const isPlacedOnGround = kind === PoiTileKindEnum.OBJECT || kind === PoiTileKindEnum.DOOR;
+
+    return {
+      kind,
+      color: aiTile?.color && HEX_COLOR_PATTERN.test(aiTile.color) ? aiTile.color : DEFAULT_TILE_COLORS[kind],
+      pattern: this._resolveTilePattern(kind, aiTile?.pattern),
+      under: null,
+      svg: isPlacedOnGround && aiTile?.svg ? sanitizeTileSvg(aiTile.svg) : null,
+      light: this._resolveTileLight(aiTile?.light),
+    };
+  }
+
+  private _resolveTilePattern(
+    kind: PoiTileKindEnum,
+    pattern: string | null | undefined
+  ): PoiFloorPatternEnum | PoiWallPatternEnum | null {
+    if (kind === PoiTileKindEnum.FLOOR) {
+      return isEnumValue(Object.values(PoiFloorPatternEnum), pattern) ? pattern : PoiFloorPatternEnum.PLAIN;
+    }
+
+    if (kind === PoiTileKindEnum.WALL) {
+      return isEnumValue(Object.values(PoiWallPatternEnum), pattern) ? pattern : PoiWallPatternEnum.STONE;
+    }
+
+    return null;
+  }
+
+  private _resolveTileLight(light: PoiTileLight | null | undefined): PoiTileLight | null {
+    if (!light || !HEX_COLOR_PATTERN.test(light.color) || !Number.isFinite(light.radius)) return null;
+
+    return {
+      color: light.color,
+      radius: Math.min(MAX_TILE_LIGHT_RADIUS, Math.max(MIN_TILE_LIGHT_RADIUS, light.radius)),
+    };
+  }
+
+  private _isGroundTile(entry: PoiTileDisplayEntry | undefined): boolean {
+    return entry?.kind === PoiTileKindEnum.FLOOR || entry?.kind === PoiTileKindEnum.VEGETATION;
   }
 
   async getWorldsByCampaignIds(campaignIds: number[]): Promise<WorldDataReturn[]> {
@@ -1099,6 +1349,7 @@ export class WorldService implements IWorldService {
       descriptiveOverview: poi.descriptive_overview,
       descriptiveLocation: poi.descriptive_location,
       map: poi.map,
+      tileDisplay: poi.tile_display,
       createdAt: poi.created_at,
     };
   }
