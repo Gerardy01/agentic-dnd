@@ -81,10 +81,14 @@ export interface CampaignSSESubProgress {
 
 export interface CampaignSSEStepEvent {
   type: 'step';
+  /** Step that sent this event; several steps may run at the same time */
   step: string;
   message: string;
+  /** Number of the step being worked on next: finished steps + 1 */
   current: number;
   total: number;
+  /** Overall completion of every step together, 0-100 */
+  percent: number;
   /** What the running step is doing right now (e.g. which class of the roster is being generated) */
   sub?: CampaignSSESubProgress;
 }

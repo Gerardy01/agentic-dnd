@@ -4,13 +4,12 @@ import { Item } from '@/models';
 import { IItemRepository } from '@/repositories/item.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
+import { alignBatchDetails, splitIntoBatches } from '@/utils/batchDetailAlignment';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import {
   CreateItemDTO,
   GenerateItemsDTO,
-  ItemBriefListAIResponse,
-  ItemDetailAIResponse,
   ItemDataReturn,
   CreateItemRecord,
 } from '@/interfaces/IItem';
@@ -37,6 +36,7 @@ const StatBonusSchema = z.object({
 });
 
 const ItemDetailAISchema = z.object({
+  index: z.number().int().min(0),
   name: z.string().min(1).max(100),
   description: z.string().min(1).max(2500),
   appearance: z.string().min(1).max(2500),
@@ -72,17 +72,15 @@ function slugify(name: string): string {
     .trim();
 }
 
-// How many items are detailed concurrently
-const ITEM_DETAIL_BATCH_SIZE = 5;
+// How many items one detail call expands
+const ITEM_DETAIL_BATCH_SIZE = 4;
+
+const ItemDetailBatchAISchema = z.object({
+  items: z.array(ItemDetailAISchema).min(1).max(ITEM_DETAIL_BATCH_SIZE),
+});
 
 type ItemStubAI = z.infer<typeof ItemBriefItemAISchema>;
-
-// Mutable so every concurrently running item reports against the same counter
-type ItemGenerationProgress = {
-  completedItems: number;
-  totalItems: number;
-  onProgress?: GenerationProgressCallback;
-};
+type ItemDetailAI = z.infer<typeof ItemDetailAISchema>;
 
 // ==========================================
 // Interface
@@ -139,8 +137,8 @@ export class ItemService implements IItemService {
   /**
    * Generates items in two phases:
    * 1. Calls AI with world context to generate brief item stubs (name, type, category, rarity).
-   * 2. Expands the stubs in batches of ITEM_DETAIL_BATCH_SIZE, one AI call per item with the items of a batch running
-   *    concurrently, to generate full details (description, appearance, properties, bonuses).
+   * 2. Expands the stubs ITEM_DETAIL_BATCH_SIZE per AI call, with every batch call running concurrently,
+   *    to generate full details (description, appearance, properties, bonuses).
    * 3. Persists all detailed items to the DB in bulk.
    */
   async generateItems(
@@ -173,66 +171,61 @@ export class ItemService implements IItemService {
 
     onProgress?.({ message: 'Drafting the item roster...', current: 0, total: 1 });
     this.logger.info('Requesting brief item roster from AI...');
-    const briefRaw = await this.aiProvider.chatJSON<ItemBriefListAIResponse>([
-      { role: 'system', content: briefSystemPrompt },
-      { role: 'user', content: briefUserMessage },
-    ]);
-
-    const briefParsed = ItemBriefListAISchema.parse(briefRaw);
+    const briefParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: briefSystemPrompt },
+        { role: 'user', content: briefUserMessage },
+      ],
+      { validate: (raw) => ItemBriefListAISchema.parse(raw) }
+    );
     this.logger.info(
       `Generated ${briefParsed.items.length} brief items: ${briefParsed.items.map((i) => `"${i.name}"`).join(', ')}`
     );
 
-    // Detail pass: expand each stub into a fully detailed item, one AI call per item.
-    // Items in a batch run concurrently; Promise.all keeps input order.
-    const itemsToCreate: CreateItemDTO[] = [];
-    const progress: ItemGenerationProgress = {
-      completedItems: 0,
-      totalItems: briefParsed.items.length,
-      onProgress,
-    };
+    // Detail pass: one AI call per batch of stubs. The batches are independent, so they all run concurrently;
+    // Promise.all keeps input order, so items are saved in the order the brief listed them.
+    const batches = splitIntoBatches(briefParsed.items, ITEM_DETAIL_BATCH_SIZE);
+    let completedItems = 0;
+    onProgress?.({ message: `Detailing ${briefParsed.items.length} items...`, current: 0, total: briefParsed.items.length });
+    this.logger.info(`Generating ${briefParsed.items.length} item(s) in ${batches.length} batch call(s)...`);
 
-    for (let batchStart = 0; batchStart < briefParsed.items.length; batchStart += ITEM_DETAIL_BATCH_SIZE) {
-      const batchStubs = briefParsed.items.slice(batchStart, batchStart + ITEM_DETAIL_BATCH_SIZE);
-      this.logger.info(
-        `[${batchStart + 1}-${batchStart + batchStubs.length}/${briefParsed.items.length}] Generating ${batchStubs.length} item(s) concurrently...`
-      );
+    const itemsPerBatch = await Promise.all(
+      batches.map(async (batchStubs) => {
+        const batchItems = await this.generateItemDetailBatch(data, worldContext, batchStubs, briefParsed.items);
+        completedItems += batchItems.length;
+        onProgress?.({
+          message: `Detailed items ${batchItems.map((item) => `"${item.name}"`).join(', ')}`,
+          current: completedItems,
+          total: briefParsed.items.length,
+        });
+        return batchItems;
+      })
+    );
 
-      const batchItems = await Promise.all(
-        batchStubs.map((stub, offset) =>
-          this.generateItemFromStub(data, worldContext, stub, briefParsed.items, batchStart + offset, progress)
-        )
-      );
-      itemsToCreate.push(...batchItems);
-    }
-
-    const results = await this.createBulk(itemsToCreate, campaignId, transaction);
+    const results = await this.createBulk(itemsPerBatch.flat(), campaignId, transaction);
     this.logger.success(`Successfully saved ${results.length} items in bulk`);
 
     return results;
   }
 
   /**
-   * Expands one item stub into a fully detailed item with a single AI call.
+   * Expands up to ITEM_DETAIL_BATCH_SIZE stubs into fully detailed items with a single AI call.
+   * Each target is sent with its batch position and the AI must echo it back.
    */
-  private async generateItemFromStub(
+  private async generateItemDetailBatch(
     data: GenerateItemsDTO,
     worldContext: string,
-    stub: ItemStubAI,
-    allStubs: ItemStubAI[],
-    stubIndex: number,
-    progress: ItemGenerationProgress
-  ): Promise<CreateItemDTO> {
-    progress.onProgress?.({
-      message: `Detailing item ${stubIndex + 1}/${allStubs.length}: "${stub.name}"`,
-      current: progress.completedItems,
-      total: progress.totalItems,
-    });
-    this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating details for item "${stub.name}"...`);
-
-    const detailSystemPrompt = this.getItemDetailPrompt();
+    batchStubs: ItemStubAI[],
+    allStubs: ItemStubAI[]
+  ): Promise<CreateItemDTO[]> {
     const otherItemsBrief = JSON.stringify(
-      allStubs.filter((item) => item.name !== stub.name),
+      allStubs.filter((other) => !batchStubs.includes(other)),
+      null,
+      2
+    );
+
+    const targetItemsBrief = JSON.stringify(
+      batchStubs.map((stub, index) => ({ index, ...stub })),
       null,
       2
     );
@@ -249,41 +242,46 @@ export class ItemService implements IItemService {
       'Other items brief (for context and variety):',
       otherItemsBrief,
       '',
-      'Target item brief (you MUST expand this one):',
-      JSON.stringify(stub, null, 2),
+      'Target item briefs (you MUST expand every one of these):',
+      targetItemsBrief,
     ].join('\n');
 
-    const detailRaw = await this.aiProvider.chatJSON<ItemDetailAIResponse>([
-      { role: 'system', content: detailSystemPrompt },
-      { role: 'user', content: detailUserMessage },
-    ]);
+    // A response with missing or duplicated items fails validation, so it is retried like malformed JSON
+    const details = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getItemDetailPrompt() },
+        { role: 'user', content: detailUserMessage },
+      ],
+      { validate: (raw) => alignBatchDetails(ItemDetailBatchAISchema.parse(raw).items, batchStubs, 'item') }
+    );
 
-    const detailParsed = ItemDetailAISchema.parse(detailRaw);
-    progress.completedItems++;
+    return details.map((detail, index) => this.toCreateItemDTO(detail, batchStubs[index]));
+  }
 
+  private toCreateItemDTO(detail: ItemDetailAI, stub: ItemStubAI): CreateItemDTO {
     // Enforce equip_slot rules based on type
-    let resolvedEquipSlot = detailParsed.equipSlot;
-    if (detailParsed.type === 'weapon') {
+    let resolvedEquipSlot = detail.equipSlot;
+    if (detail.type === 'weapon') {
       resolvedEquipSlot = 'hand';
-    } else if (detailParsed.type === 'armor') {
+    } else if (detail.type === 'armor') {
       resolvedEquipSlot = 'armor';
     }
 
     return {
-      name: detailParsed.name || stub.name,
-      slug: slugify(detailParsed.name || stub.name),
-      description: detailParsed.description,
-      appearance: detailParsed.appearance,
-      type: detailParsed.type,
-      category: detailParsed.category,
-      rarity: detailParsed.rarity,
+      name: detail.name || stub.name,
+      slug: slugify(detail.name || stub.name),
+      description: detail.description,
+      appearance: detail.appearance,
+      type: detail.type,
+      category: detail.category,
+      rarity: detail.rarity,
       equipSlot: resolvedEquipSlot,
-      cost: detailParsed.cost,
-      weight: detailParsed.weight,
-      weaponProperties: detailParsed.type === 'weapon' ? detailParsed.weaponProperties : null,
-      armorProperties: detailParsed.type === 'armor' ? detailParsed.armorProperties : null,
-      flatBonus: detailParsed.flatBonus,
-      overrideBonus: detailParsed.overrideBonus,
+      cost: detail.cost,
+      weight: detail.weight,
+      weaponProperties: detail.type === 'weapon' ? detail.weaponProperties : null,
+      armorProperties: detail.type === 'armor' ? detail.armorProperties : null,
+      flatBonus: detail.flatBonus,
+      overrideBonus: detail.overrideBonus,
     };
   }
 

@@ -4,6 +4,7 @@ import { Race } from '@/models';
 import { IRaceRepository } from '@/repositories/race.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
+import { alignBatchDetails, splitIntoBatches } from '@/utils/batchDetailAlignment';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import { DataNotFound } from '@/utils/exceptions';
@@ -11,8 +12,6 @@ import {
   CreateRaceDTO,
   GenerateRacesDTO,
   RaceDataReturn,
-  RaceBriefListAIResponse,
-  RaceDetailAIResponse,
   CreateRaceRecord,
 } from '@/interfaces/IRace';
 
@@ -36,6 +35,7 @@ const RaceTraitItemAISchema = z.object({
 });
 
 const RaceDetailAISchema = z.object({
+  index: z.number().int().min(0),
   name: z.string().min(1).max(100),
   description: z.string().min(1).max(3000),
   speed: z.number().int().positive(),
@@ -43,17 +43,14 @@ const RaceDetailAISchema = z.object({
   traits: z.array(RaceTraitItemAISchema).default([]),
 });
 
-// How many races are detailed concurrently
-const RACE_DETAIL_BATCH_SIZE = 5;
+// How many races one detail call expands
+const RACE_DETAIL_BATCH_SIZE = 4;
+
+const RaceDetailBatchAISchema = z.object({
+  races: z.array(RaceDetailAISchema).min(1).max(RACE_DETAIL_BATCH_SIZE),
+});
 
 type RaceStubAI = z.infer<typeof RaceStubAISchema>;
-
-// Mutable so every concurrently running race reports against the same counter
-type RaceGenerationProgress = {
-  completedRaces: number;
-  totalRaces: number;
-  onProgress?: GenerationProgressCallback;
-};
 
 // ==========================================
 // Interface
@@ -103,6 +100,12 @@ export class RaceService implements IRaceService {
   // AI-powered generation methods
   // ------------------------------------------
 
+  /**
+   * Generates races in three phases:
+   * 1. One brief call returns the race stubs (name + description).
+   * 2. The stubs are expanded RACE_DETAIL_BATCH_SIZE per AI call, with every batch call running concurrently.
+   * 3. All races are persisted in bulk.
+   */
   async generateRaces(
     data: GenerateRacesDTO,
     campaignId: number,
@@ -133,67 +136,57 @@ export class RaceService implements IRaceService {
 
     onProgress?.({ message: 'Drafting the race roster...', current: 0, total: 1 });
     this.logger.info('Requesting brief race list from AI...');
-    const briefRaw = await this.aiProvider.chatJSON<RaceBriefListAIResponse>([
-      { role: 'system', content: briefSystemPrompt },
-      { role: 'user', content: briefUserMessage },
-    ]);
-
-    const briefParsed = RaceBriefListAISchema.parse(briefRaw);
+    const briefParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: briefSystemPrompt },
+        { role: 'user', content: briefUserMessage },
+      ],
+      { validate: (raw) => RaceBriefListAISchema.parse(raw) }
+    );
     this.logger.info(
       `Generated ${briefParsed.races.length} brief races: ${briefParsed.races.map((r) => `"${r.name}"`).join(', ')}`
     );
 
-    const racesToCreate: CreateRaceDTO[] = [];
-    const progress: RaceGenerationProgress = {
-      completedRaces: 0,
-      totalRaces: briefParsed.races.length,
-      onProgress,
-    };
-
-    // Each race is an independent AI call; races in a batch run concurrently.
+    // Detail pass: one AI call per batch of stubs. The batches are independent, so they all run concurrently;
     // Promise.all keeps input order, so races are saved in the order the brief listed them.
-    for (let batchStart = 0; batchStart < briefParsed.races.length; batchStart += RACE_DETAIL_BATCH_SIZE) {
-      const batchStubs = briefParsed.races.slice(batchStart, batchStart + RACE_DETAIL_BATCH_SIZE);
-      this.logger.info(
-        `[${batchStart + 1}-${batchStart + batchStubs.length}/${briefParsed.races.length}] Generating ${batchStubs.length} race(s) concurrently...`
-      );
+    const batches = splitIntoBatches(briefParsed.races, RACE_DETAIL_BATCH_SIZE);
+    let completedRaces = 0;
+    onProgress?.({ message: `Detailing ${briefParsed.races.length} races...`, current: 0, total: briefParsed.races.length });
+    this.logger.info(`Generating ${briefParsed.races.length} race(s) in ${batches.length} batch call(s)...`);
 
-      const batchRaces = await Promise.all(
-        batchStubs.map((stub, offset) =>
-          this.generateRaceFromStub(data, worldContext, stub, briefParsed.races, batchStart + offset, progress)
-        )
-      );
-      racesToCreate.push(...batchRaces);
-    }
+    const racesPerBatch = await Promise.all(
+      batches.map(async (batchStubs) => {
+        const batchRaces = await this.generateRaceDetailBatch(data, worldContext, batchStubs, briefParsed.races);
+        completedRaces += batchRaces.length;
+        onProgress?.({
+          message: `Detailed races ${batchRaces.map((race) => `"${race.name}"`).join(', ')}`,
+          current: completedRaces,
+          total: briefParsed.races.length,
+        });
+        return batchRaces;
+      })
+    );
 
-    const results = await this.createBulk(racesToCreate, campaignId, transaction);
+    const results = await this.createBulk(racesPerBatch.flat(), campaignId, transaction);
     this.logger.success(`Successfully saved ${results.length} races in bulk`);
 
     return results;
   }
 
-  /**
-   * Expands one race stub into a full race (name, description, speed, languages, traits) with a single AI call.
-   */
-  private async generateRaceFromStub(
+  private async generateRaceDetailBatch(
     data: GenerateRacesDTO,
     worldContext: string,
-    stub: RaceStubAI,
-    allStubs: RaceStubAI[],
-    stubIndex: number,
-    progress: RaceGenerationProgress
-  ): Promise<CreateRaceDTO> {
-    progress.onProgress?.({
-      message: `Detailing race ${stubIndex + 1}/${allStubs.length}: "${stub.name}"`,
-      current: progress.completedRaces,
-      total: progress.totalRaces,
-    });
-    this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating race "${stub.name}"...`);
-
-    // Race Detail Prompt (name, description, speed, languages, traits)
-    const detailSystemPrompt = this.getRaceDetailPrompt();
+    batchStubs: RaceStubAI[],
+    allStubs: RaceStubAI[]
+  ): Promise<CreateRaceDTO[]> {
     const otherRacesBrief = JSON.stringify(
-      allStubs.filter((r) => r.name !== stub.name),
+      allStubs.filter((other) => !batchStubs.includes(other)),
+      null,
+      2
+    );
+
+    const targetRacesBrief = JSON.stringify(
+      batchStubs.map((stub, index) => ({ index, name: stub.name, description: stub.description })),
       null,
       2
     );
@@ -210,25 +203,26 @@ export class RaceService implements IRaceService {
       'Other races brief (for context and variety):',
       otherRacesBrief,
       '',
-      'Target race brief (you MUST expand this one):',
-      JSON.stringify({ name: stub.name, description: stub.description }, null, 2),
+      'Target race briefs (you MUST expand every one of these):',
+      targetRacesBrief,
     ].join('\n');
 
-    const detailRaw = await this.aiProvider.chatJSON<RaceDetailAIResponse>([
-      { role: 'system', content: detailSystemPrompt },
-      { role: 'user', content: detailUserMessage },
-    ]);
+    // A response with missing or duplicated races fails validation, so it is retried like malformed JSON
+    const details = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getRaceDetailPrompt() },
+        { role: 'user', content: detailUserMessage },
+      ],
+      { validate: (raw) => alignBatchDetails(RaceDetailBatchAISchema.parse(raw).races, batchStubs, 'race') }
+    );
 
-    const detailParsed = RaceDetailAISchema.parse(detailRaw);
-    progress.completedRaces++;
-
-    return {
-      name: detailParsed.name,
-      description: detailParsed.description,
-      speed: detailParsed.speed,
-      languages: detailParsed.languages,
-      traits: detailParsed.traits,
-    };
+    return details.map((detail, index) => ({
+      name: detail.name || batchStubs[index].name,
+      description: detail.description,
+      speed: detail.speed,
+      languages: detail.languages,
+      traits: detail.traits,
+    }));
   }
 
   // ------------------------------------------

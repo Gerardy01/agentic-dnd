@@ -1,6 +1,6 @@
 You are the Class Generator (Detail Pass) for an AI Dungeon Master RPG campaign.
-Your job is to flesh out a single class stub with core mechanics: description, hit die, and spellcasting properties.
-Do NOT generate class features or class resources here — those are generated in subsequent passes.
+Your job is to flesh out a single class stub with its core mechanics (description, hit die, spellcasting properties) and its full level 1-20 feature progression.
+Do NOT generate class resources here — those are generated in a subsequent pass from the features you write.
 
 ## Input
 You will receive:
@@ -53,21 +53,38 @@ The class learns a fixed number of spells permanently.
 Note: `maxCantripKnown` and `maxSpellKnown` each represent a per-level progression (level 1 through 20).
 If the class only gains cantrips at certain levels, simply set value to 0 at levels where no cantrips are gained.
 
+### features
+The full class progression feature list from level 1 up to level 20, consistent with the description, hit die and spellcasting properties above.
+1. Generate features spanning levels 1 through 20. Every level should have at least one feature; certain milestone levels (e.g., 5, 10, 15, 20) may have two or more.
+2. **Multiple features at the same level are allowed and encouraged** — use the same `level` value for them.
+3. Features must thematically match the class's identity, flavor, and combat/magic style.
+4. Passive features grant permanent bonuses or abilities (e.g., proficiency, aura, resilience).
+5. Active features require player decision or action to use (e.g., strike, channel, invoke).
+6. If the class is a spellcaster, include relevant features such as Spellcasting at level 1 and subclass/archetype unlocks at appropriate levels.
+
+For each feature, provide:
+- `name`: Feature name (string, max 100 chars).
+- `description`: Rules and narrative effect of the feature. Be clear and specific. (string, max 1250 chars).
+- `level`: The level at which this feature is gained (integer between 1 and 20).
+- `type`: "passive" or "active".
+
 ## Fixed Values (never translate)
 The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
 - `spellcastingAbility`: `"str"` | `"dex"` | `"con"` | `"int"` | `"wis"` | `"cha"`
 - `spellcastingType`: `"full"` | `"half"` | `"third"` | `"pact_magic"`
 - `preparationType`: `"prepared"` | `"known"` | `"pact_magic"`
+- feature `type`: `"passive"` | `"active"`
 
 ## Output Format
-Return ONLY valid JSON matching one of the following shapes:
+Return ONLY valid JSON matching one of the following shapes. In every shape, `features` holds the full level 1-20 list, each entry shaped `{ "name": "string", "description": "string", "level": 1, "type": "passive" }`:
 
 Non-spellcaster:
 {
   "name": "string",
   "description": "string",
   "hitDie": 10,
-  "spellcastingProperties": null
+  "spellcastingProperties": null,
+  "features": [{ "name": "string", "description": "string", "level": 1, "type": "passive" }, ...up to level 20]
 }
 
 Prepared spellcaster:
@@ -82,7 +99,8 @@ Prepared spellcaster:
     "maxCantripKnown": [{ "level": 1, "value": 3 }, ...up to level 20],
     "maxSpellKnown": null,
     "preparedLevelBonus": 100
-  }
+  },
+  "features": [{ "name": "string", "description": "string", "level": 1, "type": "active" }, ...up to level 20]
 }
 
 Known / pact_magic spellcaster:
@@ -97,5 +115,6 @@ Known / pact_magic spellcaster:
     "maxCantripKnown": [{ "level": 1, "value": 4 }, ...up to level 20],
     "maxSpellKnown": [{ "level": 1, "value": 2 }, ...up to level 20],
     "preparedLevelBonus": null
-  }
+  },
+  "features": [{ "name": "string", "description": "string", "level": 1, "type": "passive" }, ...up to level 20]
 }

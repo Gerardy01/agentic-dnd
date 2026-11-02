@@ -8,6 +8,7 @@ import { CreateAreaRecord } from '@/interfaces/IWorld';
 
 export interface IAreaRepository {
   create(record: CreateAreaRecord, transaction?: Transaction): Promise<Area>;
+  bulkCreate(records: CreateAreaRecord[], transaction?: Transaction): Promise<Area[]>;
   findAllByMapId(mapId: number): Promise<Area[]>;
   findAllIdsByMapId(mapId: number): Promise<Area[]>;
   findAllByMapIdWithPois(mapId: number): Promise<Area[]>;
@@ -16,6 +17,10 @@ export interface IAreaRepository {
 export class AreaRepository implements IAreaRepository {
   async create(record: CreateAreaRecord, transaction?: Transaction): Promise<Area> {
     return await Area.create(record, { transaction: transaction ?? undefined });
+  }
+
+  async bulkCreate(records: CreateAreaRecord[], transaction?: Transaction): Promise<Area[]> {
+    return await Area.bulkCreate(records, { transaction: transaction ?? undefined, returning: true });
   }
 
   async findAllByMapId(mapId: number): Promise<Area[]> {

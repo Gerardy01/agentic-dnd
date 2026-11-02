@@ -1,13 +1,8 @@
 import { Response } from 'express';
-import { GenerationProgress } from '@/interfaces/IProgress';
+import { CampaignProgressUpdate } from '@/interfaces/IProgress';
 
-export interface SSEProgressEvent {
+export interface SSEProgressEvent extends CampaignProgressUpdate {
   type: 'step';
-  step: string;
-  message: string;
-  current: number;
-  total: number;
-  sub?: GenerationProgress;
 }
 
 export interface SSECompleteEvent {

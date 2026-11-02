@@ -4,6 +4,7 @@ import { Spell } from '@/models';
 import { ISpellRepository } from '@/repositories/spell.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
+import { alignBatchDetails } from '@/utils/batchDetailAlignment';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import {
@@ -83,7 +84,6 @@ const SpellDetailBatchAISchema = z.object({
   spells: z.array(SpellDetailAISchema).min(1).max(SPELL_DETAIL_BATCH_SIZE),
 });
 
-type SpellDetailAI = z.infer<typeof SpellDetailAISchema>;
 type SpellStubAI = z.infer<typeof SpellStubAISchema>;
 
 // ==========================================
@@ -197,12 +197,13 @@ export class SpellService implements ISpellService {
 
     onProgress?.({ message: 'Drafting the spell roster...', current: 0, total: 1 });
     this.logger.info(`Requesting brief spell roster for ${data.classes.length} spellcasting class(es) from AI...`);
-    const briefRaw = await this.aiProvider.chatJSON([
-      { role: 'system', content: this.getSpellBriefPrompt() },
-      { role: 'user', content: briefUserMessage },
-    ]);
-
-    const briefParsed = SpellBriefListAISchema.parse(briefRaw);
+    const briefParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getSpellBriefPrompt() },
+        { role: 'user', content: briefUserMessage },
+      ],
+      { validate: (raw) => SpellBriefListAISchema.parse(raw) }
+    );
     const stubs = this.limitToStartingSpells(this.mergeStubsByName(briefParsed.spells, data.classes), data.classes);
 
     if (stubs.length === 0) {
@@ -291,12 +292,14 @@ export class SpellService implements ISpellService {
       targetSpellsBrief,
     ].join('\n');
 
-    const detailRaw = await this.aiProvider.chatJSON([
-      { role: 'system', content: this.getSpellDetailPrompt() },
-      { role: 'user', content: detailUserMessage },
-    ]);
-
-    const details = this.alignDetailsToStubs(SpellDetailBatchAISchema.parse(detailRaw).spells, batchStubs);
+    // A response with missing or duplicated spells fails validation, so it is retried like malformed JSON
+    const details = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getSpellDetailPrompt() },
+        { role: 'user', content: detailUserMessage },
+      ],
+      { validate: (raw) => alignBatchDetails(SpellDetailBatchAISchema.parse(raw).spells, batchStubs, 'spell') }
+    );
 
     return batchStubs.map((stub, index) => {
       const detail = details[index];
@@ -315,36 +318,6 @@ export class SpellService implements ISpellService {
         classIds: stub.classIds,
       };
     });
-  }
-
-  /**
-   * Orders the AI details by the batch position they echo back, so details[i] belongs to batchStubs[i],
-   * and verifies every stub got exactly one detail.
-   */
-  private alignDetailsToStubs(details: SpellDetailAI[], batchStubs: SpellStubAI[]): SpellDetailAI[] {
-    const detailsByIndex = new Map(details.map((detail) => [detail.index, detail]));
-    const alignedDetails: SpellDetailAI[] = [];
-    const missingNames: string[] = [];
-
-    batchStubs.forEach((stub, index) => {
-      const detail = detailsByIndex.get(index);
-      if (!detail) {
-        missingNames.push(`"${stub.name}"`);
-        return;
-      }
-
-      alignedDetails.push(detail);
-    });
-
-    // With every index present, a longer response can only mean duplicated indexes
-    if (missingNames.length > 0 || details.length !== batchStubs.length) {
-      throw new Error(
-        `AI returned ${details.length} spell detail(s) for a batch of ${batchStubs.length}` +
-        (missingNames.length > 0 ? `; missing details for: ${missingNames.join(', ')}` : '; some indexes were duplicated')
-      );
-    }
-
-    return alignedDetails;
   }
 
   /**

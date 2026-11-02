@@ -15,10 +15,6 @@ import {
   GenerateClassesDTO,
   ClassDataReturn,
   ClassResourceDataReturn,
-  ClassBriefListAIResponse,
-  ClassDetailAIResponse,
-  ClassFeaturesAIResponse,
-  ClassResourcesAIResponse,
   ResourceMaxPerLevel,
   ResourceRecovery,
   CreateClassResourceRecord,
@@ -69,13 +65,6 @@ const SpellcastingPropertiesAISchema = z.discriminatedUnion('preparationType', [
   KnownSpellcastingSchema.extend({ preparationType: z.literal('pact_magic') }),
 ]);
 
-const ClassDetailAISchema = z.object({
-  name: z.string().min(1).max(100),
-  description: z.string().min(1).max(1500),
-  hitDie: z.number().int().positive(),
-  spellcastingProperties: SpellcastingPropertiesAISchema.nullable().default(null),
-});
-
 const ClassFeatureItemAISchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().min(1).max(1250),
@@ -83,7 +72,11 @@ const ClassFeatureItemAISchema = z.object({
   type: z.enum(['passive', 'active']),
 });
 
-const ClassFeaturesAISchema = z.object({
+const ClassDetailAISchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().min(1).max(1500),
+  hitDie: z.number().int().positive(),
+  spellcastingProperties: SpellcastingPropertiesAISchema.nullable().default(null),
   features: z.array(ClassFeatureItemAISchema).default([]),
 });
 
@@ -113,8 +106,8 @@ const ClassResourcesAISchema = z.object({
   resources: z.array(ClassResourceItemAISchema).default([]),
 });
 
-// Each class needs 3 sequential prompts: core detail, features, resources
-const CLASS_PROMPTS_PER_CLASS = 3;
+// Each class needs 2 sequential prompts: core detail with features, then resources
+const CLASS_PROMPTS_PER_CLASS = 2;
 
 // How many classes run their prompt chain concurrently
 const CLASS_DETAIL_BATCH_SIZE = 5;
@@ -136,7 +129,6 @@ export interface IClassService {
   getLanguageInstruction(): string;
   getClassBriefPrompt(): string;
   getClassDetailPrompt(): string;
-  getClassFeaturesPrompt(): string;
   getClassResourcesPrompt(): string;
   generateClasses(data: GenerateClassesDTO, campaignId: number, onProgress?: GenerationProgressCallback, transaction?: Transaction): Promise<ClassDataReturn[]>;
   create(data: CreateClassDTO, campaignId: number, transaction?: Transaction): Promise<ClassDataReturn>;
@@ -181,10 +173,6 @@ export class ClassService implements IClassService {
     return loadPrompt('GENERATE_CLASS_DETAILED.md');
   }
 
-  getClassFeaturesPrompt(): string {
-    return loadPrompt('GENERATE_CLASS_FEATURES.md');
-  }
-
   getClassResourcesPrompt(): string {
     return loadPrompt('GENERATE_CLASS_RESOURCES.md');
   }
@@ -198,9 +186,9 @@ export class ClassService implements IClassService {
    * 1. Brief pass — AI returns 6-12 class stubs based on theme prompt and world context.
    * 2. Detail pass — class stubs are processed in batches of CLASS_DETAIL_BATCH_SIZE, with the classes of a batch
    *    running concurrently. For each class stub (see generateClassFromStub), sequentially:
-   *    a. 1st prompt: generates detail (name, description max 1500, hitDie, spellcastingProperties or null).
-   *    b. 2nd prompt: generates class features up to level 20 using generated class data.
-   *    c. 3rd prompt: generates class resources using generated class data with features.
+   *    a. 1st prompt: generates detail (name, description max 1500, hitDie, spellcastingProperties or null)
+   *       together with the class features up to level 20.
+   *    b. 2nd prompt: generates class resources using the generated class data with features.
    * 3. Persists all classes and their resources to the DB within the transaction.
    */
   async generateClasses(
@@ -233,12 +221,13 @@ export class ClassService implements IClassService {
 
     onProgress?.({ message: 'Drafting the class roster...', current: 0, total: 1 });
     this.logger.info('Requesting brief class list from AI...');
-    const briefRaw = await this.aiProvider.chatJSON<ClassBriefListAIResponse>([
-      { role: 'system', content: briefSystemPrompt },
-      { role: 'user', content: briefUserMessage },
-    ]);
-
-    const briefParsed = ClassBriefListAISchema.parse(briefRaw);
+    const briefParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: briefSystemPrompt },
+        { role: 'user', content: briefUserMessage },
+      ],
+      { validate: (raw) => ClassBriefListAISchema.parse(raw) }
+    );
     this.logger.info(
       `Generated ${briefParsed.classes.length} brief classes: ${briefParsed.classes.map((c) => `"${c.name}"`).join(', ')}`
     );
@@ -250,7 +239,7 @@ export class ClassService implements IClassService {
       onProgress,
     };
 
-    // Each class runs its own detail → features → resources chain; classes in a batch run concurrently.
+    // Each class runs its own detail (with features) → resources chain; classes in a batch run concurrently.
     // Promise.all keeps input order, which createResourcesBulk relies on to pair classes with their resources.
     for (let batchStart = 0; batchStart < briefParsed.classes.length; batchStart += CLASS_DETAIL_BATCH_SIZE) {
       const batchStubs = briefParsed.classes.slice(batchStart, batchStart + CLASS_DETAIL_BATCH_SIZE);
@@ -280,9 +269,9 @@ export class ClassService implements IClassService {
   }
 
   /**
-   * Runs the detail → features → resources prompt chain for one class stub.
-   * The prompts depend on each other (features read the detail, resources read the features),
-   * so they stay sequential; concurrency happens between classes.
+   * Runs the detail (with features) → resources prompt chain for one class stub.
+   * The resources prompt reads the generated features, so the two prompts stay sequential;
+   * concurrency happens between classes.
    */
   private async generateClassFromStub(
     data: GenerateClassesDTO,
@@ -293,10 +282,10 @@ export class ClassService implements IClassService {
     progress: ClassGenerationProgress
   ): Promise<CreateClassDTO> {
     const classProgressLabel = `class ${stubIndex + 1}/${allStubs.length} "${stub.name}"`;
-    this.reportClassProgress(progress, `Forging ${classProgressLabel}: core profile`);
+    this.reportClassProgress(progress, `Forging ${classProgressLabel}: core profile and level 1-20 features`);
     this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating class "${stub.name}"...`);
 
-    // 1. Class Detail Prompt (name, description, hitDie, spellcastingProperties)
+    // 1. Class Detail Prompt (name, description, hitDie, spellcastingProperties, features up to level 20)
     const detailSystemPrompt = this.getClassDetailPrompt();
     const otherClassesBrief = JSON.stringify(
       allStubs.filter((c) => c.name !== stub.name),
@@ -320,47 +309,16 @@ export class ClassService implements IClassService {
       JSON.stringify({ name: stub.name, description: stub.description }, null, 2),
     ].join('\n');
 
-    const detailRaw = await this.aiProvider.chatJSON<ClassDetailAIResponse>([
-      { role: 'system', content: detailSystemPrompt },
-      { role: 'user', content: detailUserMessage },
-    ]);
-
-    const detailParsed = ClassDetailAISchema.parse(detailRaw);
-    progress.completedPrompts++;
-
-    // 2. Class Features Prompt (features up to level 20)
-    this.reportClassProgress(progress, `Forging ${classProgressLabel}: level 1-20 features`);
-    this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating features for "${detailParsed.name}"...`);
-    const featuresSystemPrompt = this.getClassFeaturesPrompt();
-    const classDataContext = JSON.stringify(
-      {
-        name: detailParsed.name,
-        description: detailParsed.description,
-        hitDie: detailParsed.hitDie,
-        spellcastingProperties: detailParsed.spellcastingProperties,
-      },
-      null,
-      2
+    const detailParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: detailSystemPrompt },
+        { role: 'user', content: detailUserMessage },
+      ],
+      { validate: (raw) => ClassDetailAISchema.parse(raw) }
     );
-
-    const featuresUserMessage = [
-      this.getLanguageInstruction(),
-      '',
-      `Campaign language: ${data.language}`,
-      '',
-      'Target class data:',
-      classDataContext,
-    ].join('\n');
-
-    const featuresRaw = await this.aiProvider.chatJSON<ClassFeaturesAIResponse>([
-      { role: 'system', content: featuresSystemPrompt },
-      { role: 'user', content: featuresUserMessage },
-    ]);
-
-    const featuresParsed = ClassFeaturesAISchema.parse(featuresRaw);
     progress.completedPrompts++;
 
-    // 3. Class Resources Prompt (custom resources with progression & recovery)
+    // 2. Class Resources Prompt (custom resources with progression & recovery)
     this.reportClassProgress(progress, `Forging ${classProgressLabel}: class resources`);
     this.logger.info(`[${stubIndex + 1}/${allStubs.length}] Generating resources for "${detailParsed.name}"...`);
     const resourcesSystemPrompt = this.getClassResourcesPrompt();
@@ -370,7 +328,7 @@ export class ClassService implements IClassService {
         description: detailParsed.description,
         hitDie: detailParsed.hitDie,
         spellcastingProperties: detailParsed.spellcastingProperties,
-        features: featuresParsed.features,
+        features: detailParsed.features,
       },
       null,
       2
@@ -385,19 +343,20 @@ export class ClassService implements IClassService {
       classWithFeaturesContext,
     ].join('\n');
 
-    const resourcesRaw = await this.aiProvider.chatJSON<ClassResourcesAIResponse>([
-      { role: 'system', content: resourcesSystemPrompt },
-      { role: 'user', content: resourcesUserMessage },
-    ]);
-
-    const resourcesParsed = ClassResourcesAISchema.parse(resourcesRaw);
+    const resourcesParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: resourcesSystemPrompt },
+        { role: 'user', content: resourcesUserMessage },
+      ],
+      { validate: (raw) => ClassResourcesAISchema.parse(raw) }
+    );
     progress.completedPrompts++;
 
     return {
       name: detailParsed.name,
       description: detailParsed.description,
       hitDie: detailParsed.hitDie,
-      features: featuresParsed.features,
+      features: detailParsed.features,
       spellcastingProperties: detailParsed.spellcastingProperties,
       resources: resourcesParsed.resources.map((r) => ({
         name: r.name,

@@ -14,8 +14,6 @@ import {
   NpcPosition,
   NpcDataReturn,
   NpcWithDetailsReturn,
-  NpcBriefListAIResponse,
-  NpcDetailAIResponse,
   CreateNpcCombatProfileDTO,
   NpcCombatProfileAIResponse,
   NpcCombatProfileDataReturn,
@@ -260,12 +258,13 @@ export class NpcService implements INpcService {
 
     onProgress?.({ message: 'Drafting the NPC roster...', current: 0, total: 1 });
     this.logger.info('Requesting brief NPC roster from AI...');
-    const briefRaw = await this.aiProvider.chatJSON<NpcBriefListAIResponse>([
-      { role: 'system', content: briefSystemPrompt },
-      { role: 'user', content: briefUserMessage },
-    ]);
-
-    const briefParsed = NpcBriefListAISchema.parse(briefRaw);
+    const briefParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: briefSystemPrompt },
+        { role: 'user', content: briefUserMessage },
+      ],
+      { validate: (raw) => NpcBriefListAISchema.parse(raw) }
+    );
     this.logger.info(
       `Generated ${briefParsed.npcs.length} brief NPCs: ${briefParsed.npcs.map((n) => `"${n.name}"`).join(', ')}`
     );
@@ -410,12 +409,13 @@ export class NpcService implements INpcService {
       ),
     ].join('\n');
 
-    const detailRaw = await this.aiProvider.chatJSON<NpcDetailAIResponse>([
-      { role: 'system', content: detailSystemPrompt },
-      { role: 'user', content: detailUserMessage },
-    ]);
-
-    const detailParsed = NpcDetailAISchema.parse(detailRaw);
+    const detailParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: detailSystemPrompt },
+        { role: 'user', content: detailUserMessage },
+      ],
+      { validate: (raw) => NpcDetailAISchema.parse(raw) }
+    );
 
     let combatProfile: NpcCombatProfileAIResponse | null = null;
     if (stub.isCombatNpc) {
@@ -431,12 +431,13 @@ export class NpcService implements INpcService {
         JSON.stringify(detailParsed, null, 2),
       ].join('\n');
 
-      const combatRaw = await this.aiProvider.chatJSON<NpcCombatProfileAIResponse>([
-        { role: 'system', content: combatSystemPrompt },
-        { role: 'user', content: combatUserMessage },
-      ]);
-
-      combatProfile = NpcCombatProfileAISchema.parse(combatRaw);
+      combatProfile = await this.aiProvider.chatJSON(
+        [
+          { role: 'system', content: combatSystemPrompt },
+          { role: 'user', content: combatUserMessage },
+        ],
+        { validate: (raw) => NpcCombatProfileAISchema.parse(raw) }
+      );
     }
 
     progress.completedNpcs++;

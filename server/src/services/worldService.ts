@@ -23,14 +23,9 @@ import {
   GenerateAreasDTO,
   GenerateSubAreasDTO,
   GeneratePOIsDTO,
-  WorldAIResponse,
-  MapAIResponse,
   AreaStubAIResponse,
-  AreaBriefListAIResponse,
   AreaDetailAIResponse,
-  SubAreaBriefAIResponse,
   POIStubAIResponse,
-  POIBriefListAIResponse,
   POIDetailAIResponse,
   WorldDataReturn,
   MapDataReturn,
@@ -42,6 +37,7 @@ import {
   LoreDataReturn,
   AreaWithDetailsReturn,
   CreateLoreRecord,
+  CreateAreaRecord,
 } from '@/interfaces/IWorld';
 
 // ==========================================
@@ -137,7 +133,6 @@ const POIAsciiSchema = z.object({
   legend: z.array(POIAsciiLegendEntrySchema).min(1),
 });
 
-type POIAsciiAIResponse = z.infer<typeof POIAsciiSchema>;
 type POIAsciiLegendEntry = z.infer<typeof POIAsciiLegendEntrySchema>;
 
 type POIAsciiResult = {
@@ -163,7 +158,6 @@ const POITileDisplayAISchema = z.object({
   tiles: z.array(POITileDisplayItemAISchema).default([]),
 });
 
-type POITileDisplayAIResponse = z.infer<typeof POITileDisplayAISchema>;
 type POITileDisplayItemAI = z.infer<typeof POITileDisplayItemAISchema>;
 
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -192,22 +186,26 @@ const FALLBACK_TILE_KINDS: Record<string, PoiTileKindEnum> = {
 const isEnumValue = <T extends string>(values: T[], value: string | null | undefined): value is T =>
   typeof value === 'string' && (values as string[]).includes(value);
 
-// Context type for area DFS expansion
-type AreaExpansionContext = {
+// One node of the area brief tree, flattened in depth-first order; parentIndex points into the same list
+type AreaDraft = {
+  stub: AreaStubAIResponse;
+  depth: number;
+  path: string;
+  parentIndex: number | null;
+};
+
+// Shared input of every area detail call
+type AreaDetailContext = {
   data: GenerateAreasDTO;
-  campaignId: number;
-  mapId: number;
-  transaction: Transaction | undefined;
   detailSystemPrompt: string;
   worldContext: string;
   mapContext: string;
   factionsContext: string;
   fullBriefTreeContext: string;
-  totalNodes: number;
-  nodeIndex: number;
-  savedAreas: AreaDataReturn[];
-  onProgress?: GenerationProgressCallback;
 };
+
+// How many areas are expanded concurrently
+const AREA_DETAIL_BATCH_SIZE = 5;
 
 // Context type for POI expansion loop
 type POIExpansionResult = CreatePOIDTO & { lore?: { title: string; content: string } | null };
@@ -236,6 +234,8 @@ type POIExpansionContext = {
   poiIndex: number;
   savedPOIs: POIDataReturn[];
   poisToCreate: POIExpansionResult[];
+  // Share (0-1) of each area's POIs already expanded; areas run concurrently, so progress sums them
+  completedShareByArea: number[];
   onProgress?: GenerationProgressCallback;
 };
 
@@ -357,12 +357,13 @@ export class WorldService implements IWorldService {
     ].join('\n');
 
     this.logger.info('Requesting world generation from AI...');
-    const aiRaw = await this.aiProvider.chatJSON<WorldAIResponse>([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userMessage },
-    ]);
-
-    const parsed = WorldAISchema.parse(aiRaw);
+    const parsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userMessage },
+      ],
+      { validate: (raw) => WorldAISchema.parse(raw) }
+    );
     this.logger.success(`World generated: "${parsed.name}" (Currency: ${parsed.currencyName})`);
 
     return this.createWorld(
@@ -400,12 +401,13 @@ export class WorldService implements IWorldService {
     ].join('\n');
 
     this.logger.info('Requesting map overview from AI...');
-    const aiRaw = await this.aiProvider.chatJSON<MapAIResponse>([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userMessage },
-    ]);
-
-    const parsed = MapAISchema.parse(aiRaw);
+    const parsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userMessage },
+      ],
+      { validate: (raw) => MapAISchema.parse(raw) }
+    );
     this.logger.success(`Map overview generated (${parsed.descriptiveOverview.length} chars)`);
 
     return this.createMap(
@@ -416,12 +418,14 @@ export class WorldService implements IWorldService {
   }
 
   /**
-   * Generates areas in two phases:
+   * Generates areas in three phases:
    * 1. Brief pass — one AI call returns a nested area tree (arbitrary depth, decided by AI).
-   * 2. Detail loop — DFS traversal via `_expandAreaNode`; parents saved before children
-   *    so real DB IDs exist for parentAreaId references.
-   *    Faction names returned by the AI are resolved to {id, name} objects from the provided list.
-   *    If the AI returns a lore entry for an area, it is persisted via loreService inline.
+   * 2. Detail pass — every node is expanded, AREA_DETAIL_BATCH_SIZE at a time. The detail prompt only reads the
+   *    brief tree (never DB ids), so the nodes do not have to wait for each other.
+   * 3. Save pass — one bulk insert per tree depth, shallowest first, so every parent has its DB id before its
+   *    children reference it as parentAreaId; then all area lore in one bulk insert.
+   * Faction names returned by the AI are resolved to {id, name} objects from the provided list.
+   * Areas are returned in depth-first order (each parent followed by its subtree).
    */
   async generateAreas(data: GenerateAreasDTO, campaignId: number, mapId: number, onProgress?: GenerationProgressCallback, transaction?: Transaction): Promise<AreaDataReturn[]> {
     // ---- Phase 1: Brief pass ----
@@ -459,38 +463,55 @@ export class WorldService implements IWorldService {
 
     onProgress?.({ message: 'Drafting the area hierarchy...', current: 0, total: 1 });
     this.logger.info('Requesting area brief tree from AI...');
-    const briefRaw = await this.aiProvider.chatJSON<AreaBriefListAIResponse>([
-      { role: 'system', content: this.getAreaBriefPrompt() },
-      { role: 'user', content: briefUserMessage },
-    ]);
+    const briefParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getAreaBriefPrompt() },
+        { role: 'user', content: briefUserMessage },
+      ],
+      { validate: (raw) => AreaBriefListSchema.parse(raw) }
+    );
 
-    const briefParsed = AreaBriefListSchema.parse(briefRaw);
+    const drafts = this._flattenAreaTree(briefParsed.areas);
+    this.logger.info(`Area brief tree generated: ${briefParsed.areas.length} top-level areas, ${drafts.length} total nodes`);
 
-    const totalNodes = this._countAreaNodes(briefParsed.areas);
-    this.logger.info(`Area brief tree generated: ${briefParsed.areas.length} top-level areas, ${totalNodes} total nodes`);
-
-    // ---- Phase 2: Detail loop (DFS via private method) ----
-    const ctx: AreaExpansionContext = {
+    // ---- Phase 2: Detail pass (concurrent, no DB writes) ----
+    const ctx: AreaDetailContext = {
       data,
-      campaignId,
-      mapId,
-      transaction,
       detailSystemPrompt: this.getAreaDetailPrompt(),
       worldContext,
       mapContext,
       factionsContext,
       fullBriefTreeContext: JSON.stringify(briefParsed.areas, null, 2),
-      totalNodes,
-      nodeIndex: 0,
-      savedAreas: [],
-      onProgress,
     };
 
-    for (const rootNode of briefParsed.areas) {
-      await this._expandAreaNode(rootNode, 0, null, null, ctx);
+    // Promise.all keeps input order, so details[i] belongs to drafts[i]
+    const details: AreaDetailAIResponse[] = [];
+    let completedDetails = 0;
+    onProgress?.({ message: `Detailing ${drafts.length} areas...`, current: 0, total: drafts.length });
+
+    for (let batchStart = 0; batchStart < drafts.length; batchStart += AREA_DETAIL_BATCH_SIZE) {
+      const batchDrafts = drafts.slice(batchStart, batchStart + AREA_DETAIL_BATCH_SIZE);
+      this.logger.info(
+        `[${batchStart + 1}-${batchStart + batchDrafts.length}/${drafts.length}] Expanding ${batchDrafts.length} area(s) concurrently...`
+      );
+
+      const batchDetails = await Promise.all(
+        batchDrafts.map(async (draft) => {
+          const detail = await this._generateAreaDetail(draft, ctx);
+          completedDetails++;
+          onProgress?.({
+            message: `Detailed area ${completedDetails}/${drafts.length}: "${detail.name}"`,
+            current: completedDetails,
+            total: drafts.length,
+          });
+          return detail;
+        })
+      );
+      details.push(...batchDetails);
     }
 
-    return ctx.savedAreas;
+    // ---- Phase 3: Save pass (one bulk insert per depth) ----
+    return this._saveAreaTree(drafts, details, data.factions, campaignId, mapId, transaction);
   }
 
   /**
@@ -559,36 +580,36 @@ export class WorldService implements IWorldService {
         parentAreaContext,
       ].join('\n');
 
-      const raw = await this.aiProvider.chatJSON<SubAreaBriefAIResponse>([
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userMessage },
-      ]);
-
-      const parsed = SubAreaBriefSchema.parse(raw);
+      const parsed = await this.aiProvider.chatJSON(
+        [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userMessage },
+        ],
+        { validate: (raw) => SubAreaBriefSchema.parse(raw) }
+      );
 
       if (parsed.children.length === 0) {
         this.logger.info(`[${i + 1}/${leafAreas.length}] No sub-areas needed for "${leaf.name}" — keeping as leaf`);
         finalLeafAreas.push(leaf);
       } else {
         this.logger.info(`[${i + 1}/${leafAreas.length}] Generating ${parsed.children.length} sub-area(s) under "${leaf.name}"`);
-        for (const child of parsed.children) {
-          const childPath = leaf.path ? `${leaf.path}/${child.name}` : child.name;
-          const saved = await this.createArea(
-            {
-              parentAreaId: leaf.id,
-              depth: leaf.depth + 1,
-              path: childPath,
-              levelType: child.levelType,
-              name: child.name,
-              description: child.description,
-              factions: leaf.factions,
-            },
-            mapId,
-            transaction
-          );
-          this.logger.success(`[${i + 1}/${leafAreas.length}] Saved sub-area "${saved.name}" (ID: ${saved.id})`);
-          finalLeafAreas.push(saved);
-        }
+        const savedChildren = await this.createAreaBulk(
+          parsed.children.map((child) => ({
+            parentAreaId: leaf.id,
+            depth: leaf.depth + 1,
+            path: leaf.path ? `${leaf.path}/${child.name}` : child.name,
+            levelType: child.levelType,
+            name: child.name,
+            description: child.description,
+            factions: leaf.factions,
+          })),
+          mapId,
+          transaction
+        );
+        this.logger.success(
+          `[${i + 1}/${leafAreas.length}] Saved sub-area(s) ${savedChildren.map((child) => `"${child.name}" (ID: ${child.id})`).join(', ')}`
+        );
+        finalLeafAreas.push(...savedChildren);
       }
     }
 
@@ -632,13 +653,15 @@ export class WorldService implements IWorldService {
       poiIndex: 0,
       savedPOIs: [],
       poisToCreate: [],
+      completedShareByArea: leafAreas.map(() => 0),
       onProgress,
     };
 
-    for (let i = 0; i < leafAreas.length; i++) {
-      const area = leafAreas[i];
-      await this._expandPOIsForArea(area, i, leafAreas.length, ctx);
-    }
+    // Areas are independent, so they are expanded concurrently; Promise.all keeps the area order for the save
+    const poisPerArea = await Promise.all(
+      leafAreas.map((area, areaIndex) => this._expandPOIsForArea(area, areaIndex, leafAreas.length, ctx))
+    );
+    ctx.poisToCreate = poisPerArea.flat();
 
     // -- Bulk insert POIs --
     if (ctx.poisToCreate.length > 0) {
@@ -714,34 +737,36 @@ export class WorldService implements IWorldService {
   }
 
   async createArea(data: CreateAreaDTO, mapId: number, transaction?: Transaction): Promise<AreaDataReturn> {
-    const area = await this.areaRepository.create(
-      {
-        map_id: mapId,
-        parent_area_id: data.parentAreaId ?? null,
-        depth: data.depth,
-        path: data.path ?? null,
-        level_type: data.levelType,
-        name: data.name,
-        description: data.description ?? null,
-        descriptive_overview: data.descriptiveOverview ?? null,
-        descriptive_location: data.descriptiveLocation ?? null,
-        factions: data.factions ?? [],
-      },
-      transaction
-    );
+    const area = await this.areaRepository.create(this.areaToRecord(data, mapId), transaction);
 
     return this.areaToReturn(area);
   }
 
+  /** Inserts every area in one query; the result keeps the input order. */
   async createAreaBulk(data: CreateAreaDTO[], mapId: number, transaction?: Transaction): Promise<AreaDataReturn[]> {
-    const results: AreaDataReturn[] = [];
+    if (data.length === 0) return [];
 
-    for (const areaData of data) {
-      const area = await this.createArea(areaData, mapId, transaction);
-      results.push(area);
-    }
+    const areas = await this.areaRepository.bulkCreate(
+      data.map((areaData) => this.areaToRecord(areaData, mapId)),
+      transaction
+    );
 
-    return results;
+    return areas.map((area) => this.areaToReturn(area));
+  }
+
+  private areaToRecord(data: CreateAreaDTO, mapId: number): CreateAreaRecord {
+    return {
+      map_id: mapId,
+      parent_area_id: data.parentAreaId ?? null,
+      depth: data.depth,
+      path: data.path ?? null,
+      level_type: data.levelType,
+      name: data.name,
+      description: data.description ?? null,
+      descriptive_overview: data.descriptiveOverview ?? null,
+      descriptive_location: data.descriptiveLocation ?? null,
+      factions: data.factions ?? [],
+    };
   }
 
   async createPOI(data: CreatePOIDTO, transaction?: Transaction): Promise<POIDataReturn> {
@@ -784,36 +809,33 @@ export class WorldService implements IWorldService {
   // Private helpers
   // ------------------------------------------
 
-  /** Recursively counts all nodes in an area stub tree. */
-  private _countAreaNodes(nodes: AreaStubAIResponse[]): number {
-    return nodes.reduce((sum, n) => sum + 1 + this._countAreaNodes(n.children ?? []), 0);
+  /**
+   * Flattens the area brief tree in depth-first order (each parent followed by its subtree),
+   * so a node's parent always comes before it.
+   */
+  private _flattenAreaTree(
+    nodes: AreaStubAIResponse[],
+    depth: number = 0,
+    parentIndex: number | null = null,
+    parentPath: string | null = null,
+    drafts: AreaDraft[] = []
+  ): AreaDraft[] {
+    for (const stub of nodes) {
+      const path = parentPath ? `${parentPath}/${stub.name}` : stub.name;
+      drafts.push({ stub, depth, path, parentIndex });
+      this._flattenAreaTree(stub.children ?? [], depth + 1, drafts.length - 1, path, drafts);
+    }
+
+    return drafts;
   }
 
-  /**
-   * DFS area expansion — called once per node.
-   * Saves the parent area first (depth-first), then recurses into children
-   * so real DB IDs are available for parentAreaId references.
-   */
-  private async _expandAreaNode(
-    node: AreaStubAIResponse,
-    depth: number,
-    parentAreaId: number | null,
-    parentPath: string | null,
-    ctx: AreaExpansionContext
-  ): Promise<void> {
-    ctx.nodeIndex++;
-    ctx.onProgress?.({
-      message: `Detailing area ${ctx.nodeIndex}/${ctx.totalNodes}: "${node.name}"`,
-      current: ctx.nodeIndex - 1,
-      total: ctx.totalNodes,
-    });
-    this.logger.info(`[${ctx.nodeIndex}/${ctx.totalNodes}] Expanding area "${node.name}" (depth ${depth})...`);
-
+  /** Expands one brief tree node with the detail prompt. Makes no DB writes, so it is safe to run concurrently. */
+  private async _generateAreaDetail(draft: AreaDraft, ctx: AreaDetailContext): Promise<AreaDetailAIResponse> {
     const targetBriefContext = JSON.stringify({
-      levelType: node.levelType,
-      name: node.name,
-      description: node.description,
-      hasChildren: (node.children?.length ?? 0) > 0,
+      levelType: draft.stub.levelType,
+      name: draft.stub.name,
+      description: draft.stub.description,
+      hasChildren: (draft.stub.children?.length ?? 0) > 0,
     }, null, 2);
 
     const detailUserMessage = [
@@ -838,85 +860,101 @@ export class WorldService implements IWorldService {
       targetBriefContext,
     ].join('\n');
 
-    const detailRaw = await this.aiProvider.chatJSON<AreaDetailAIResponse>([
-      { role: 'system', content: ctx.detailSystemPrompt },
-      { role: 'user', content: detailUserMessage },
-    ]);
-
-    const detail = AreaDetailSchema.parse(detailRaw);
-
-    // Resolve factionNames → [{id, name}] using the provided factions list (real DB IDs)
-    const resolvedFactions = detail.factionNames
-      .map(fName => ctx.data.factions.find(f => f.name === fName))
-      .filter((f): f is NonNullable<typeof f> => f !== undefined)
-      .map(f => ({ id: f.id, name: f.name }));
-
-    const nodePath = parentPath ? `${parentPath}/${node.name}` : node.name;
-
-    const saved = await this.createArea(
-      {
-        parentAreaId,
-        depth,
-        path: nodePath,
-        levelType: node.levelType,
-        name: detail.name,
-        description: detail.description,
-        descriptiveOverview: detail.descriptiveOverview,
-        descriptiveLocation: detail.descriptiveLocation,
-        factions: resolvedFactions,
-      },
-      ctx.mapId,
-      ctx.transaction
+    return await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: ctx.detailSystemPrompt },
+        { role: 'user', content: detailUserMessage },
+      ],
+      { validate: (raw) => AreaDetailSchema.parse(raw) }
     );
-
-    this.logger.success(`[${ctx.nodeIndex}/${ctx.totalNodes}] Saved area "${saved.name}" (ID: ${saved.id}, depth: ${depth})`);
-    ctx.savedAreas.push(saved);
-
-    // Persist lore if the AI decided this area warrants one
-    if (detail.lore) {
-      await this._saveAreaLore(saved.id, detail.lore, ctx);
-    }
-
-    for (const child of node.children ?? []) {
-      await this._expandAreaNode(child, depth + 1, saved.id, nodePath, ctx);
-    }
   }
 
   /**
-   * Persists a single lore entry for the given area.
-   * Extracted from `_expandAreaNode` to keep the DFS loop focused.
+   * Saves the detailed area tree with one bulk insert per depth, shallowest first, so each level can point
+   * at the DB ids of the level above it; then saves every area lore in one bulk insert.
+   * Returns the areas in the same depth-first order as the drafts.
    */
-  private async _saveAreaLore(
-    areaId: number,
-    lore: { title: string; content: string },
-    ctx: AreaExpansionContext
-  ): Promise<void> {
-    await this.loreRepository.create(
-      {
-        campaign_id: ctx.campaignId,
-        source_id: areaId,
-        source_type: 'area',
-        title: lore.title,
-        content: lore.content,
-      },
-      ctx.transaction
+  private async _saveAreaTree(
+    drafts: AreaDraft[],
+    details: AreaDetailAIResponse[],
+    factions: GenerateAreasDTO['factions'],
+    campaignId: number,
+    mapId: number,
+    transaction?: Transaction
+  ): Promise<AreaDataReturn[]> {
+    const savedAreas: AreaDataReturn[] = [];
+    const maxDepth = Math.max(...drafts.map((draft) => draft.depth));
+
+    for (let depth = 0; depth <= maxDepth; depth++) {
+      const levelIndexes = drafts.flatMap((draft, index) => (draft.depth === depth ? [index] : []));
+
+      const levelAreas = await this.createAreaBulk(
+        levelIndexes.map((index) => {
+          const draft = drafts[index];
+          const detail = details[index];
+
+          // Resolve factionNames → [{id, name}] using the provided factions list (real DB IDs)
+          const resolvedFactions = detail.factionNames
+            .map((factionName) => factions.find((faction) => faction.name === factionName))
+            .filter((faction): faction is NonNullable<typeof faction> => faction !== undefined)
+            .map((faction) => ({ id: faction.id, name: faction.name }));
+
+          return {
+            parentAreaId: draft.parentIndex === null ? null : savedAreas[draft.parentIndex].id,
+            depth: draft.depth,
+            path: draft.path,
+            levelType: draft.stub.levelType,
+            name: detail.name,
+            description: detail.description,
+            descriptiveOverview: detail.descriptiveOverview,
+            descriptiveLocation: detail.descriptiveLocation,
+            factions: resolvedFactions,
+          };
+        }),
+        mapId,
+        transaction
+      );
+
+      // createAreaBulk preserves input order, so levelAreas[i] belongs to levelIndexes[i]
+      levelIndexes.forEach((draftIndex, levelIndex) => {
+        savedAreas[draftIndex] = levelAreas[levelIndex];
+      });
+      this.logger.success(`Saved ${levelAreas.length} area(s) at depth ${depth} in bulk`);
+    }
+
+    const loresToCreate: CreateLoreRecord[] = details.flatMap((detail, index) =>
+      detail.lore
+        ? [{
+          campaign_id: campaignId,
+          source_id: savedAreas[index].id,
+          source_type: 'area',
+          title: detail.lore.title,
+          content: detail.lore.content,
+        }]
+        : []
     );
-    this.logger.success(`[${ctx.nodeIndex}/${ctx.totalNodes}] Saved lore "${lore.title}" for area ID ${areaId}`);
+
+    if (loresToCreate.length > 0) {
+      await this.loreRepository.bulkCreate(loresToCreate, transaction);
+      this.logger.success(`Saved ${loresToCreate.length} lore entries for areas in bulk`);
+    }
+
+    return savedAreas;
   }
 
   /**
    * Runs the brief list, then detail → ASCII → tile display for every POI of a single area.
-   * Called once per leaf area from generatePOIs.
+   * Called once per leaf area from generatePOIs; returns the area's POIs in brief order.
    */
   private async _expandPOIsForArea(
     area: AreaDataReturn,
     areaIndex: number,
     totalAreas: number,
     ctx: POIExpansionContext
-  ): Promise<void> {
+  ): Promise<POIExpansionResult[]> {
     ctx.onProgress?.({
       message: `Planning points of interest for area ${areaIndex + 1}/${totalAreas}: "${area.name}"`,
-      current: areaIndex,
+      current: ctx.completedShareByArea.reduce((sum, share) => sum + share, 0),
       total: totalAreas,
     });
     this.logger.info(`[Area ${areaIndex + 1}/${totalAreas}] Generating POI brief list for "${area.name}"...`);
@@ -946,12 +984,13 @@ export class WorldService implements IWorldService {
       areaContext,
     ].join('\n');
 
-    const briefRaw = await this.aiProvider.chatJSON<POIBriefListAIResponse>([
-      { role: 'system', content: this.getPOIBriefPrompt() },
-      { role: 'user', content: briefUserMessage },
-    ]);
-
-    const briefParsed = POIBriefListSchema.parse(briefRaw);
+    const briefParsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getPOIBriefPrompt() },
+        { role: 'user', content: briefUserMessage },
+      ],
+      { validate: (raw) => POIBriefListSchema.parse(raw) }
+    );
     ctx.totalPOIs += briefParsed.pois.length;
     this.logger.info(`[Area ${areaIndex + 1}/${totalAreas}] Got ${briefParsed.pois.length} POI stubs for "${area.name}"`);
 
@@ -962,6 +1001,7 @@ export class WorldService implements IWorldService {
     // Promise.all keeps input order, so POIs are saved in the order the brief listed them.
     const stubs = briefParsed.pois;
     const progress: POIAreaProgress = { areaIndex, totalAreas, completed: 0, total: stubs.length };
+    const areaPOIs: POIExpansionResult[] = [];
 
     for (let batchStart = 0; batchStart < stubs.length; batchStart += POI_EXPANSION_BATCH_SIZE) {
       const batchStubs = stubs.slice(batchStart, batchStart + POI_EXPANSION_BATCH_SIZE);
@@ -972,8 +1012,10 @@ export class WorldService implements IWorldService {
       const batchPOIs = await Promise.all(
         batchStubs.map((stub) => this._expandPOI(stub, area, areaContext, briefListContext, progress, ctx))
       );
-      ctx.poisToCreate.push(...batchPOIs);
+      areaPOIs.push(...batchPOIs);
     }
+
+    return areaPOIs;
   }
 
   /**
@@ -989,10 +1031,11 @@ export class WorldService implements IWorldService {
   ): Promise<POIExpansionResult> {
     const poiNumber = ++ctx.poiIndex;
     const reportProgress = (message: string): void => {
+      ctx.completedShareByArea[progress.areaIndex] = progress.completed / progress.total;
       ctx.onProgress?.({
         message: `Area ${progress.areaIndex + 1}/${progress.totalAreas} (${progress.completed}/${progress.total} POIs done): ${message}`,
-        // Fractional area progress: finished areas + share of this area's POIs already done
-        current: progress.areaIndex + progress.completed / progress.total,
+        // Fractional area progress: the shares of POIs already done, summed over the concurrently expanding areas
+        current: ctx.completedShareByArea.reduce((sum, share) => sum + share, 0),
         total: progress.totalAreas,
       });
     };
@@ -1023,12 +1066,13 @@ export class WorldService implements IWorldService {
       JSON.stringify({ name: stub.name, type: stub.type, description: stub.description }, null, 2),
     ].join('\n');
 
-    const detailRaw = await this.aiProvider.chatJSON<POIDetailAIResponse>([
-      { role: 'system', content: ctx.detailSystemPrompt },
-      { role: 'user', content: detailUserMessage },
-    ]);
-
-    const detail = POIDetailSchema.parse(detailRaw);
+    const detail = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: ctx.detailSystemPrompt },
+        { role: 'user', content: detailUserMessage },
+      ],
+      { validate: (raw) => POIDetailSchema.parse(raw) }
+    );
 
     // -- ASCII call --
     reportProgress(`drawing the map of "${detail.name}"`);
@@ -1052,28 +1096,6 @@ export class WorldService implements IWorldService {
       tileDisplay,
       lore: detail.lore,
     };
-  }
-
-  /**
-   * Persists a single lore entry for the given POI.
-   * Mirrors _saveAreaLore — extracted to keep the POI expansion loop focused.
-   */
-  private async _savePOILore(
-    poiId: number,
-    lore: { title: string; content: string },
-    ctx: POIExpansionContext
-  ): Promise<void> {
-    await this.loreRepository.create(
-      {
-        campaign_id: ctx.campaignId,
-        source_id: poiId,
-        source_type: 'poi',
-        title: lore.title,
-        content: lore.content,
-      },
-      ctx.transaction
-    );
-    this.logger.success(`[POI ${ctx.poiIndex}] Saved lore "${lore.title}" for POI ID ${poiId}`);
   }
 
   /**
@@ -1104,12 +1126,13 @@ export class WorldService implements IWorldService {
       detail.descriptiveOverview,
     ].join('\n');
 
-    const raw = await this.aiProvider.chatJSON<POIAsciiAIResponse>([
-      { role: 'system', content: ctx.asciiSystemPrompt },
-      { role: 'user', content: userMessage },
-    ]);
-
-    const parsed = POIAsciiSchema.parse(raw);
+    const parsed = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: ctx.asciiSystemPrompt },
+        { role: 'user', content: userMessage },
+      ],
+      { validate: (raw) => POIAsciiSchema.parse(raw) }
+    );
 
     // Normalise rows: split plain-string rows into char arrays, then take
     // only the first character of every cell (guards against multi-char output).
@@ -1169,12 +1192,15 @@ export class WorldService implements IWorldService {
     ].join('\n');
 
     try {
-      const raw = await this.aiProvider.chatJSON<POITileDisplayAIResponse>([
-        { role: 'system', content: ctx.tileDisplaySystemPrompt },
-        { role: 'user', content: userMessage },
-      ]);
+      const tileDisplay = await this.aiProvider.chatJSON(
+        [
+          { role: 'system', content: ctx.tileDisplaySystemPrompt },
+          { role: 'user', content: userMessage },
+        ],
+        { validate: (raw) => POITileDisplayAISchema.parse(raw) }
+      );
 
-      return this._buildPOITileDisplay(poiMap.map, POITileDisplayAISchema.parse(raw).tiles);
+      return this._buildPOITileDisplay(poiMap.map, tileDisplay.tiles);
     } catch (error) {
       this.logger.warn(`[POI ${poiNumber}] Tile display generation failed for "${detail.name}", using defaults: ${error}`);
       return this._buildPOITileDisplay(poiMap.map, []);

@@ -19,15 +19,21 @@ import { WorldDataReturn, MapDataReturn, AreaDataReturn, POIDataReturn } from '@
 import { FactionDataReturn } from '@/interfaces/IFaction';
 import { RaceDataReturn } from '@/interfaces/IRace';
 import { ClassDataReturn } from '@/interfaces/IClass';
-import { GenerationProgress, GenerationProgressCallback } from '@/interfaces/IProgress';
+import { CampaignProgressCallback, GenerationProgressCallback } from '@/interfaces/IProgress';
+import { CampaignProgressTracker, CampaignStepEnum, TOTAL_CAMPAIGN_STEPS } from '@/utils/campaignProgressTracker';
 
-export type CampaignProgressCallback = (
-  step: string,
-  message: string,
-  current: number,
-  total: number,
-  sub?: GenerationProgress
-) => void;
+type CampaignWorldContext = Pick<WorldDataReturn, 'name' | 'description' | 'currencyName'>;
+
+/** Everything the module branches of one generation share; successParameter is updated as modules finish. */
+type CampaignGenerationContext = {
+  campaign: CampaignDataReturn;
+  themePrompt: string;
+  language: string;
+  world: WorldDataReturn;
+  map: MapDataReturn;
+  successParameter: CampaignSuccessParameter;
+  progress: CampaignProgressTracker;
+};
 
 export interface ICampaignOrchestration {
   initiateCampaignCreation(
@@ -113,9 +119,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
           themePrompt,
           language,
           accountId,
-          (step, message, current, total, sub) => {
-            sseManager.emitStep(processId, { step, message, current, total, sub });
-          },
+          (update) => sseManager.emitStep(processId, update),
           (campaignId) => this.generationTrackerService.attachCampaignId(accountId, processId, campaignId)
         ),
       'Campaign creation failed'
@@ -163,9 +167,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
           campaignId,
           accountId,
           successParameter,
-          (step, message, current, total, sub) => {
-            sseManager.emitStep(processId, { step, message, current, total, sub });
-          }
+          (update) => sseManager.emitStep(processId, update)
         ),
       'Campaign continuation failed'
     );
@@ -208,21 +210,11 @@ export class CampaignOrchestration implements ICampaignOrchestration {
   /**
    * Main campaign creation entry point.
    *
-   * Execution order:
-   *   Core transaction (Steps 1-3, locked & rolled back if failure):
-   *     1. Create Campaign record
-   *     2. Initialize CampaignGameState
-   *     3. Create World → Map
-   *   Independent modules (Steps 4-11, each in try/catch without transaction lock):
-   *     4. Create Factions
-   *     5. Create Areas (geographic skeleton — continent/kingdom/duchy level)
-   *     6. Create Sub-Areas (optional settlement-level areas under each leaf)
-   *     7. Create POIs (brief → detail → ASCII per leaf area)
-   *     8. Create Classes with ClassResources
-   *     9. Create Races
-   *     10. Create NPCs
-   *     11. Create Items
-   *     12. Create Spells (brief → detail per spell, then assigned to the classes that can learn them)
+   * Core transaction (Steps 1-3, rolled back on failure):
+   *   1. Create Campaign record
+   *   2. Initialize CampaignGameState
+   *   3. Create World → Map
+   * Then the remaining modules run as concurrent branches (see generateModules).
    */
   async createCampaign(
     name: string,
@@ -236,6 +228,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     this.logger.info(`Theme Prompt: "${themePrompt}"`);
     this.logger.info(`Language: "${language}"`);
 
+    const progress = new CampaignProgressTracker(onProgress);
     const successParameter: CampaignSuccessParameter = {
       world: false,
       factions: false,
@@ -256,12 +249,13 @@ export class CampaignOrchestration implements ICampaignOrchestration {
 
     try {
       // --- Step 1: Create Campaign ---
-      this.emitStep('1/12', 'Creating campaign DB record...', onProgress);
+      this.startStep(progress, CampaignStepEnum.CAMPAIGN, 'Creating campaign DB record...');
       campaign = await this.campaignService.create({ name, themePrompt, language }, accountId, transaction);
+      progress.completeStep(CampaignStepEnum.CAMPAIGN);
       this.logger.success(`Campaign record created with ID: ${campaign.id}`);
 
       // --- Step 2: Initialize CampaignGameState ---
-      this.emitStep('2/12', 'Initializing Campaign Game State...', onProgress);
+      this.startStep(progress, CampaignStepEnum.GAME_STATE, 'Initializing Campaign Game State...');
       await this.campaignService.createGameState(
         {
           campaignId: campaign.id,
@@ -276,10 +270,11 @@ export class CampaignOrchestration implements ICampaignOrchestration {
         },
         transaction
       );
+      progress.completeStep(CampaignStepEnum.GAME_STATE);
       this.logger.success('Campaign Game State initialized');
 
       // --- Step 3: Create World → Map (AI-generated) ---
-      this.emitStep('3/12', 'Generating World & Map via AI...', onProgress);
+      this.startStep(progress, CampaignStepEnum.WORLD, 'Generating World & Map via AI...');
       world = await this.worldService.generateWorld(
         { campaignName: name, themePrompt, language },
         campaign.id,
@@ -298,6 +293,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
       this.logger.success(`World and Map created (World ID: ${world.id}, Map ID: ${map.id})`);
 
       await transaction.commit();
+      progress.completeStep(CampaignStepEnum.WORLD);
       successParameter.world = true;
       onCampaignCreated?.(campaign.id);
       this.logger.success('Core campaign, game state, and world committed successfully');
@@ -307,354 +303,14 @@ export class CampaignOrchestration implements ICampaignOrchestration {
       throw error;
     }
 
-    // --- Step 4: Create Factions (AI-generated) ---
-    let factions: FactionDataReturn[] = [];
-    try {
-      const factionProgress = this.emitStep('4/12', 'Generating Factions via AI (Brief list + Detail loop)...', onProgress);
-      factions = await this.factionService.generateFactions(
-        {
-          themePrompt,
-          language,
-          world: {
-            name: world.name,
-            description: world.description,
-            currencyName: world.currencyName,
-          },
-          map: {
-            descriptiveOverview: map.descriptiveOverview,
-          },
-        },
-        campaign.id,
-        factionProgress
-      );
-      successParameter.factions = true;
-      this.logger.success(`Successfully generated and saved ${factions.length} factions`);
-    } catch (error) {
-      this.logger.error('Failed to generate factions:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
-
-    // --- Step 5 & 6: Generate Areas & Sub-Areas (AI-generated) ---
-    let finalLeafAreas: AreaDataReturn[] = [];
-    try {
-      const areaProgress = this.emitStep('5/12', 'Generating Areas via AI (Brief tree + Detail loop)...', onProgress);
-      const areas = await this.worldService.generateAreas(
-        {
-          themePrompt,
-          language,
-          world: {
-            name: world.name,
-            description: world.description,
-            currencyName: world.currencyName,
-          },
-          map: {
-            descriptiveOverview: map.descriptiveOverview,
-          },
-          factions: factions.map((f) => ({
-            id: f.id,
-            name: f.name,
-            description: f.description,
-            reputation: f.reputation,
-            influence: f.influence,
-          })),
-        },
-        campaign.id,
-        map.id,
-        areaProgress
-      );
-      this.logger.success(`Successfully generated and saved ${areas.length} areas`);
-
-      // Determine leaf areas: areas not referenced as parentAreaId by any other area,
-      // sorted deepest first (most specific = best starting candidate).
-      const parentIds = new Set(areas.map((a) => a.parentAreaId).filter((id): id is number => id !== null));
-      const leafAreas = areas
-        .filter((a) => !parentIds.has(a.id))
-        .sort((a, b) => b.depth - a.depth);
-      this.logger.info(`Identified ${leafAreas.length} leaf area(s); using 1 as starting area`);
-
-      // Build a compact area tree string for sub-area context
-      const fullAreaTreeContext = JSON.stringify(
-        areas.map((a) => ({ id: a.id, name: a.name, levelType: a.levelType, parentAreaId: a.parentAreaId, depth: a.depth })),
-        null,
-        2
-      );
-
-      // --- Step 6: Generate Sub-Areas for the 1 starting leaf only ---
-      // We only subdivide the single starting area — the AI DM generates more during gameplay.
-      const subAreaProgress = this.emitStep('6/12', 'Generating Sub-Areas via AI (starting area only)...', onProgress);
-      const startingLeaf = leafAreas.slice(0, 1);
-      try {
-        finalLeafAreas = await this.worldService.generateSubAreas(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-            map: {
-              descriptiveOverview: map.descriptiveOverview,
-            },
-            fullAreaTreeContext,
-          },
-          campaign.id,
-          map.id,
-          startingLeaf,
-          subAreaProgress
-        );
-        this.logger.success(`Sub-area pass complete — ${finalLeafAreas.length} starting leaf area(s)`);
-      } catch (subAreaErr) {
-        this.logger.warn('Failed to generate sub-areas, falling back to top-level leaf area:', subAreaErr);
-        finalLeafAreas = startingLeaf;
-      }
-
-      successParameter.areas = true;
-    } catch (error) {
-      this.logger.error('Failed to generate areas:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
-
-    // --- Step 7: Generate POIs for starting areas only (max 2 areas × 2-3 POIs = ~4-6 POIs) ---
-    // Cap to 2 areas. More POIs/areas will be generated by the AI DM during gameplay.
-    let pois: POIDataReturn[] = [];
-    try {
-      const poiProgress = this.emitStep('7/12', 'Generating POIs via AI (starting areas only)...', onProgress);
-      if (finalLeafAreas.length > 0) {
-        const areasForPOIs = finalLeafAreas.slice(0, 2);
-        pois = await this.worldService.generatePOIs(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-            map: {
-              descriptiveOverview: map.descriptiveOverview,
-            },
-          },
-          campaign.id,
-          areasForPOIs,
-          poiProgress
-        );
-        successParameter.pois = true;
-        this.logger.success(`Successfully generated and saved ${pois.length} starting POIs`);
-      } else {
-        this.logger.warn('No leaf areas available, skipping POI generation');
-        return this.buildCampaignResponse(campaign, successParameter);
-      }
-    } catch (error) {
-      this.logger.error('Failed to generate POIs:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
-
-    // --- Step 8: Generate Classes via AI (Brief list + Detail loop) ---
-    let classes: ClassDataReturn[] = [];
-    try {
-      const classProgress = this.emitStep('8/12', 'Generating Classes via AI (Brief list + Detail loop)...', onProgress);
-      classes = await this.classService.generateClasses(
-        {
-          themePrompt,
-          language,
-          world: {
-            name: world.name,
-            description: world.description,
-            currencyName: world.currencyName,
-          },
-        },
-        campaign.id,
-        classProgress
-      );
-      successParameter.classes = true;
-      this.logger.success(`Successfully generated and saved ${classes.length} classes`);
-    } catch (error) {
-      this.logger.error('Failed to generate classes:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
-
-    // --- Step 9: Create Races via AI (Brief list + Detail loop) ---
-    let races: RaceDataReturn[] = [];
-    try {
-      const raceProgress = this.emitStep('9/12', 'Generating Races via AI (Brief list + Detail loop)...', onProgress);
-      races = await this.raceService.generateRaces(
-        {
-          themePrompt,
-          language,
-          world: {
-            name: world.name,
-            description: world.description,
-            currencyName: world.currencyName,
-          },
-        },
-        campaign.id,
-        raceProgress
-      );
-      successParameter.races = true;
-      this.logger.success(`Successfully generated and saved ${races.length} races`);
-    } catch (error) {
-      this.logger.error('Failed to generate races:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
-
-    // --- Step 10: Generate NPCs via AI (Brief list + Detail loop) ---
-    try {
-      const npcProgress = this.emitStep('10/12', 'Generating NPCs via AI (Brief list + Detail loop)...', onProgress);
-      const generatedNpcs = await this.npcService.generateNpcs(
-        {
-          themePrompt,
-          language,
-          world: {
-            name: world.name,
-            description: world.description,
-            currencyName: world.currencyName,
-          },
-          races: races.map((r) => ({
-            id: r.id,
-            name: r.name,
-            description: r.description,
-          })),
-          pois: pois.map((p) => ({
-            id: p.id,
-            name: p.name,
-            description: p.description,
-            map: p.map,
-          })),
-        },
-        campaign.id,
-        npcProgress
-      );
-      this.logger.success(`Successfully generated and saved ${generatedNpcs.length} NPCs`);
-
-      if (pois.length > 0 && generatedNpcs.length > 0) {
-        this.emitStep('10/12', 'Assigning NPCs to Points of Interest...', onProgress);
-        const validPoiIds = new Set(pois.map((p) => p.id));
-        const validLinks = generatedNpcs
-          .filter((item) => validPoiIds.has(item.poiId))
-          .map((item) => ({
-            npcId: item.npc.id,
-            poiId: item.poiId,
-            position: JSON.stringify(item.position),
-          }));
-
-        if (validLinks.length > 0) {
-          await this.worldService.linkNpcsToPOIs(validLinks);
-          this.logger.success(`Successfully assigned ${validLinks.length} NPCs to their POIs`);
-        }
-      }
-
-      successParameter.npcs = true;
-    } catch (error) {
-      this.logger.error('Failed to generate NPCs:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
-
-    // --- Step 11: Generate Items via AI (Brief list + Detail loop) ---
-    try {
-      const itemProgress = this.emitStep('11/12', 'Generating Items via AI (Brief list + Detail loop)...', onProgress);
-      const items = await this.itemService.generateItems(
-        {
-          themePrompt,
-          language,
-          world: {
-            name: world.name,
-            description: world.description,
-            currencyName: world.currencyName,
-          },
-        },
-        campaign.id,
-        itemProgress
-      );
-      successParameter.items = true;
-      this.logger.success(`Successfully generated and saved ${items.length} items`);
-    } catch (error) {
-      this.logger.error('Failed to generate items:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
-
-    // --- Step 12: Generate Spells via AI (Brief list + Detail loop, then assign to classes) ---
-    try {
-      const spellProgress = this.emitStep('12/12', 'Generating Spells via AI (Brief list + Detail loop)...', onProgress);
-      const spellcasterClasses = this.classService.getSpellcasterClasses(classes);
-      if (spellcasterClasses.length === 0) {
-        this.logger.info('No spellcasting classes found, skipping spell generation');
-      } else {
-        // Spells and their class_spells links are saved together so a failed link never leaves orphan spells
-        const spellTransaction = await sequelize.transaction();
-        try {
-          const generatedSpells = await this.spellService.generateSpells(
-            {
-              themePrompt,
-              language,
-              world: {
-                name: world.name,
-                description: world.description,
-                currencyName: world.currencyName,
-              },
-              classes: spellcasterClasses,
-            },
-            campaign.id,
-            spellProgress,
-            spellTransaction
-          );
-
-          const classSpellLinks = generatedSpells.flatMap(({ spell, classIds }) =>
-            classIds.map((classId) => ({ classId, spellId: spell.id }))
-          );
-          await this.classService.linkSpellsToClasses(classSpellLinks, spellTransaction);
-
-          await spellTransaction.commit();
-          this.logger.success(
-            `Successfully generated ${generatedSpells.length} spells and linked them to classes (${classSpellLinks.length} class_spells records)`
-          );
-        } catch (spellError) {
-          await spellTransaction.rollback();
-          throw spellError;
-        }
-      }
-      successParameter.spells = true;
-    } catch (error) {
-      this.logger.error('Failed to generate spells:', error);
-      return this.buildCampaignResponse(campaign, successParameter);
-    }
+    await this.generateModules({ campaign, themePrompt, language, world, map, successParameter, progress });
 
     return this.buildCampaignResponse(campaign, successParameter);
   }
 
   /**
-   * Announces the start of a main step and returns a callback the step's generator can use to report
-   * what it is doing right now (e.g. "class 3/10"). Sub-progress events repeat the main step message.
-   */
-  private emitStep(
-    stepStr: string,
-    message: string,
-    onProgress?: CampaignProgressCallback
-  ): GenerationProgressCallback {
-    this.logger.step(stepStr, message);
-    const [curr, tot] = stepStr.split('/').map(Number);
-    const stepMessage = `[${stepStr}] ${message}`;
-    onProgress?.(stepStr, stepMessage, curr || 0, tot || 12);
-
-    return (progress) => onProgress?.(stepStr, stepMessage, curr || 0, tot || 12, progress);
-  }
-
-  private buildCampaignResponse(
-    campaign: CampaignDataReturn,
-    successParameter: CampaignSuccessParameter
-  ): CampaignDataReturn {
-    this.logger.info(
-      `Campaign creation finished for campaign ID: ${campaign.id}. Summary: ${JSON.stringify(successParameter)}`
-    );
-    return {
-      ...campaign,
-      successParameter,
-    };
-  }
-
-  /**
    * Continues campaign generation for modules that failed or were left off.
-   * Loads existing entities via service layer methods and runs remaining modules.
+   * Modules already generated are loaded from the DB; the others run through the same branches as creation.
    */
   async continueCampaign(
     campaignId: number,
@@ -674,13 +330,16 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     this.logger.info(`Continuing campaign creation for ID ${campaignId}: "${name}"`);
     this.logger.info(`Current success parameters: ${JSON.stringify(successParameter)}`);
 
+    const progress = new CampaignProgressTracker(onProgress);
     const currentSuccessParameter: CampaignSuccessParameter = { ...successParameter };
+    progress.completeStep(CampaignStepEnum.CAMPAIGN);
+    progress.completeStep(CampaignStepEnum.GAME_STATE);
 
     // --- Ensure World & Map exist via Service ---
     let world = await this.worldService.getWorldByCampaignId(campaignId);
     if (!world) {
       this.logger.info('World not found in DB, generating World via AI...');
-      this.emitStep('3/12', 'Generating World & Map via AI...', onProgress);
+      this.startStep(progress, CampaignStepEnum.WORLD, 'Generating World & Map via AI...');
       world = await this.worldService.generateWorld(
         { campaignName: name, themePrompt, language },
         campaign.id
@@ -699,358 +358,485 @@ export class CampaignOrchestration implements ICampaignOrchestration {
         world.id
       );
     }
+    progress.completeStep(CampaignStepEnum.WORLD);
     currentSuccessParameter.world = true;
 
-    // --- Step 4: Factions ---
-    let factions: FactionDataReturn[] = [];
-    if (!currentSuccessParameter.factions) {
-      try {
-        const factionProgress = this.emitStep('4/12', 'Generating Factions via AI (Brief list + Detail loop)...', onProgress);
-        factions = await this.factionService.generateFactions(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-            map: {
-              descriptiveOverview: map.descriptiveOverview,
-            },
-          },
-          campaign.id,
-          factionProgress
-        );
-        currentSuccessParameter.factions = true;
-        this.logger.success(`Successfully generated and saved ${factions.length} factions`);
-      } catch (error) {
-        this.logger.error('Failed to generate factions:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      factions = await this.factionService.getByCampaignId(campaign.id);
-      this.logger.info(`Loaded ${factions.length} existing factions from service`);
-    }
-
-    // --- Step 5 & 6: Areas & Sub-Areas ---
-    let finalLeafAreas: AreaDataReturn[] = [];
-    if (!currentSuccessParameter.areas) {
-      try {
-        const areaProgress = this.emitStep('5/12', 'Generating Areas via AI (Brief tree + Detail loop)...', onProgress);
-        const areas = await this.worldService.generateAreas(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-            map: {
-              descriptiveOverview: map.descriptiveOverview,
-            },
-            factions: factions.map((f) => ({
-              id: f.id,
-              name: f.name,
-              description: f.description,
-              reputation: f.reputation,
-              influence: f.influence,
-            })),
-          },
-          campaign.id,
-          map.id,
-          areaProgress
-        );
-        this.logger.success(`Successfully generated and saved ${areas.length} areas`);
-
-        const parentIds = new Set(areas.map((a) => a.parentAreaId).filter((id): id is number => id !== null));
-        const leafAreas = areas
-          .filter((a) => !parentIds.has(a.id))
-          .sort((a, b) => b.depth - a.depth);
-        this.logger.info(`Identified ${leafAreas.length} leaf area(s); using 1 as starting area`);
-
-        const fullAreaTreeContext = JSON.stringify(
-          areas.map((a) => ({ id: a.id, name: a.name, levelType: a.levelType, parentAreaId: a.parentAreaId, depth: a.depth })),
-          null,
-          2
-        );
-
-        const subAreaProgress = this.emitStep('6/12', 'Generating Sub-Areas via AI (starting area only)...', onProgress);
-        const startingLeaf = leafAreas.slice(0, 1);
-        try {
-          finalLeafAreas = await this.worldService.generateSubAreas(
-            {
-              themePrompt,
-              language,
-              world: {
-                name: world.name,
-                description: world.description,
-                currencyName: world.currencyName,
-              },
-              map: {
-                descriptiveOverview: map.descriptiveOverview,
-              },
-              fullAreaTreeContext,
-            },
-            campaign.id,
-            map.id,
-            startingLeaf,
-            subAreaProgress
-          );
-          this.logger.success(`Sub-area pass complete — ${finalLeafAreas.length} starting leaf area(s)`);
-        } catch (subAreaErr) {
-          this.logger.warn('Failed to generate sub-areas, falling back to top-level leaf area:', subAreaErr);
-          finalLeafAreas = startingLeaf;
-        }
-
-        currentSuccessParameter.areas = true;
-      } catch (error) {
-        this.logger.error('Failed to generate areas:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      const existingAreas = await this.worldService.getAreasByMapId(map.id);
-      const parentIds = new Set(existingAreas.map((a) => a.parentAreaId).filter((id): id is number => id !== null));
-      const leafAreas = existingAreas
-        .filter((a) => !parentIds.has(a.id))
-        .sort((a, b) => b.depth - a.depth);
-      finalLeafAreas = leafAreas.slice(0, 1);
-      this.logger.info(`Loaded ${existingAreas.length} existing areas from service; ${leafAreas.length} leaves`);
-    }
-
-    // --- Step 7: POIs ---
-    let pois: POIDataReturn[] = [];
-    if (!currentSuccessParameter.pois) {
-      try {
-        const poiProgress = this.emitStep('7/12', 'Generating POIs via AI (starting areas only)...', onProgress);
-        if (finalLeafAreas.length > 0) {
-          const areasForPOIs = finalLeafAreas.slice(0, 2);
-          pois = await this.worldService.generatePOIs(
-            {
-              themePrompt,
-              language,
-              world: {
-                name: world.name,
-                description: world.description,
-                currencyName: world.currencyName,
-              },
-              map: {
-                descriptiveOverview: map.descriptiveOverview,
-              },
-            },
-            campaign.id,
-            areasForPOIs,
-            poiProgress
-          );
-          currentSuccessParameter.pois = true;
-          this.logger.success(`Successfully generated and saved ${pois.length} starting POIs`);
-        } else {
-          this.logger.warn('No leaf areas available, skipping POI generation');
-          return this.buildCampaignResponse(campaign, currentSuccessParameter);
-        }
-      } catch (error) {
-        this.logger.error('Failed to generate POIs:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      const areasForPOIs = finalLeafAreas.slice(0, 2);
-      pois = await this.worldService.getPOIsByAreaIds(areasForPOIs.map((a) => a.id));
-      this.logger.info(`Loaded ${pois.length} existing POIs from service`);
-    }
-
-    // --- Step 8: Classes ---
-    let classes: ClassDataReturn[] = [];
-    if (!currentSuccessParameter.classes) {
-      try {
-        const classProgress = this.emitStep('8/12', 'Generating Classes via AI (Brief list + Detail loop)...', onProgress);
-        classes = await this.classService.generateClasses(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-          },
-          campaign.id,
-          classProgress
-        );
-        currentSuccessParameter.classes = true;
-        this.logger.success(`Successfully generated and saved ${classes.length} classes`);
-      } catch (error) {
-        this.logger.error('Failed to generate classes:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      classes = await this.classService.getByCampaignId(campaign.id);
-      this.logger.info(`Loaded ${classes.length} existing classes from service`);
-    }
-
-    // --- Step 9: Races ---
-    let races: RaceDataReturn[] = [];
-    if (!currentSuccessParameter.races) {
-      try {
-        const raceProgress = this.emitStep('9/12', 'Generating Races via AI (Brief list + Detail loop)...', onProgress);
-        races = await this.raceService.generateRaces(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-          },
-          campaign.id,
-          raceProgress
-        );
-        currentSuccessParameter.races = true;
-        this.logger.success(`Successfully generated and saved ${races.length} races`);
-      } catch (error) {
-        this.logger.error('Failed to generate races:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      races = await this.raceService.getByCampaignId(campaign.id);
-      this.logger.info(`Loaded ${races.length} existing races from service`);
-    }
-
-    // --- Step 10: NPCs ---
-    if (!currentSuccessParameter.npcs) {
-      try {
-        const npcProgress = this.emitStep('10/12', 'Generating NPCs via AI (Brief list + Detail loop)...', onProgress);
-        const generatedNpcs = await this.npcService.generateNpcs(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-            races: races.map((r) => ({
-              id: r.id,
-              name: r.name,
-              description: r.description,
-            })),
-            pois: pois.map((p) => ({
-              id: p.id,
-              name: p.name,
-              description: p.description,
-              map: p.map,
-            })),
-          },
-          campaign.id,
-          npcProgress
-        );
-        this.logger.success(`Successfully generated and saved ${generatedNpcs.length} NPCs`);
-
-        if (pois.length > 0 && generatedNpcs.length > 0) {
-          this.emitStep('10/12', 'Assigning NPCs to Points of Interest...', onProgress);
-          const validPoiIds = new Set(pois.map((p) => p.id));
-          const validLinks = generatedNpcs
-            .filter((item) => validPoiIds.has(item.poiId))
-            .map((item) => ({
-              npcId: item.npc.id,
-              poiId: item.poiId,
-              position: JSON.stringify(item.position),
-            }));
-
-          if (validLinks.length > 0) {
-            await this.worldService.linkNpcsToPOIs(validLinks);
-            this.logger.success(`Successfully assigned ${validLinks.length} NPCs to their POIs`);
-          }
-        }
-
-        currentSuccessParameter.npcs = true;
-      } catch (error) {
-        this.logger.error('Failed to generate NPCs:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      this.logger.info('NPCs already generated, skipping');
-    }
-
-    // --- Step 11: Items ---
-    if (!currentSuccessParameter.items) {
-      try {
-        const itemProgress = this.emitStep('11/12', 'Generating Items via AI (Brief list + Detail loop)...', onProgress);
-        const items = await this.itemService.generateItems(
-          {
-            themePrompt,
-            language,
-            world: {
-              name: world.name,
-              description: world.description,
-              currencyName: world.currencyName,
-            },
-          },
-          campaign.id,
-          itemProgress
-        );
-        currentSuccessParameter.items = true;
-        this.logger.success(`Successfully generated and saved ${items.length} items`);
-      } catch (error) {
-        this.logger.error('Failed to generate items:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      this.logger.info('Items already generated, skipping');
-    }
-
-    // --- Step 12: Spells ---
-    if (!currentSuccessParameter.spells) {
-      try {
-        const spellProgress = this.emitStep('12/12', 'Generating Spells via AI (Brief list + Detail loop)...', onProgress);
-        const spellcasterClasses = this.classService.getSpellcasterClasses(classes);
-        if (spellcasterClasses.length === 0) {
-          this.logger.info('No spellcasting classes found, skipping spell generation');
-        } else {
-          // Spells and their class_spells links are saved together so a failed link never leaves orphan spells
-          const spellTransaction = await sequelize.transaction();
-          try {
-            const generatedSpells = await this.spellService.generateSpells(
-              {
-                themePrompt,
-                language,
-                world: {
-                  name: world.name,
-                  description: world.description,
-                  currencyName: world.currencyName,
-                },
-                classes: spellcasterClasses,
-              },
-              campaign.id,
-              spellProgress,
-              spellTransaction
-            );
-
-            const classSpellLinks = generatedSpells.flatMap(({ spell, classIds }) =>
-              classIds.map((classId) => ({ classId, spellId: spell.id }))
-            );
-            await this.classService.linkSpellsToClasses(classSpellLinks, spellTransaction);
-
-            await spellTransaction.commit();
-            this.logger.success(
-              `Successfully generated ${generatedSpells.length} spells and linked them to classes (${classSpellLinks.length} class_spells records)`
-            );
-          } catch (spellError) {
-            await spellTransaction.rollback();
-            throw spellError;
-          }
-        }
-        currentSuccessParameter.spells = true;
-      } catch (error) {
-        this.logger.error('Failed to generate spells:', error);
-        return this.buildCampaignResponse(campaign, currentSuccessParameter);
-      }
-    } else {
-      this.logger.info('Spells already generated, skipping');
-    }
+    await this.generateModules({
+      campaign,
+      themePrompt,
+      language,
+      world,
+      map,
+      successParameter: currentSuccessParameter,
+      progress,
+    });
 
     return this.buildCampaignResponse(campaign, currentSuccessParameter);
+  }
+
+  private async generateModules(ctx: CampaignGenerationContext): Promise<void> {
+    const geographyBranch = this.runGeographyBranch(ctx);
+    const raceBranch = this.runRaceModule(ctx);
+    const npcBranch = Promise.all([geographyBranch, raceBranch]).then(([pois, races]) =>
+      this.runNpcModule(ctx, pois, races)
+    );
+
+    await Promise.all([npcBranch, this.runClassAndSpellBranch(ctx), this.runItemModule(ctx)]);
+  }
+
+  /** Factions → areas → sub-areas → POIs. Returns the starting POIs, or null when a module of the chain failed. */
+  private async runGeographyBranch(ctx: CampaignGenerationContext): Promise<POIDataReturn[] | null> {
+    const factions = await this.runFactionModule(ctx);
+    if (!factions) return null;
+
+    const startingLeafAreas = await this.runAreaModule(ctx, factions);
+    if (!startingLeafAreas) return null;
+
+    return await this.runPoiModule(ctx, startingLeafAreas);
+  }
+
+  /** Classes → spells. Spells are only learned by classes, so they wait for the class module. */
+  private async runClassAndSpellBranch(ctx: CampaignGenerationContext): Promise<void> {
+    const classes = await this.runClassModule(ctx);
+    if (!classes) return;
+
+    await this.runSpellModule(ctx, classes);
+  }
+
+  // --- Step 4: Factions ---
+  private async runFactionModule(ctx: CampaignGenerationContext): Promise<FactionDataReturn[] | null> {
+    try {
+      if (ctx.successParameter.factions) {
+        const factions = await this.factionService.getByCampaignId(ctx.campaign.id);
+        ctx.progress.completeStep(CampaignStepEnum.FACTIONS);
+        this.logger.info(`Loaded ${factions.length} existing factions from service`);
+        return factions;
+      }
+
+      const factionProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.FACTIONS,
+        'Generating Factions via AI...'
+      );
+      const factions = await this.factionService.generateFactions(
+        {
+          themePrompt: ctx.themePrompt,
+          language: ctx.language,
+          world: this.toWorldContext(ctx.world),
+          map: { descriptiveOverview: ctx.map.descriptiveOverview },
+        },
+        ctx.campaign.id,
+        factionProgress
+      );
+      ctx.successParameter.factions = true;
+      ctx.progress.completeStep(CampaignStepEnum.FACTIONS);
+      this.logger.success(`Successfully generated and saved ${factions.length} factions`);
+      return factions;
+    } catch (error) {
+      this.logger.error('Failed to generate factions:', error);
+      return null;
+    }
+  }
+
+  // --- Step 5 & 6: Areas & Sub-Areas ---
+  /** Returns the starting leaf areas that will host POIs, or null when the areas failed. */
+  private async runAreaModule(
+    ctx: CampaignGenerationContext,
+    factions: FactionDataReturn[]
+  ): Promise<AreaDataReturn[] | null> {
+    try {
+      if (ctx.successParameter.areas) {
+        const existingAreas = await this.worldService.getAreasByMapId(ctx.map.id);
+        const leafAreas = this.getLeafAreasDeepestFirst(existingAreas);
+        ctx.progress.completeStep(CampaignStepEnum.AREAS);
+        ctx.progress.completeStep(CampaignStepEnum.SUB_AREAS);
+        this.logger.info(`Loaded ${existingAreas.length} existing areas from service; ${leafAreas.length} leaves`);
+        return leafAreas.slice(0, 1);
+      }
+
+      const areaProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.AREAS,
+        'Generating Areas via AI (Brief tree + Detail loop)...'
+      );
+      const areas = await this.worldService.generateAreas(
+        {
+          themePrompt: ctx.themePrompt,
+          language: ctx.language,
+          world: this.toWorldContext(ctx.world),
+          map: { descriptiveOverview: ctx.map.descriptiveOverview },
+          factions: factions.map((f) => ({
+            id: f.id,
+            name: f.name,
+            description: f.description,
+            reputation: f.reputation,
+            influence: f.influence,
+          })),
+        },
+        ctx.campaign.id,
+        ctx.map.id,
+        areaProgress
+      );
+      ctx.progress.completeStep(CampaignStepEnum.AREAS);
+      this.logger.success(`Successfully generated and saved ${areas.length} areas`);
+
+      // Leaf areas sorted deepest first (most specific = best starting candidate)
+      const leafAreas = this.getLeafAreasDeepestFirst(areas);
+      this.logger.info(`Identified ${leafAreas.length} leaf area(s); using 1 as starting area`);
+
+      // Compact area tree string for sub-area context
+      const fullAreaTreeContext = JSON.stringify(
+        areas.map((a) => ({ id: a.id, name: a.name, levelType: a.levelType, parentAreaId: a.parentAreaId, depth: a.depth })),
+        null,
+        2
+      );
+
+      // --- Step 6: Generate Sub-Areas for the 1 starting leaf only ---
+      // We only subdivide the single starting area — the AI DM generates more during gameplay.
+      const subAreaProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.SUB_AREAS,
+        'Generating Sub-Areas via AI (starting area only)...'
+      );
+      const startingLeaf = leafAreas.slice(0, 1);
+      let startingLeafAreas: AreaDataReturn[];
+      try {
+        startingLeafAreas = await this.worldService.generateSubAreas(
+          {
+            themePrompt: ctx.themePrompt,
+            language: ctx.language,
+            world: this.toWorldContext(ctx.world),
+            map: { descriptiveOverview: ctx.map.descriptiveOverview },
+            fullAreaTreeContext,
+          },
+          ctx.campaign.id,
+          ctx.map.id,
+          startingLeaf,
+          subAreaProgress
+        );
+        this.logger.success(`Sub-area pass complete — ${startingLeafAreas.length} starting leaf area(s)`);
+      } catch (subAreaErr) {
+        this.logger.warn('Failed to generate sub-areas, falling back to top-level leaf area:', subAreaErr);
+        startingLeafAreas = startingLeaf;
+      }
+
+      ctx.progress.completeStep(CampaignStepEnum.SUB_AREAS);
+      ctx.successParameter.areas = true;
+      return startingLeafAreas;
+    } catch (error) {
+      this.logger.error('Failed to generate areas:', error);
+      return null;
+    }
+  }
+
+  // --- Step 7: POIs for the starting areas only (max 2 areas × 2-3 POIs) ---
+  // More POIs/areas will be generated by the AI DM during gameplay.
+  private async runPoiModule(
+    ctx: CampaignGenerationContext,
+    startingLeafAreas: AreaDataReturn[]
+  ): Promise<POIDataReturn[] | null> {
+    const areasForPOIs = startingLeafAreas.slice(0, 2);
+
+    try {
+      if (ctx.successParameter.pois) {
+        const pois = await this.worldService.getPOIsByAreaIds(areasForPOIs.map((a) => a.id));
+        ctx.progress.completeStep(CampaignStepEnum.POIS);
+        this.logger.info(`Loaded ${pois.length} existing POIs from service`);
+        return pois;
+      }
+
+      if (areasForPOIs.length === 0) {
+        this.logger.warn('No leaf areas available, skipping POI generation');
+        return null;
+      }
+
+      const poiProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.POIS,
+        'Generating POIs via AI (starting areas only)...'
+      );
+      const pois = await this.worldService.generatePOIs(
+        {
+          themePrompt: ctx.themePrompt,
+          language: ctx.language,
+          world: this.toWorldContext(ctx.world),
+          map: { descriptiveOverview: ctx.map.descriptiveOverview },
+        },
+        ctx.campaign.id,
+        areasForPOIs,
+        poiProgress
+      );
+      ctx.successParameter.pois = true;
+      ctx.progress.completeStep(CampaignStepEnum.POIS);
+      this.logger.success(`Successfully generated and saved ${pois.length} starting POIs`);
+      return pois;
+    } catch (error) {
+      this.logger.error('Failed to generate POIs:', error);
+      return null;
+    }
+  }
+
+  // --- Step 8: Classes ---
+  private async runClassModule(ctx: CampaignGenerationContext): Promise<ClassDataReturn[] | null> {
+    try {
+      if (ctx.successParameter.classes) {
+        const classes = await this.classService.getByCampaignId(ctx.campaign.id);
+        ctx.progress.completeStep(CampaignStepEnum.CLASSES);
+        this.logger.info(`Loaded ${classes.length} existing classes from service`);
+        return classes;
+      }
+
+      const classProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.CLASSES,
+        'Generating Classes via AI (Brief list + Detail loop)...'
+      );
+      const classes = await this.classService.generateClasses(
+        {
+          themePrompt: ctx.themePrompt,
+          language: ctx.language,
+          world: this.toWorldContext(ctx.world),
+        },
+        ctx.campaign.id,
+        classProgress
+      );
+      ctx.successParameter.classes = true;
+      ctx.progress.completeStep(CampaignStepEnum.CLASSES);
+      this.logger.success(`Successfully generated and saved ${classes.length} classes`);
+      return classes;
+    } catch (error) {
+      this.logger.error('Failed to generate classes:', error);
+      return null;
+    }
+  }
+
+  // --- Step 9: Races ---
+  private async runRaceModule(ctx: CampaignGenerationContext): Promise<RaceDataReturn[] | null> {
+    try {
+      if (ctx.successParameter.races) {
+        const races = await this.raceService.getByCampaignId(ctx.campaign.id);
+        ctx.progress.completeStep(CampaignStepEnum.RACES);
+        this.logger.info(`Loaded ${races.length} existing races from service`);
+        return races;
+      }
+
+      const raceProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.RACES,
+        'Generating Races via AI (Brief list + Detail loop)...'
+      );
+      const races = await this.raceService.generateRaces(
+        {
+          themePrompt: ctx.themePrompt,
+          language: ctx.language,
+          world: this.toWorldContext(ctx.world),
+        },
+        ctx.campaign.id,
+        raceProgress
+      );
+      ctx.successParameter.races = true;
+      ctx.progress.completeStep(CampaignStepEnum.RACES);
+      this.logger.success(`Successfully generated and saved ${races.length} races`);
+      return races;
+    } catch (error) {
+      this.logger.error('Failed to generate races:', error);
+      return null;
+    }
+  }
+
+  // --- Step 10: NPCs (need both the races and the starting POIs) ---
+  private async runNpcModule(
+    ctx: CampaignGenerationContext,
+    pois: POIDataReturn[] | null,
+    races: RaceDataReturn[] | null
+  ): Promise<void> {
+    if (ctx.successParameter.npcs) {
+      ctx.progress.completeStep(CampaignStepEnum.NPCS);
+      this.logger.info('NPCs already generated, skipping');
+      return;
+    }
+
+    if (!pois || !races) {
+      this.logger.warn('Skipping NPC generation: the POIs or races it depends on are not available');
+      return;
+    }
+
+    try {
+      const npcProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.NPCS,
+        'Generating NPCs via AI (Brief list + Detail loop)...'
+      );
+      const generatedNpcs = await this.npcService.generateNpcs(
+        {
+          themePrompt: ctx.themePrompt,
+          language: ctx.language,
+          world: this.toWorldContext(ctx.world),
+          races: races.map((r) => ({
+            id: r.id,
+            name: r.name,
+            description: r.description,
+          })),
+          pois: pois.map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            map: p.map,
+          })),
+        },
+        ctx.campaign.id,
+        npcProgress
+      );
+      this.logger.success(`Successfully generated and saved ${generatedNpcs.length} NPCs`);
+
+      if (pois.length > 0 && generatedNpcs.length > 0) {
+        ctx.progress.reportStep(CampaignStepEnum.NPCS, 'Assigning NPCs to Points of Interest...');
+        const validPoiIds = new Set(pois.map((p) => p.id));
+        const validLinks = generatedNpcs
+          .filter((item) => validPoiIds.has(item.poiId))
+          .map((item) => ({
+            npcId: item.npc.id,
+            poiId: item.poiId,
+            position: JSON.stringify(item.position),
+          }));
+
+        if (validLinks.length > 0) {
+          await this.worldService.linkNpcsToPOIs(validLinks);
+          this.logger.success(`Successfully assigned ${validLinks.length} NPCs to their POIs`);
+        }
+      }
+
+      ctx.successParameter.npcs = true;
+      ctx.progress.completeStep(CampaignStepEnum.NPCS);
+    } catch (error) {
+      this.logger.error('Failed to generate NPCs:', error);
+    }
+  }
+
+  // --- Step 11: Items ---
+  private async runItemModule(ctx: CampaignGenerationContext): Promise<void> {
+    if (ctx.successParameter.items) {
+      ctx.progress.completeStep(CampaignStepEnum.ITEMS);
+      this.logger.info('Items already generated, skipping');
+      return;
+    }
+
+    try {
+      const itemProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.ITEMS,
+        'Generating Items via AI (Brief list + Detail loop)...'
+      );
+      const items = await this.itemService.generateItems(
+        {
+          themePrompt: ctx.themePrompt,
+          language: ctx.language,
+          world: this.toWorldContext(ctx.world),
+        },
+        ctx.campaign.id,
+        itemProgress
+      );
+      ctx.successParameter.items = true;
+      ctx.progress.completeStep(CampaignStepEnum.ITEMS);
+      this.logger.success(`Successfully generated and saved ${items.length} items`);
+    } catch (error) {
+      this.logger.error('Failed to generate items:', error);
+    }
+  }
+
+  // --- Step 12: Spells (brief → detail per batch, then assigned to the classes that can learn them) ---
+  private async runSpellModule(ctx: CampaignGenerationContext, classes: ClassDataReturn[]): Promise<void> {
+    if (ctx.successParameter.spells) {
+      ctx.progress.completeStep(CampaignStepEnum.SPELLS);
+      this.logger.info('Spells already generated, skipping');
+      return;
+    }
+
+    try {
+      const spellProgress = this.startStep(
+        ctx.progress,
+        CampaignStepEnum.SPELLS,
+        'Generating Spells via AI (Brief list + Detail loop)...'
+      );
+      const spellcasterClasses = this.classService.getSpellcasterClasses(classes);
+      if (spellcasterClasses.length === 0) {
+        this.logger.info('No spellcasting classes found, skipping spell generation');
+      } else {
+        // Spells and their class_spells links are saved together so a failed link never leaves orphan spells
+        const spellTransaction = await sequelize.transaction();
+        try {
+          const generatedSpells = await this.spellService.generateSpells(
+            {
+              themePrompt: ctx.themePrompt,
+              language: ctx.language,
+              world: this.toWorldContext(ctx.world),
+              classes: spellcasterClasses,
+            },
+            ctx.campaign.id,
+            spellProgress,
+            spellTransaction
+          );
+
+          const classSpellLinks = generatedSpells.flatMap(({ spell, classIds }) =>
+            classIds.map((classId) => ({ classId, spellId: spell.id }))
+          );
+          await this.classService.linkSpellsToClasses(classSpellLinks, spellTransaction);
+
+          await spellTransaction.commit();
+          this.logger.success(
+            `Successfully generated ${generatedSpells.length} spells and linked them to classes (${classSpellLinks.length} class_spells records)`
+          );
+        } catch (spellError) {
+          await spellTransaction.rollback();
+          throw spellError;
+        }
+      }
+      ctx.successParameter.spells = true;
+      ctx.progress.completeStep(CampaignStepEnum.SPELLS);
+    } catch (error) {
+      this.logger.error('Failed to generate spells:', error);
+    }
+  }
+
+  /** Leaf areas (referenced as parentAreaId by no other area), deepest first. */
+  private getLeafAreasDeepestFirst(areas: AreaDataReturn[]): AreaDataReturn[] {
+    const parentIds = new Set(areas.map((a) => a.parentAreaId).filter((id): id is number => id !== null));
+
+    return areas
+      .filter((a) => !parentIds.has(a.id))
+      .sort((a, b) => b.depth - a.depth);
+  }
+
+  private toWorldContext(world: WorldDataReturn): CampaignWorldContext {
+    return {
+      name: world.name,
+      description: world.description,
+      currencyName: world.currencyName,
+    };
+  }
+
+  /** Logs the start of a main step and announces it to the progress tracker. */
+  private startStep(
+    progress: CampaignProgressTracker,
+    step: CampaignStepEnum,
+    message: string
+  ): GenerationProgressCallback {
+    this.logger.step(`${step}/${TOTAL_CAMPAIGN_STEPS}`, message);
+
+    return progress.startStep(step, message);
+  }
+
+  private buildCampaignResponse(
+    campaign: CampaignDataReturn,
+    successParameter: CampaignSuccessParameter
+  ): CampaignDataReturn {
+    this.logger.info(
+      `Campaign creation finished for campaign ID: ${campaign.id}. Summary: ${JSON.stringify(successParameter)}`
+    );
+    return {
+      ...campaign,
+      successParameter,
+    };
   }
 
   async getCampaigns(accountId: string): Promise<CampaignListReturn[]> {
