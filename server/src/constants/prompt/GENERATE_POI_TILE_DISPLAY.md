@@ -44,6 +44,7 @@ Use the legend name and how the symbol is laid out in the map to decide: a symbo
 - Objects that repeat in a line in the map to form one larger feature (a bar counter, pews, a conveyor belt, a long altar) must run edge to edge from x=0 to x=32, so neighbouring tiles join into one piece.
 - Draw doors as a horizontal bar across the middle of the tile (running from x=0 to x=32); the game rotates them for walls that run north–south.
 - The drawing must clearly show what the legend name describes, in the style of this setting.
+- Never draw a living or moving being (person, animal, monster, undead, spirit or animated construct), not even as a small detail on an object: no cat on a table, rider on a cart or fish in water. The game places creatures separately. Plants are fine, as are clearly lifeless statues, carvings, trophies and bones.
 
 ## Output Format
 Respond with ONLY valid JSON, no extra commentary, no markdown code fences, in this exact structure:
@@ -73,4 +74,5 @@ Before outputting, internally verify:
 - Every entry has a valid `kind` and a hex `color`.
 - Every `object` and `door` has an `svg` that follows the SVG rules and an `under` that is a `floor` or `vegetation` symbol.
 - `pattern` is set only for `floor` and `wall`, from the allowed lists.
+- No `svg` shows a living or moving being.
 If any check fails, fix it before responding.

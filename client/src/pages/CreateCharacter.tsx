@@ -13,6 +13,7 @@ import CharacterAbilityStep from '@/components/character/create/CharacterAbility
 import CharacterSkillStep from '@/components/character/create/CharacterSkillStep';
 import CharacterSpellStep from '@/components/character/create/CharacterSpellStep';
 import CharacterPersonaStep from '@/components/character/create/CharacterPersonaStep';
+import CharacterReviewStep from '@/components/character/create/CharacterReviewStep';
 import CharacterSummaryPanel from '@/components/character/create/CharacterSummaryPanel';
 
 // constants
@@ -42,6 +43,8 @@ export default function CreateCharacter(): React.JSX.Element {
     skillProficiencies,
     spellIds,
     persona,
+    alignmentKey,
+    chosenSpells,
     maxHp,
     armorClass,
     raceTraits,
@@ -63,6 +66,7 @@ export default function CreateCharacter(): React.JSX.Element {
     handleChangePersona,
     handleNextStep,
     handlePreviousStep,
+    handleGoToStep,
     handleSubmit,
     handleGenerateRandom,
     handleBackToCampaign,
@@ -152,6 +156,24 @@ export default function CreateCharacter(): React.JSX.Element {
 
           {currentStep === CreateCharacterStepEnum.PERSONA && (
             <CharacterPersonaStep persona={persona} onChangePersona={handleChangePersona} />
+          )}
+
+          {currentStep === CreateCharacterStepEnum.REVIEW && (
+            <CharacterReviewStep
+              name={name}
+              alignmentKey={alignmentKey}
+              selectedRace={selectedRace}
+              selectedClass={selectedClass}
+              baseStats={baseStats}
+              finalStats={finalStats}
+              bonusMajor={bonusMajor}
+              bonusMinor={bonusMinor}
+              skillProficiencies={skillProficiencies}
+              hasSpellcasting={spellcasting !== null}
+              chosenSpells={chosenSpells}
+              persona={persona}
+              onEditStep={handleGoToStep}
+            />
           )}
 
           <div style={styles.actions}>

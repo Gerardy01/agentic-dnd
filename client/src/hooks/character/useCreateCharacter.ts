@@ -11,6 +11,7 @@ import { characterApi, classApi, raceApi } from '@/api';
 
 // constants
 import {
+  ALIGNMENTS,
   ABILITY_BONUS_MAJOR,
   ABILITY_BONUS_MINOR,
   ABILITY_KEYS,
@@ -23,6 +24,7 @@ import {
   STARTING_SKILL_PROFICIENCY_COUNT,
   STARTING_SPELL_SLOTS,
   UNARMORED_BASE_AC,
+  type AlignmentKey,
 } from '@/constants/dndRules';
 
 // utils
@@ -41,6 +43,7 @@ export const CreateCharacterStepEnum = {
   SKILLS: 'skills',
   SPELLS: 'spells',
   PERSONA: 'persona',
+  REVIEW: 'review',
 } as const;
 
 export type CreateCharacterStepType = (typeof CreateCharacterStepEnum)[keyof typeof CreateCharacterStepEnum];
@@ -83,6 +86,16 @@ const EMPTY_PERSONA: PersonaValues = {
   mannerism: '',
 };
 
+// Only spellcasting classes get the spells step; review is always last
+const buildSteps = (hasSpellcasting: boolean): CreateCharacterStepType[] => [
+  CreateCharacterStepEnum.ORIGIN,
+  CreateCharacterStepEnum.ABILITIES,
+  CreateCharacterStepEnum.SKILLS,
+  ...(hasSpellcasting ? [CreateCharacterStepEnum.SPELLS] : []),
+  CreateCharacterStepEnum.PERSONA,
+  CreateCharacterStepEnum.REVIEW,
+];
+
 const toNullableText = (value: string): string | null => (value.trim() ? value.trim() : null);
 
 interface UseCreateCharacterReturn {
@@ -108,6 +121,8 @@ interface UseCreateCharacterReturn {
   skillProficiencies: string[];
   spellIds: number[];
   persona: PersonaValues;
+  alignmentKey: AlignmentKey | null;
+  chosenSpells: SpellDataReturn[];
   maxHp: number | null;
   armorClass: number;
   raceTraits: RaceTrait[];
@@ -129,6 +144,7 @@ interface UseCreateCharacterReturn {
   handleChangePersona: (field: PersonaField, value: string) => void;
   handleNextStep: () => void;
   handlePreviousStep: () => void;
+  handleGoToStep: (step: CreateCharacterStepType) => void;
   handleSubmit: () => Promise<void>;
   handleGenerateRandom: () => Promise<void>;
   handleBackToCampaign: () => void;
@@ -272,24 +288,8 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
     };
   }, [selectedClass, finalStats, level]);
 
-  const steps = useMemo<CreateCharacterStepType[]>(
-    () =>
-      spellcasting
-        ? [
-            CreateCharacterStepEnum.ORIGIN,
-            CreateCharacterStepEnum.ABILITIES,
-            CreateCharacterStepEnum.SKILLS,
-            CreateCharacterStepEnum.SPELLS,
-            CreateCharacterStepEnum.PERSONA,
-          ]
-        : [
-            CreateCharacterStepEnum.ORIGIN,
-            CreateCharacterStepEnum.ABILITIES,
-            CreateCharacterStepEnum.SKILLS,
-            CreateCharacterStepEnum.PERSONA,
-          ],
-    [spellcasting]
-  );
+  const hasSpellcasting = spellcasting !== null;
+  const steps = useMemo<CreateCharacterStepType[]>(() => buildSteps(hasSpellcasting), [hasSpellcasting]);
 
   const currentStep = steps[currentStepIndex] ?? CreateCharacterStepEnum.ORIGIN;
   const isLastStep = currentStepIndex === steps.length - 1;
@@ -326,6 +326,19 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
   };
 
   const canProceed = isStepComplete(currentStep);
+
+  const alignmentKey = ALIGNMENTS.find((option) => option.value === alignment)?.key ?? null;
+
+  // Cantrips first, then leveled spells, in the order the class lists them
+  const chosenSpells = useMemo<SpellDataReturn[]>(
+    () =>
+      spellcasting
+        ? [...spellcasting.availableCantrips, ...spellcasting.availableLeveledSpells].filter((spell) =>
+            spellIds.includes(spell.id)
+          )
+        : [],
+    [spellcasting, spellIds]
+  );
 
   // ------------------------------------------
   // Handlers
@@ -412,6 +425,13 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
     setCurrentStepIndex((previous) => previous - 1);
   };
 
+  // Lets the review page jump back to a step to edit it
+  const handleGoToStep = (step: CreateCharacterStepType): void => {
+    const stepIndex = steps.indexOf(step);
+    if (stepIndex === -1) return;
+    setCurrentStepIndex(stepIndex);
+  };
+
   const handleBackToCampaign = (): void => {
     navigate(`/campaigns/${campaignId}`);
   };
@@ -466,8 +486,9 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
         backstory: draft.backstory ?? '',
         mannerism: draft.mannerism ?? '',
       });
-      // Start over at the first step so the player can review everything that was rolled
-      setCurrentStepIndex(0);
+      // Jump straight to review; the steps list follows the rolled class, which may change its length
+      const draftSteps = buildSteps(draftClass.spellcastingProperties !== null);
+      setCurrentStepIndex(draftSteps.indexOf(CreateCharacterStepEnum.REVIEW));
 
       successNotification(
         t('createCharacter.random.successTitle'),
@@ -542,6 +563,8 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
     skillProficiencies,
     spellIds,
     persona,
+    alignmentKey,
+    chosenSpells,
     maxHp,
     armorClass,
     raceTraits,
@@ -563,6 +586,7 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
     handleChangePersona,
     handleNextStep,
     handlePreviousStep,
+    handleGoToStep,
     handleSubmit,
     handleGenerateRandom,
     handleBackToCampaign,

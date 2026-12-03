@@ -470,21 +470,33 @@
       "rolling": "Rolling...",
       "tooltip": "Let the AI forge a random character. This replaces everything you have entered so far.",
       "successTitle": "A hero is rolled",
-      "successMessage": "{{name}} is ready. Review each step, then begin the adventure."
+      "successMessage": "{{name}} is ready. Look them over, edit anything you like, then begin the adventure."
     },
     "steps": {
       "origin": "Origin",
       "abilities": "Abilities",
       "skills": "Skills",
       "spells": "Spells",
-      "persona": "Persona"
+      "persona": "Persona",
+      "review": "Review"
     },
     "stepSubtitles": {
       "origin": "Name your hero and choose the race and class they were born to.",
       "abilities": "Spend 27 points on your ability scores, then place your +2 and +1 bonuses.",
       "skills": "Choose the skills your hero has trained in.",
       "spells": "Choose the cantrips and spells your hero starts with.",
-      "persona": "Describe who your hero is. Every field is optional."
+      "persona": "Describe who your hero is. Every field is optional.",
+      "review": "Look over your hero one last time. Edit any section, then begin the adventure."
+    },
+    "review": {
+      "edit": "Edit",
+      "scoreBase": "Base {{base}}",
+      "scoreWithBonus": "Base {{base}} + {{bonus}}",
+      "bonuses": "Ability bonuses: +2 {{major}}, +1 {{minor}}",
+      "cantrip": "Cantrip",
+      "spellLevel": "Level {{level}}",
+      "noSpells": "No spells chosen.",
+      "notWritten": "Not written."
     },
     "origin": {
       "nameLabel": "Character Name",

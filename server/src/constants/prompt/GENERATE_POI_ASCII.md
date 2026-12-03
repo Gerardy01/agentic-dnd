@@ -19,17 +19,23 @@ Choose a size that fits the POI's type and complexity, then pick width and heigh
 
 Width and height do not need to be equal, but must stay within the chosen size's range. Every row must have exactly the same width.
 
+## No living creatures (strict)
+The map shows only the place itself: terrain, architecture, plants and objects. People, animals and monsters are placed later by the game from its own NPC and monster data, so a creature drawn here would be duplicated or contradict it.
+- Never give a tile or legend entry to a living or moving being: no people, NPCs, guards, patrons, merchants, animals, mounts, pets, birds, fish, insects, monsters, undead, spirits or animated constructs, and no creature that looks like scenery (a mimic, a man-eating plant, a sleeping golem).
+- If the description or overview mentions creatures, do NOT draw them. Draw the place they use instead: stalls, hay and troughs rather than horses; an empty guard post with a weapon rack rather than a guard; a nest, webs or gnawed bones rather than the beast.
+- Ordinary plants and trees are scenery and are welcome. So are lifeless depictions and remains: statues, carvings, mounted trophies, skeletons and bones that cannot move.
+
 ## Step 1: Plan the layout (write it in `layoutPlan`)
 Before drawing, plan the space in a few short lines:
 1. **Zones**: 2–4 zones for small, 3–6 for medium, 5–9 for large. Give each zone a purpose taken from the description (e.g. "entrance yard", "common room", "flooded shrine"), a rough position (north-west, centre...) and a rough size in tiles.
-2. **Features**: list every notable feature named in the description or overview (pools, altars, bars, statues, machinery, gardens, pits, beds, bookshelves...) and how many tiles it covers.
+2. **Features**: list every notable non-living feature named in the description or overview (pools, altars, bars, statues, machinery, gardens, pits, beds, bookshelves...) and how many tiles it covers.
 3. **Flow**: where the player enters, and how the zones connect (doors, corridors, bridges, open archways).
 
 Make the place interesting to explore:
 - One clear entrance, and one focal point the eye is drawn to (the namesake feature of the POI belongs here).
 - Varied zone sizes and shapes. Avoid a grid of identical square rooms.
 - Natural places (caves, forests, ruins, shorelines) use irregular, organic edges. Built places use straight walls.
-- Where it fits the description, include one point of tension or reward: a hazard, a hidden corner, a guarded spot, a treasure, a choke point.
+- Where it fits the description, include one point of tension or reward: a hazard, a hidden corner, a barricade, a treasure, a choke point.
 - Use terrain transitions where natural, e.g. a shoreline or shallow water around deep water, rubble at the edge of a collapsed wall.
 
 ## Step 2: Draw the map
@@ -110,6 +116,7 @@ Each element of "map" is a plain string where every character is one tile (e.g. 
 Before outputting, internally verify:
 - All rows have the same length, and width and height are within the chosen size range.
 - Every feature listed in your plan is drawn at its planned footprint; no large feature is a single tile.
+- No legend entry is a living or moving being (person, animal, monster, undead, spirit or animated construct).
 - Every distinct symbol character in "map" appears exactly once in "legend", and every legend symbol appears in "map".
 - The legend stays within the symbol limit for the map size.
 - Every zone is reachable from the entrance.

@@ -76,3 +76,5 @@ export const ALIGNMENTS = [
   { key: 'neutralEvil', value: 'Neutral Evil' },
   { key: 'chaoticEvil', value: 'Chaotic Evil' },
 ] as const;
+
+export type AlignmentKey = (typeof ALIGNMENTS)[number]['key'];
