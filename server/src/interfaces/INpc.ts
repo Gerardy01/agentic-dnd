@@ -93,6 +93,7 @@ export type NpcDataReturn = {
   npcRelationship: NpcRelationshipItem[];
   playerRelationship: PlayerRelationshipItem[];
   isCompanion: boolean;
+  status: string;
   createdAt: Date;
 };
 
@@ -190,4 +191,10 @@ export type CreateNpcCombatProfileRecord = {
   speed: number;
   actions: NpcAction[];
   cr_equivalent: number | null;
+};
+
+export type UpdateNpcRecord = {
+  memory?: string[];
+  player_relationship?: PlayerRelationshipItem[];
+  status?: string;
 };

@@ -2,11 +2,21 @@ import { Transaction } from 'sequelize';
 import { Quest } from '@/models';
 import { IQuestRepository } from '@/repositories/quest.repository';
 import { CreateQuestDTO, QuestDataReturn } from '@/interfaces/IQuest';
+import { Conflict, DataNotFound } from '@/utils/exceptions';
 
 export interface IQuestService {
   getCreatePrompt(): string;
   create(data: CreateQuestDTO, campaignId: number, transaction?: Transaction): Promise<QuestDataReturn>;
   createBulk(data: CreateQuestDTO[], campaignId: number, transaction?: Transaction): Promise<QuestDataReturn[]>;
+  getByCampaignId(campaignId: number, statuses?: string[]): Promise<QuestDataReturn[]>;
+  getById(questId: number, campaignId: number): Promise<QuestDataReturn>;
+  update(
+    questId: number,
+    campaignId: number,
+    changes: { status?: string; description?: string; gmInstruction?: string },
+    transaction?: Transaction
+  ): Promise<QuestDataReturn>;
+  transition(questId: number, campaignId: number, from: string, to: string, transaction?: Transaction): Promise<void>;
 }
 
 export class QuestService implements IQuestService {
@@ -50,6 +60,53 @@ export class QuestService implements IQuestService {
     }
 
     return results;
+  }
+
+  async getByCampaignId(campaignId: number, statuses?: string[]): Promise<QuestDataReturn[]> {
+    const quests = await this.questRepository.findAllByCampaignId(campaignId, statuses);
+    return quests.map((quest) => this.toReturn(quest));
+  }
+
+  async getById(questId: number, campaignId: number): Promise<QuestDataReturn> {
+    const quest = await this.questRepository.findOneById(questId, campaignId);
+    if (!quest) {
+      throw new DataNotFound(`Quest ${questId} not found`);
+    }
+
+    return this.toReturn(quest);
+  }
+
+  async update(
+    questId: number,
+    campaignId: number,
+    changes: { status?: string; description?: string; gmInstruction?: string },
+    transaction?: Transaction
+  ): Promise<QuestDataReturn> {
+    const quest = await this.getById(questId, campaignId);
+
+    await this.questRepository.updateById(
+      questId,
+      {
+        status: changes.status ?? quest.status,
+        description: changes.description ?? quest.description,
+        gm_instruction: changes.gmInstruction ?? quest.gmInstruction,
+      },
+      transaction
+    );
+
+    return {
+      ...quest,
+      status: changes.status ?? quest.status,
+      description: changes.description ?? quest.description,
+      gmInstruction: changes.gmInstruction ?? quest.gmInstruction,
+    };
+  }
+
+  async transition(questId: number, campaignId: number, from: string, to: string, transaction?: Transaction): Promise<void> {
+    const moved = await this.questRepository.updateStatusIfCurrent(questId, campaignId, from, to, transaction);
+    if (!moved) {
+      throw new Conflict('This quest was already answered');
+    }
   }
 
   private toReturn(quest: Quest): QuestDataReturn {

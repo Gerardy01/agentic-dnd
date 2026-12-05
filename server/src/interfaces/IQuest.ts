@@ -42,6 +42,15 @@ export type QuestDataReturn = {
   createdAt: Date;
 };
 
+/** What the player may see of a quest */
+export type PlayerQuestReturn = {
+  id: number;
+  name: string;
+  description: string | null;
+  difficulty: string | null;
+  status: string;
+};
+
 // ==========================================
 // Records (snake_case, used by persistence)
 // ==========================================

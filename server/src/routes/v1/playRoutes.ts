@@ -1,0 +1,32 @@
+import { Router } from 'express';
+import { authenticate, validateRequest } from '@/utils/middleware';
+import { EquipSchema, PrepareSpellSchema, TurnSchema } from '@/schema/playSchema';
+import PlayController from '@/controller/play.controller';
+
+const playRoutes = Router();
+
+playRoutes.get('/campaign/:campaignId/state', authenticate, PlayController.getState);
+playRoutes.post('/campaign/:campaignId/start', authenticate, PlayController.start);
+playRoutes.get('/campaign/:campaignId/start/progress/:processId', authenticate, PlayController.streamStartProgress);
+playRoutes.get('/campaign/:campaignId/scene', authenticate, PlayController.getScene);
+playRoutes.get('/campaign/:campaignId/conversations', authenticate, PlayController.getConversations);
+playRoutes.post('/campaign/:campaignId/turn', authenticate, validateRequest(TurnSchema), PlayController.takeTurn);
+playRoutes.get('/campaign/:campaignId/grants', authenticate, PlayController.getPendingGrants);
+playRoutes.post('/campaign/:campaignId/grants/:grantId/accept', authenticate, PlayController.acceptGrant);
+playRoutes.post('/campaign/:campaignId/grants/:grantId/decline', authenticate, PlayController.declineGrant);
+playRoutes.get('/campaign/:campaignId/character', authenticate, PlayController.getCharacterPanel);
+playRoutes.post(
+  '/campaign/:campaignId/inventory/:inventoryId/equip',
+  authenticate,
+  validateRequest(EquipSchema),
+  PlayController.equip
+);
+playRoutes.post('/campaign/:campaignId/inventory/:inventoryId/unequip', authenticate, PlayController.unequip);
+playRoutes.post(
+  '/campaign/:campaignId/spells/:spellId/prepare',
+  authenticate,
+  validateRequest(PrepareSpellSchema),
+  PlayController.prepareSpell
+);
+
+export default playRoutes;

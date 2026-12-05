@@ -13,6 +13,7 @@ import {
   ItemDataReturn,
   CreateItemRecord,
 } from '@/interfaces/IItem';
+import { slugify } from '@/utils/slugify';
 
 // ==========================================
 // Zod schemas for AI response validation
@@ -62,15 +63,6 @@ const ItemDetailAISchema = z.object({
 // ==========================================
 // Helper: generate a URL-safe slug from item name
 // ==========================================
-
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .trim();
-}
 
 // How many items one detail call expands
 const ITEM_DETAIL_BATCH_SIZE = 4;

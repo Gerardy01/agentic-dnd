@@ -19,7 +19,9 @@ import {
   NpcCombatProfileDataReturn,
   CreateNpcRecord,
   CreateNpcCombatProfileRecord,
+  PlayerRelationshipItem,
 } from '@/interfaces/INpc';
+import { DataNotFound } from '@/utils/exceptions';
 
 type NpcWithAssociations = NPC & {
   race?: Race | null;
@@ -181,6 +183,15 @@ export interface INpcService {
   ): Promise<NpcCombatProfileDataReturn[]>;
   getByCampaignId(campaignId: number): Promise<NpcWithDetailsReturn[]>;
   countByCampaignId(campaignId: number): Promise<number>;
+  getById(npcId: number, campaignId: number): Promise<NpcDataReturn>;
+  addMemory(npcId: number, campaignId: number, memory: string, transaction?: Transaction): Promise<void>;
+  setPlayerRelationship(
+    npcId: number,
+    campaignId: number,
+    relationship: PlayerRelationshipItem,
+    transaction?: Transaction
+  ): Promise<{ isFirstMeeting: boolean }>;
+  setStatus(npcId: number, campaignId: number, status: string, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -551,6 +562,7 @@ export class NpcService implements INpcService {
       npcRelationship: npc.npc_relationship ?? [],
       playerRelationship: npc.player_relationship ?? [],
       isCompanion: npc.is_companion,
+      status: npc.status,
       createdAt: npc.created_at,
     };
   }
@@ -572,6 +584,54 @@ export class NpcService implements INpcService {
 
   async countByCampaignId(campaignId: number): Promise<number> {
     return await this.npcRepository.countByCampaignId(campaignId);
+  }
+
+  async getById(npcId: number, campaignId: number): Promise<NpcDataReturn> {
+    return this.toReturn(await this.requireNpc(npcId, campaignId));
+  }
+
+  async addMemory(npcId: number, campaignId: number, memory: string, transaction?: Transaction): Promise<void> {
+    const npc = await this.requireNpc(npcId, campaignId, transaction);
+    await this.npcRepository.updateById(npcId, { memory: [...(npc.memory ?? []), memory] }, transaction);
+  }
+
+  /** Replaces what the NPC thinks of one character; the chapter of the first meeting is kept. */
+  async setPlayerRelationship(
+    npcId: number,
+    campaignId: number,
+    relationship: PlayerRelationshipItem,
+    transaction?: Transaction
+  ): Promise<{ isFirstMeeting: boolean }> {
+    const npc = await this.requireNpc(npcId, campaignId, transaction);
+    const relationships = npc.player_relationship ?? [];
+    const existing = relationships.find((entry) => entry.characterId === relationship.characterId);
+
+    const updated: PlayerRelationshipItem = {
+      ...relationship,
+      firstMetChapterId: existing ? existing.firstMetChapterId : relationship.firstMetChapterId,
+    };
+
+    await this.npcRepository.updateById(
+      npcId,
+      { player_relationship: [...relationships.filter((entry) => entry !== existing), updated] },
+      transaction
+    );
+
+    return { isFirstMeeting: !existing };
+  }
+
+  async setStatus(npcId: number, campaignId: number, status: string, transaction?: Transaction): Promise<void> {
+    await this.requireNpc(npcId, campaignId, transaction);
+    await this.npcRepository.updateById(npcId, { status }, transaction);
+  }
+
+  private async requireNpc(npcId: number, campaignId: number, transaction?: Transaction): Promise<NPC> {
+    const npc = await this.npcRepository.findOneById(npcId, campaignId, transaction);
+    if (!npc) {
+      throw new DataNotFound(`NPC ${npcId} not found`);
+    }
+
+    return npc;
   }
 
   async getByCampaignId(campaignId: number): Promise<NpcWithDetailsReturn[]> {

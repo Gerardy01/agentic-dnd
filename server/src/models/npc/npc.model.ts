@@ -18,6 +18,7 @@ class NPC extends Model {
   declare public npc_relationship: NpcRelationshipItem[];
   declare public player_relationship: PlayerRelationshipItem[];
   declare public is_companion: boolean;
+  declare public status: string;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -88,6 +89,11 @@ NPC.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false,
+    },
+    status: {
+      type: DataTypes.STRING(30),
+      allowNull: false,
+      defaultValue: 'alive',
     },
   },
   {

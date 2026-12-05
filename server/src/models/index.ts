@@ -35,6 +35,9 @@ import Conversation from '@/models/conversation/conversation.model';
 import Chapter from '@/models/chapter/chapter.model';
 import RefreshToken from '@/models/refreshToken/refreshToken.model';
 import OtpAuth from '@/models/otpAuth/otpAuth.model';
+import ItemGrant from '@/models/itemGrant/itemGrant.model';
+import CharacterCondition from '@/models/characterCondition/characterCondition.model';
+import PlayerAction from '@/models/playerAction/playerAction.model';
 
 // ==========================================
 // Relationships / Associations
@@ -182,6 +185,16 @@ Chapter.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
 Chapter.belongsTo(Chapter, { foreignKey: 'prev_chapter_id', as: 'prevChapter' });
 Chapter.belongsTo(Chapter, { foreignKey: 'next_chapter_id', as: 'nextChapter' });
 
+// Conditions, item grants and player actions
+Character.hasMany(CharacterCondition, { foreignKey: 'character_id', as: 'conditions', onDelete: 'CASCADE' });
+CharacterCondition.belongsTo(Character, { foreignKey: 'character_id', as: 'character' });
+
+Campaign.hasMany(ItemGrant, { foreignKey: 'campaign_id', as: 'itemGrants', onDelete: 'CASCADE' });
+ItemGrant.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
+
+Campaign.hasMany(PlayerAction, { foreignKey: 'campaign_id', as: 'playerActions', onDelete: 'CASCADE' });
+PlayerAction.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
+
 // CampaignGameState <-> Current POI
 CampaignGameState.belongsTo(POI, { foreignKey: 'current_poi_id', as: 'currentPoi' });
 
@@ -222,4 +235,7 @@ export {
   Chapter,
   RefreshToken,
   OtpAuth,
+  ItemGrant,
+  CharacterCondition,
+  PlayerAction,
 };

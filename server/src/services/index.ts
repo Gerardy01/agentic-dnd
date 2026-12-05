@@ -12,6 +12,16 @@ import { SpellService } from '@/services/spellService';
 import { QuestService } from '@/services/questService';
 import { GenerationTrackerService } from '@/services/generationTrackerService';
 import { CharacterService } from '@/services/character.service';
+import { GameStateService } from '@/services/gameState.service';
+import { SceneService } from '@/services/scene.service';
+import { MonsterService } from '@/services/monster.service';
+import { EquipmentService } from '@/services/equipment.service';
+import { SpellbookService } from '@/services/spellbook.service';
+import { CharacterStateService } from '@/services/characterState.service';
+import { ConversationService } from '@/services/conversation.service';
+import { ChapterService } from '@/services/chapter.service';
+import { ItemGrantService } from '@/services/itemGrant.service';
+import { PlayerActionService } from '@/services/playerAction.service';
 
 import {
   bcryptHashProvider,
@@ -50,6 +60,18 @@ import {
   characterResourceRepository,
   characterSpellcastingRepository,
   characterSpellRepository,
+  monsterRepository,
+  monsterInstanceRepository,
+  poiMonsterInstanceRepository,
+  poiItemRepository,
+  inventoryRepository,
+  characterStatModifierRepository,
+  characterEffectModifierRepository,
+  characterConditionRepository,
+  conversationRepository,
+  chapterRepository,
+  itemGrantRepository,
+  playerActionRepository,
 } from '@/repositories';
 
 export const accountService = new AccountService(accountRepository, bcryptHashProvider, validatorProvider);
@@ -82,6 +104,33 @@ export const characterService = new CharacterService(
   characterSpellRepository,
   aiProvider
 );
+
+export const gameStateService = new GameStateService(campaignGameStateRepository);
+export const sceneService = new SceneService(
+  worldRepository,
+  mapRepository,
+  areaRepository,
+  poiRepository,
+  poiNpcRepository,
+  poiItemRepository,
+  poiMonsterInstanceRepository
+);
+export const monsterService = new MonsterService(monsterRepository, monsterInstanceRepository);
+export const characterStateService = new CharacterStateService(
+  characterRepository,
+  characterFeatTraitRepository,
+  characterResourceRepository,
+  characterStatModifierRepository,
+  characterEffectModifierRepository,
+  characterConditionRepository,
+  inventoryRepository
+);
+export const equipmentService = new EquipmentService(inventoryRepository, characterStatModifierRepository);
+export const spellbookService = new SpellbookService(characterSpellcastingRepository, characterSpellRepository);
+export const conversationService = new ConversationService(conversationRepository);
+export const chapterService = new ChapterService(chapterRepository);
+export const itemGrantService = new ItemGrantService(itemGrantRepository);
+export const playerActionService = new PlayerActionService(playerActionRepository);
 
 export { LoggerService, ILoggerService } from '@/services/loggerService';
 

@@ -1,0 +1,467 @@
+# Play Page — Implementation Plan
+
+Status (2026-12-03): **Phases 1–3 completed, Phases 4–5 not started.** Progress, known gaps and differences are in §7;
+decisions in §8. §1–§6 are the design as approved, so where they disagree with §7, §7 describes the code.
+Builds on `PRD.md`, `RAW.md` and `TDD.md` §3/§5/§7.
+
+---
+
+## 0. Starting point (before Phase 1)
+
+| Area | State |
+|---|---|
+| Campaign generation | Done: world, map, areas, POIs (ASCII grid + `tile_display`), factions, classes, races, NPCs (placed in POIs with `{x,y}`), items, spells, lore. **Not generated:** monsters, quests. |
+| Character creation | Done: `POST /character/campaign/:campaignId` (sync, one transaction) + random draft + review step. |
+| Game state | `campaign_game_state` row created at generation with `current_poi_id = null`, `position = null`, `chapter_summary = null`, `mode = narrative`. No chapter row exists yet. |
+| Play page | Placeholder: shows character stats + "coming soon". |
+| AI provider | `chat()` and `chatJSON()` only. **No tool calling, no embeddings.** |
+| Models without repository/service | monster, monster_instance, poi_item, poi_monster_instance, inventory, character_stat_modifier, character_effect_modifier, conversation, chapter. |
+| DB | pgvector enabled, `chapters.narrative_summary_embedding vector(1536)` exists. |
+| Reusable UI | `POIMapCanvas` (renders a POI grid with tile display), SSE progress pattern (`sseManager`, `CampaignForgeProgress`). |
+
+---
+
+## 1. Key decision: campaign start ("Begin the Adventure")
+
+When the player begins, the DM must: pick the starting POI + player position, place/relocate relevant NPCs,
+spawn monsters if the story needs them, place items, give starting gear/coin, apply starting modifiers,
+set time & weather, optionally seed a quest hook, open chapter 1, and write the opening narration.
+
+### Options
+
+| | A. Inside the normal agentic turn loop | B. Its own one-shot generator (JSON pipeline) | **C. Own entry point, same agent engine (chosen)** |
+|---|---|---|---|
+| How | First "turn" is a hidden system message: "start the campaign" | Like campaign generation: one or more `chatJSON` calls → validate → bulk insert | `CampaignStartOrchestration` runs the same tool loop as a turn, but with an opening prompt, an opening toolset, and a required `finish_opening` tool call |
+| Reuses tools | Yes | No — duplicates every write path (place NPC, spawn monster, give item…) | Yes |
+| Guarantees (location set, chapter created) | Weak — model may forget to move the player | Strong (schema) | Strong — engine rejects `finish_opening` until required state exists, and checks again after the loop |
+| Long running / progress UI | Blocks a normal request | Async + SSE | Async + SSE (each tool call = a progress line: "Placing Mira at the docks…") |
+| Retry if it fails | Messy (half a turn saved) | Clean | Clean: idempotent via `game_state.status` |
+
+**Why C:** it is the agentic loop (so every tool written for it is a tool the DM uses later, and vice versa —
+no second implementation of "spawn monster"), but it runs as a background process with its own prompt,
+stricter completion contract and progress stream, because it is longer (many tool calls), runs once, and must
+leave the game in a valid state.
+
+### Flow
+
+```
+Review page → "Begin the Adventure"
+  → POST /character/campaign/:id                       (unchanged, sync, transactional)
+  → navigate /campaigns/:id/play
+Play page loads → GET /play/campaign/:id/state
+  status = not_started | start_failed → POST /play/campaign/:id/start → { processId }
+  status = starting                    → reconnect to SSE with the active processId
+  status = active                      → load scene + conversation, play
+SSE: step events ("Choosing where your story begins…", "Placing NPCs…") → complete → load scene & first message
+```
+
+Triggering start from the play page (not the create page) means a refresh, a closed tab or a failed start all
+recover the same way.
+
+### Opening engine contract
+
+- Toolset: read tools + the "setup" write tools (marked **O** in §3).
+- Required before `finish_opening` is accepted: `current_poi_id` set, player position on a walkable tile,
+  `in_game_time` and `in_game_weather` set.
+- `finish_opening({ chapterTitle, openingNarration, chapterSummary })` → creates chapter 1, stores the opening
+  narration as the first `assistant` conversation (turn 0), sets `status = active`.
+- Starting gear / coin is granted **directly** (source `starting`), not through the confirmation modal.
+- Iteration cap (e.g. 25 tool rounds). On failure: `status = start_failed`, error SSE event, player can retry.
+  Writes done so far stay (they are valid world facts); a retry's prompt includes "already placed: …".
+
+---
+
+## 2. Agent engine (shared by opening and turns)
+
+### 2.1 Provider changes (`provider/aiProvider.ts`)
+
+- `chatWithTools(messages, tools, options) → { content: string | null, toolCalls: AIToolCall[] }`
+  — OpenAI function calling, same concurrency limiter, `tool` role messages supported in `AIChatMessage`.
+- `embed(text) → number[]` (1536 dims, matches the existing column) — needed in Phase 4.
+- Separate model env var for the DM: `OPENAI_AGENT_MODEL` (tool calling quality matters more than for bulk generation).
+
+### 2.2 Tool definition
+
+```ts
+interface AgentTool<TArgs> {
+  name: string;                       // snake_case, e.g. 'spawn_monster'
+  description: string;                // when to use it — this is the DM's manual
+  parameters: ZodSchema<TArgs>;       // validated before execute; converted to JSON Schema for OpenAI
+  scopes: AgentScopeEnum[];           // OPENING | TURN
+  execute(args: TArgs, context: AgentToolContext): Promise<AgentToolResult>;
+}
+
+interface AgentToolContext { campaignId: number; characterId: number; turnNumber: number; events: TurnEventCollector; }
+interface AgentToolResult { ok: boolean; data?: unknown; error?: string; }   // errors go back to the model, never thrown out of the loop
+```
+
+- Tools sit at the **orchestration level** (they combine services: e.g. `spawn_monster` touches monster +
+  monster_instance + poi_monster_instance). Location: `orchestration/agent/tools/{group}Tools.ts`, registry
+  built in `orchestration/index.ts` with services injected.
+- Each write tool runs in **its own short transaction**. We do not hold one DB transaction across LLM calls.
+- Every ID argument is checked to belong to the campaign. Positions are checked against the POI grid
+  (in bounds, tile kind `floor` or `door`, not occupied).
+- Write tools push a **turn event** (see §2.4) so the client learns what changed without diffing.
+- Guard rails: max creations per turn (e.g. 3 NPCs, 3 monsters, 5 items), max tool rounds per turn (10).
+
+### 2.3 Turn loop (`PlayOrchestration.processTurn`)
+
+1. Lock: reject if `game_state.turn_in_progress` (409) — one turn per campaign at a time.
+2. Build context (TDD §3.3): instructions, campaign context (world, currency, party level, time, weather),
+   chapter summary, scene state (POI + area path + nearby POIs + NPCs with relationship + visible monsters +
+   items + player effective stats/HP/conditions/modifiers), last N conversations, and the **player actions
+   since the last turn** (§2.5).
+3. Tool loop with `chatWithTools` until a text answer or the round cap.
+4. Post-turn (same request, after the narrative is ready):
+   save user + assistant conversation (with events in `metadata`), mark the player actions used by this turn
+   (`turn_number`), decrement modifier and condition TTLs and delete expired ones,
+   append to chapter summary (cheap LLM call), handle `end_chapter` if it was called.
+5. Release lock (in `finally`).
+
+### 2.4 Turn result (what the client receives)
+
+```jsonc
+{
+  "turnNumber": 16,
+  "narration": "Grella slides two vials across the counter…",
+  "events": [
+    { "type": "moved", "poiId": 12, "poiName": "Grella's Emporium" },
+    { "type": "npc_met", "npcId": 4, "name": "Grella Ironbark" },
+    { "type": "item_grant", "grantId": 31, "items": [{ "itemId": 9, "name": "Healing Potion", "count": 2, "rarity": "common" }], "cost": 100, "source": "purchase" },
+    { "type": "quest_offer", "questId": 7, "name": "Rats in the Cellar" },
+    { "type": "modifier_added", "label": "Blessed", "modifier": "ac", "value": 1, "ttl": 10 },
+    { "type": "hp_changed", "hp": 9, "maxHp": 12 },
+    { "type": "time_changed", "inGameTime": "Dusk, day 2", "inGameWeather": "Light rain" },
+    { "type": "chapter_ended", "chapterNumber": 1, "title": "Smoke over Varn" }
+  ],
+  "sceneChanged": true        // client refetches GET /scene
+}
+```
+
+v1 returns this as plain JSON (TDD §5.3). Streaming over SSE (tool activity lines + narration tokens) comes
+in Phase 5 — the engine already emits events, so only the transport changes.
+
+### 2.5 Player actions (outside the chat)
+
+Some things the player does without typing — accepting or declining item offers and quests now; later
+equip/unequip, use an item from the inventory, prepare a spell. They must be saved and must reach the DM.
+
+- Stored in the `player_actions` table (§4), one row per action, with `turn_number = null` until a turn uses it.
+- The next turn's context gets a "Since your last message the player:" block built from the unused actions.
+  After the turn they are stamped with that `turn_number`, so they are never sent twice.
+- The chat shows them as small grey lines between messages.
+- The opening and agent tools do **not** write player actions — only the player's own UI actions do.
+
+**Movement is by chat only** (decision 6). The player says where they go; the DM calls `set_player_position`
+(same POI) or `move_player` (another POI). The map is display only.
+
+---
+
+## 3. Tool catalog
+
+Legend: **R** read · **W** write · **O** available to the opening · Phase = when it ships (§6).
+New compared to `RAW.md` is marked ★.
+
+### World & location
+| Tool | | Does | O | Phase |
+|---|---|---|---|---|
+| `get_area_list` | R | Areas by parent/depth/name | ✓ | 2 |
+| `get_poi_list` | R | POIs by area/name, with short description | ✓ | 2 |
+| `get_poi_detail` ★ | R | One POI: description, legend (symbol meanings), walkable tiles summary, occupants | ✓ | 2 |
+| `move_player` ★ | W | Set `current_poi_id` + player position (validated tile). Emits `moved` | ✓ | 2 |
+| `set_player_position` ★ | W | Move within the current POI | ✓ | 3 |
+| `update_poi` | W | Update description/state text (e.g. "the gate is now broken") |  | 3 |
+| `create_area` / `create_poi` | W | New places. `create_poi` needs the ASCII + tile-display generators (slow nested LLM calls) → run them inline but cap at 1 per turn |  | 5 |
+
+Event types emitted by write tools: `moved`, `npc_met`, `item_grant`, `items_removed`, `balance_changed`,
+`quest_offer`, `quest_updated`, `modifier_added`, `modifier_removed`, `condition_added`, `condition_removed`,
+`hp_changed`, `resource_changed`, `time_changed`, `chapter_ended`.
+
+### NPCs
+| Tool | | Does | O | Phase |
+|---|---|---|---|---|
+| `get_npc_list` | R | Filter by POI/name/faction; includes relationship with the player | ✓ | 2 |
+| `get_npc_detail` ★ | R | Full profile + memory + relationship tags | ✓ | 2 |
+| `place_npc` ★ | W | Put/move an NPC into a POI at a position (`poi_npcs`) | ✓ | 2 |
+| `create_npc` | W | Agent supplies the full profile (validated with the generation Zod schema — no nested LLM call) | ✓ | 3 |
+| `update_npc_memory` | W | Append an interaction memory |  | 3 |
+| `update_npc_relationship` ★ | W | Relationship level, tags (`owes favor`…), sets `firstMetChapterId` on first meeting. Emits `npc_met` |  | 3 |
+| `update_npc_status` | W | `status` (alive/dead/missing/…) and combat HP if a profile exists |  | 3 |
+| `recruit_companion` / `dismiss_companion` | W | Max 3, requires combat profile |  | 5 |
+
+### Monsters (on demand only — campaign generation does not create any; the DM creates them when the story needs them)
+| Tool | | Does | O | Phase |
+|---|---|---|---|---|
+| `get_monster_list` | R | Templates by name/type/CR | ✓ | 2 |
+| `create_monster` | W | New template, agent-supplied stat block (Zod) | ✓ | 2 |
+| `spawn_monster` ★ | W | Create `monster_instance` (+ HP within min/max) and place it in a POI | ✓ | 2 |
+| `update_monster_instance` ★ | W | HP / status (dead, fled, unconscious) / move |  | 3 |
+
+### Items, inventory & currency
+| Tool | | Does | O | Phase |
+|---|---|---|---|---|
+| `get_item_list` | R | Filter type/rarity/cost/name | ✓ | 2 |
+| `create_item` | W | Agent-supplied item (Zod, same as generation) | ✓ | 2 |
+| `place_item` ★ | W | Put an item in the POI (`poi_items`: hidden, container, position) | ✓ | 2 |
+| `give_starting_items` ★ | W | Opening only: inventory + balance directly, source `starting` | ✓ | 2 |
+| `offer_items` ★ | W | Creates a **pending item grant** (loot / purchase with cost / reward). Emits `item_grant`. Player confirms in the modal |  | 3 |
+| `take_items` ★ | W | Remove/consume from inventory (sold, used, stolen) |  | 3 |
+| `adjust_balance` ★ | W | Add/remove currency (rewards, fines). Purchases go through `offer_items` so cost is only paid on accept |  | 3 |
+| `get_character_inventory` ★ | R | What the player carries / has equipped |  | 3 |
+
+### Character state ★ (from RAW notes on modifiers)
+| Tool | | Does | O | Phase |
+|---|---|---|---|---|
+| `get_character_sheet` | R | Effective stats (base + flat + override), HP, conditions, modifiers, resources, recent player actions | ✓ | 2 |
+| `add_stat_modifier` | W | `character_stat_modifier` (source `effect`, flat/override, optional ttl in turns, label). Emits `modifier_added` | ✓ | 2 |
+| `remove_stat_modifier` | W | By id/label |  | 3 |
+| `add_effect_modifier` | W | Immunity / resistance / vulnerability / condition immunity | ✓ | 2 |
+| `remove_effect_modifier` | W | |  | 3 |
+| `add_condition` | W | `character_conditions` (poisoned, frightened, …, or `custom` with a label), optional ttl. Rejected if the character has a matching condition immunity. Emits `condition_added` | ✓ | 2 |
+| `remove_condition` | W | By condition/label. Emits `condition_removed` |  | 3 |
+| `change_hp` | W | Damage / heal, clamped 0..effective max HP. Emits `hp_changed` |  | 3 |
+| `spend_resource` / `restore_resource` | W | Class/race resources (e.g. Ki, Rage) |  | 3 |
+
+### Spells, quests, lore, factions, reference
+| Tool | | Does | O | Phase |
+|---|---|---|---|---|
+| `get_spell_list` / `create_spell` | R/W | | | 3 |
+| `get_quest_list` | R | Status/difficulty/tag filters (quests are on demand too — none exist until the DM creates them) | ✓ | 2 |
+| `create_quest` | W | | ✓ | 2 |
+| `offer_quest` ★ | W | Emits `quest_offer` → player accepts (→ `in_progress`) or declines |  | 3 |
+| `update_quest` | W | Status / details |  | 3 |
+| `get_lore_list` / `create_lore` | R/W | | ✓ (read) | 3 |
+| `get_related_lore` | R | RAG over lore |  | 4 |
+| `get_faction_list` / `update_faction` / `create_faction` | R/W | Reputation & influence toward player |  | 3 |
+| `get_class_list` / `get_race_list` | R | | ✓ | 2 |
+
+### Game flow ★
+| Tool | | Does | O | Phase |
+|---|---|---|---|---|
+| `set_time_and_weather` | W | `in_game_time` / `in_game_weather`. Emits `time_changed` | ✓ | 2 |
+| `finish_opening` | W | Opening only — see §1 | ✓ | 2 |
+| `end_chapter` | W | Title + final summary + decisions + related ids → store chapter, embedding, open next chapter |  | 4 |
+| `recall_past_events` | R | RAG over chapter summaries |  | 4 |
+
+---
+
+## 4. Database changes (migrations)
+
+| Table | Change | Why |
+|---|---|---|
+| `campaign_game_state` | + `status` (`not_started` \| `starting` \| `active` \| `start_failed`), + `start_process_id`, + `turn_in_progress` bool, + `current_chapter_id` FK | Opening idempotency, turn lock, chapter link |
+| `conversations` | + `metadata` JSONB (events of that turn) | Replaying event chips when history loads |
+| `item_grants` (new) | `id, campaign_id, character_id, turn_number, source, items JSONB [{itemId,count}], cost int, status pending\|accepted\|declined, resolved_at` | Confirmation modal (US-011); cost charged on accept |
+| `npcs` | + `status` (default `alive`) | `update_npc_status` |
+| `character_stat_modifiers` | + `label` (e.g. "Blessed") | Show the player *why* a stat changed |
+| `character_effect_modifiers` | + `source`, `label`, `ttl` | Same lifecycle as stat modifiers (temporary resistances) |
+| `quests` | (none — offer = response event; `open` → `in_progress` on accept) | |
+| `character_conditions` (new) | `id, character_id, condition` (`blinded`, `charmed`, `deafened`, `exhaustion`, `frightened`, `grappled`, `incapacitated`, `invisible`, `paralyzed`, `petrified`, `poisoned`, `prone`, `restrained`, `stunned`, `unconscious`, `custom`), `label` (required for `custom`), `description`, `level` (exhaustion only), `source`, `ttl` (turns, nullable), `created_at` | Conditions are states, not stat numbers — they don't fit the modifier tables. `condition_immunities` effect modifiers block matching conditions |
+| `player_actions` (new) | `id, campaign_id, character_id, type` (accept/decline items or quest; later `equip`, `unequip`, `use_item`, `prepare_spell`), `payload` JSONB, `turn_number` (nullable = not yet seen by the DM), `created_at` | Player actions outside the chat reach the DM (§2.5) and show in history |
+
+Positions stay as stored today: `poi_npcs.position` JSON `{x,y}` string, `game_state.position`
+array `[{ object: 'player'|'companion', objectId, position: {x,y} }]`. Use the same `{x,y}` JSON for
+`poi_items.position` and `poi_monster_instances.position`.
+
+New backend pieces (per backend architecture): repositories for monster, monsterInstance, poiItem,
+poiMonsterInstance, inventory, characterStatModifier, characterEffectModifier, characterCondition,
+conversation, chapter, itemGrant, playerAction;
+services `monster`, `scene` (assembles current POI view, walkability checks), `conversation`,
+`chapter`, `characterState` (effective stats, HP, modifiers, conditions, inventory), `playerAction`; `PlayOrchestration` (start, turn, grants), `AgentEngine` +
+tool registry; prompts `DM_OPENING.md`, `DM_TURN.md`, `UPDATE_CHAPTER_SUMMARY.md`.
+
+---
+
+## 5. REST API
+
+Same envelope and auth as today; routes follow the existing `/{resource}/campaign/:campaignId` style.
+
+### Play (new `playRoutes`)
+| Method | Endpoint | Does | Phase |
+|---|---|---|---|
+| `GET` | `/play/campaign/:campaignId/state` | status, mode, partyLevel, time, weather, chapter `{number,title}`, location `{poi, areaPath[]}`, activeStartProcessId | 2 |
+| `POST` | `/play/campaign/:campaignId/start` | Starts the opening (idempotent). 202 `{processId}`; 409 if already active; 400 if no character | 2 |
+| `GET` | `/play/campaign/:campaignId/start/progress/:processId` | SSE: step / complete / error (same event shape as campaign generation) | 2 |
+| `GET` | `/play/campaign/:campaignId/scene` | Current POI: `grid`, `tileDisplay`, `legend`, `tokens[]` (`player`, `npc`, `monster`, `item` — id, name, x, y, extra), `nearbyPois[]` | 2 |
+| `GET` | `/play/campaign/:campaignId/conversations?beforeTurn=&limit=` | Paginated history incl. `metadata.events` and the player actions between messages | 2 |
+| `POST` | `/play/campaign/:campaignId/turn` | `{ message }` (1..2000 chars) → turn result §2.4. 409 if a turn is running or status ≠ active | 3 |
+| `GET` | `/play/campaign/:campaignId/grants?status=pending` | Pending item grants (modal survives a refresh) | 3 |
+| `POST` | `/play/campaign/:campaignId/grants/:grantId/accept` | Adds to inventory, charges cost (400 if not enough balance) | 3 |
+| `POST` | `/play/campaign/:campaignId/grants/:grantId/decline` | Marks declined; next turn's context mentions it | 3 |
+
+### Quests
+| Method | Endpoint | Does | Phase |
+|---|---|---|---|
+| `GET` | `/quest/campaign/:campaignId?status=` | Quest log | 3 |
+| `POST` | `/quest/campaign/:campaignId/:questId/accept` · `/decline` | Quest offer modal | 3 |
+
+### Character panels (Phase 5, TDD §5.2)
+`GET /character/campaign/:campaignId/sheet` (effective stats + breakdown) · `/inventory` · `/equipment` ·
+`PUT /character/campaign/:campaignId/equipment/:inventoryId` (equip → creates stat modifiers from item bonuses, FR-051) ·
+`/spells` + `PUT …/spells/:spellId/prepare` · `/features` · `/resources` · `GET /chapter/campaign/:campaignId`.
+
+---
+
+## 6. Frontend (play page)
+
+### 6.1 Layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ ← Back   Campaign name · Kingdom › Duchy › Grella's Emporium             │
+│          Dusk, day 2 · Light rain   Kaelen HP 9/12 AC 13 [Poisoned] [Sheet]│
+├───────────────────────────────────────────┬──────────────────────────────┤
+│ Chapter 1 — Smoke over Varn               │  ┌────── POI map ─────────┐  │
+│                                           │  │ tiles + tokens          │  │
+│  DM: The bell above the door chimes…      │  │  @ you  ● NPC  ▲ monster│  │
+│     [+ Blessed: AC +1 (10 turns)]  ← chip │  └─────────────────────────┘  │
+│  You: I ask Grella what she sells.        │  Here: Grella (friendly)     │
+│  DM: …                                    │        Rat ×2 (hostile)      │
+│     [Items offered → Review]       ← chip │  Nearby: Docks, Old Chapel   │
+│                                           │                              │
+│ [ What do you do?                 ] Send  │                              │
+└───────────────────────────────────────────┴──────────────────────────────┘
+Only the current POI is shown (no world/area view). The map is display only; movement is asked for in chat.
+Mobile: map collapses into a toggle above the chat.
+The play page has no app sidebar; "Back to Campaign" is the way out (also shown while the opening is generating).
+The play map draws grid lines with column letters and row numbers (C4 is `x=2, y=3`). The DM context carries the
+same names, so the player can ask to walk to a square. The campaign detail map is not gridded.
+Both maps are a fixed viewport: drag to move, wheel or pinch to zoom (arrow keys, `+`, `-`, `0` from the keyboard),
+with a "Fit map" button once the view has changed (`utils/mapCamera.ts`, `hooks/campaign/detail/useMapCamera.ts`).
+The view resets when the player moves to another POI and does not follow the player token.
+Before status = active: full-page "Your story is being prepared" progress (reuse forge progress look).
+```
+
+### 6.2 Files (logic in hooks, per frontend architecture)
+
+| UI | Hook | Responsibility |
+|---|---|---|
+| `pages/CampaignPlay.tsx` | `hooks/play/useCampaignPlay.ts` | Load state/scene/history, trigger start, own messages, send turn, apply events, pending grant/quest state |
+| `components/play/PlayHeaderBar.tsx` | — (presentational) | Location breadcrumb, time/weather, HP/AC |
+| `components/play/PlayOpeningProgress.tsx` | `hooks/play/usePlayOpeningProgress.ts` | SSE connection, step list, retry on failure |
+| `components/play/PlayChatPanel.tsx` | `hooks/play/usePlayChatPanel.ts` | Input text, Enter-to-send, auto-scroll, load older on scroll top |
+| `components/play/PlayMessage.tsx` | — | One message (markdown) + its event chips |
+| `components/play/PlayActionLine.tsx` | — | Grey line for a player action ("You accept Iron Sword.") |
+| `components/play/PlayEventChip.tsx` | — | Renders one turn event |
+| `components/play/PlaySceneMap.tsx` | `hooks/play/usePlaySceneMap.ts` | Reuse `POIMapCanvas` + token overlay layer, hover/selected token (display only) |
+| `components/play/PlaySceneOccupants.tsx` | — | Who/what is here, nearby POIs |
+| `components/play/ItemGrantModal.tsx` | `hooks/play/useItemGrantModal.ts` | Accept/decline (callbacks from page hook) |
+| `components/play/QuestOfferModal.tsx` | `hooks/play/useQuestOfferModal.ts` | Accept/decline |
+| `api/playApi.ts`, `models/playInterfaces.ts`, `campaignPlay.*` i18n keys | | |
+
+**Map reuse:** `POIMapCanvas` already draws the POI on a canvas in an animation loop (`drawPoiFrame`) with
+zoom, scrolling and hover-tile tracking. Extend it with an optional `tokens` prop, drawn in the same loop right
+after `drawPoiFrame` so they stay aligned at every zoom level. The campaign detail page passes none, so it
+behaves as before.
+
+Sending a turn: optimistic user bubble → "The DM is thinking…" bubble → replace with narration + chips →
+refetch scene if `sceneChanged` → open the grant/quest modal if an event asks for it. Input is
+disabled while a turn runs.
+
+---
+
+## 7. Phases
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1. **Foundations** | Provider tool calling, agent engine + tool registry, missing repositories/services, migrations in §4 (incl. `character_conditions`, `player_actions`), monster service | ✅ Completed |
+| 2. **Opening + play page without turns** | Opening tools (**O**), `start` + SSE, `state`, `scene`, `conversations`; play page shows progress → map with tokens → opening narration | ✅ Completed (gaps in §7.2) |
+| 3. **Turn loop** | `POST /turn`, remaining Phase-3 tools, events, chat UI, item grant + quest offer modals, chapter summary, modifier TTL | ✅ Completed (gaps in §7.2) |
+| 4. **Chapters & memory** | `end_chapter`, embeddings (`embed()`), `recall_past_events`, `get_related_lore` | ⬜ Not started |
+| 5. **Character panels & extras** | ~~Sheet/inventory/equipment/spells/features/resources panels, equip → modifiers~~ (done, §7a); quest log panel, companions, `create_area`/`create_poi`, turn streaming over SSE | ⬜ Not started |
+
+### 7.1 How "completed" was verified
+
+- Server type-check and client build pass.
+- Migrations 043–049 were run against a throwaway database; the play API was tested end to end there, and the
+  play page was clicked through in a headless browser.
+- **The model was a script in all of these tests.** The DM prompts and tool descriptions have not been tried
+  with a real LLM yet.
+- Existing databases still need `npm run db:migrate` in `server/`.
+
+### 7.2 Gaps left in Phases 1–3
+
+Tools:
+- `create_npc`, `set_player_position`, `get_lore_list` are turn-only; §3 also lists them for the opening.
+- `update_monster_instance` changes HP and status but cannot move the creature.
+- `update_npc_status` changes status only, not combat-profile HP.
+- List tools have fewer filters than §3: `get_area_list` none; `get_poi_list` area only; `get_npc_list` and
+  `get_monster_list` text search only; `get_item_list` type and search; `get_quest_list` status only.
+- `get_character_sheet` does not include recent player actions (the turn context does).
+
+Play page:
+- Hovering a tile names it and describes who and what stands there (player, people, creatures, visible items): only what the character can see, so no exact monster HP or AC and no hidden items. Clicking a person, creature or item (on the map or in the "Here" list) opens a side panel with what the character can tell about it; NPC backstory, personality and memories and monster stat blocks are not sent. No selected state on the map token.
+- History is lazy loaded: the newest 30 messages first, earlier pages when the reader scrolls near the top (the button stays as a retry and keyboard fallback). Loaded messages are not virtualised. Migration 052 indexes `conversations (campaign_id, turn_number, id)`, `poi_npcs (npc_id)` and `poi_monster_instances (monster_instance_id)`.
+
+### 7.3 Differences from the design above
+
+| Section | Design | Built |
+|---|---|---|
+| §2.1 | Function calling in `chatWithTools` | Uses `/v1/responses` (reasoning models refuse tools on chat completions); other calls still use chat completions |
+| §2.2, §2.5 | Walkable = `floor`, `door` | `floor`, `door`, `vegetation`; items may also lie on object tiles |
+| §2.3, §4 | `turn_in_progress` bool | `turn_started_at` timestamp; a lock older than 5 minutes is ignored. |
+| §4 | `item_grants` columns | Also `poi_id`, so accepted loot is removed from that place |
+| §5 | 400 for no character, unreachable tile, not enough balance | 422 (400 is only for a malformed body); model failure with nothing changed is 502 |
+| §5 | `state` fields | Also `character`, `currencyName`, `turnInProgress` |
+| §6.1 | `[Sheet]` button in the header | Not shown until Phase 5 |
+| §6.2 | Messages rendered as markdown | Plain text (the client has no markdown library; prompts ask for plain prose) |
+
+---
+
+## 7a. Character menu (from Phase 5, built 2026-12-04)
+
+A **Character** button in the play header opens a drawer with four tabs. Everything comes from one call,
+`GET /play/campaign/:campaignId/character`, and every change returns the refreshed menu.
+
+| Tab | Shows | Player can |
+|---|---|---|
+| Sheet | Name, race, class, level, alignment, HP/AC/speed, ability scores (base → effective), skills with modifiers, languages, conditions, active modifiers and effects, money, persona | — |
+| Inventory | Equipment slots, then the bag: everything carried, worn items marked "Equipped · slot" (type, rarity, count, bonuses, armor/weapon properties, description). An info icon beside each name shows all item details | Equip / unequip |
+| Progression | Class features by level (unlocked or upcoming), race traits, class resources, proficiency bonus, spellcasting progression | — |
+| Spellbook | Spellcasting ability, save DC, attack bonus, slots (used/available), cantrips and spells | Prepare / unprepare (prepared casters only, up to the limit) |
+
+"Active spells" means the prepared spells (decision 7).
+
+**Equipment rules**
+- Slots are exactly the `equipSlot` values of `GENERATE_ITEM_DETAILED.md`: `armor`, `head`, `neck`, `back`, `legs`,
+  `belt`, `ring`, `feet`, `gloves`, `ammunition`, `left_hand`, `right_hand`, `two_handed`, and `hand`, which takes
+  the right hand, else the left. `two_handed` holds both the right and the left hand. Items without a slot cannot
+  be equipped. The DM's `create_item` gives weapons `hand` and armor `armor` when it sets none, as that prompt does.
+- Equipping into an occupied slot unequips what was there. One item of a stack is equipped (ammunition: the
+  whole stack); unequipping merges it back into the stack.
+- Stored in a new `inventory.equipped_slot` column (migration 050); `equipped` is kept in sync.
+- Bonuses: the item's `flat_bonus` / `override_bonus` become `character_stat_modifiers` with source `equipment`
+  and `source_slug = inventory:{id}`, removed on unequip or when the item leaves the inventory. `hp` is read as `max_hp`.
+- AC (decision 8): with armor equipped, base AC = armor `ac` + DEX modifier, no category caps; without armor,
+  the character's unarmored AC. Flat and override `ac` bonuses (e.g. a shield) apply on top.
+- Equip / unequip / prepare are free, instant, blocked while a turn runs, and saved as player actions, so the
+  DM reads them in the next turn ("equipped Chain Mail"). The turn context also marks equipped items and lists
+  prepared spells and slots.
+
+**Spell slots** — the DM spends them with `use_spell_slot { level, spellId? }` (the spell must be prepared and at
+or below the slot level; cantrips need none; no slot left → refused) and returns them with
+`restore_spell_slots { level?, amount? }` (no level = long rest, all slots). Both show as chips in the chat and
+in the Spellbook tab.
+
+**API**
+| Method | Endpoint | Does |
+|---|---|---|
+| `GET` | `/play/campaign/:campaignId/character` | `{ sheet, equipment, inventory, progression, spellbook }` |
+| `POST` | `/play/campaign/:campaignId/inventory/:inventoryId/equip` | Body `{ slot? }` (`right_hand` / `left_hand` for a `hand` item). 422 not equippable |
+| `POST` | `/play/campaign/:campaignId/inventory/:inventoryId/unequip` | |
+| `POST` | `/play/campaign/:campaignId/spells/:spellId/prepare` | Body `{ isPrepared }`. 422 over the limit or not a prepared caster |
+
+---
+
+## 8. Decisions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | How the campaign starts | Option C: own entry point (`POST /play/.../start`, background + SSE), same agent engine and tools (§1) |
+| 2 | Turn transport | Plain JSON in v1; SSE streaming in Phase 5 (§2.4) |
+| 3 | Map scope | Current POI only (§6.1) |
+| 4 | Conditions | New `character_conditions` table + `add_condition` / `remove_condition` tools (§3, §4) |
+| 5 | Monsters & quests at generation | No — on demand only, created by the DM when the story needs them |
+| 6 | Movement | **Chat only** (changed 2026-12-04; click-to-move was built, then removed). The DM moves the player with `set_player_position` / `move_player` |
+| 7 | Spellbook "active spells" | The prepared spells; prepared casters toggle them (§7a) |
+| 8 | Armor AC | Armor `ac` + DEX modifier, item bonuses on top, no D&D category caps (§7a) |

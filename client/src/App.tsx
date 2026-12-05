@@ -6,6 +6,7 @@ import useApp from '@/hooks/global/useApp';
 import ProtectedRoutes from '@/components/global/ProtectedRoutes';
 import GlobalLogic from '@/components/global/GlobalLogic';
 import MainCommonWrap from '@/components/global/MainCommonWrap';
+import FocusWrap from '@/components/global/FocusWrap';
 
 // Pages
 import Register from '@/pages/Register';
@@ -35,13 +36,15 @@ export default function App() {
             {/* Protected routes */}
             <Route element={<ProtectedRoutes />}>
               <Route element={<GlobalLogic />}>
+                <Route element={<FocusWrap />}>
+                  <Route path="/campaigns/:id/play" element={<CampaignPlay />} />
+                </Route>
                 <Route element={<MainCommonWrap />}>
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/campaigns" element={<Campaigns />} />
                   <Route path="/campaigns/new" element={<CreateCampaign />} />
                   <Route path="/campaigns/:id" element={<CampaignDetail />} />
                   <Route path="/campaigns/:id/character/new" element={<CreateCharacter />} />
-                  <Route path="/campaigns/:id/play" element={<CampaignPlay />} />
                   <Route path="/workshop" element={<Dashboard />} />
                   <Route path="/settings" element={<Dashboard />} />
                 </Route>

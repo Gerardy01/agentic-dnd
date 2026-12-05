@@ -56,3 +56,103 @@ export const PoiTileKindEnum = {
 } as const;
 
 export type PoiTileKindType = (typeof PoiTileKindEnum)[keyof typeof PoiTileKindEnum];
+
+export const GameStatusEnum = {
+  NOT_STARTED: 'not_started',
+  STARTING: 'starting',
+  ACTIVE: 'active',
+  START_FAILED: 'start_failed',
+} as const;
+
+export type GameStatusType = (typeof GameStatusEnum)[keyof typeof GameStatusEnum];
+
+export const ConversationRoleEnum = {
+  USER: 'user',
+  ASSISTANT: 'assistant',
+} as const;
+
+export type ConversationRoleType = (typeof ConversationRoleEnum)[keyof typeof ConversationRoleEnum];
+
+export const SceneTokenTypeEnum = {
+  PLAYER: 'player',
+  NPC: 'npc',
+  MONSTER: 'monster',
+  ITEM: 'item',
+} as const;
+
+export type SceneTokenType = (typeof SceneTokenTypeEnum)[keyof typeof SceneTokenTypeEnum];
+
+export const PlayerActionTypeEnum = {
+  ACCEPT_ITEMS: 'accept_items',
+  DECLINE_ITEMS: 'decline_items',
+  ACCEPT_QUEST: 'accept_quest',
+  DECLINE_QUEST: 'decline_quest',
+  EQUIP_ITEM: 'equip_item',
+  UNEQUIP_ITEM: 'unequip_item',
+  PREPARE_SPELL: 'prepare_spell',
+  UNPREPARE_SPELL: 'unprepare_spell',
+} as const;
+
+/** Where an equipped item is worn (the item equip slots, `hand` resolved to a side), in display order */
+export const EquipmentSlotEnum = {
+  ARMOR: 'armor',
+  HEAD: 'head',
+  NECK: 'neck',
+  BACK: 'back',
+  RIGHT_HAND: 'right_hand',
+  LEFT_HAND: 'left_hand',
+  GLOVES: 'gloves',
+  RING: 'ring',
+  BELT: 'belt',
+  LEGS: 'legs',
+  FEET: 'feet',
+  AMMUNITION: 'ammunition',
+} as const;
+
+export type EquipmentSlot = (typeof EquipmentSlotEnum)[keyof typeof EquipmentSlotEnum];
+
+/** Holds both the right and the left hand */
+export const TWO_HANDED_SLOT = 'two_handed';
+
+export const SpellPreparationTypeEnum = {
+  PREPARED: 'prepared',
+  KNOWN: 'known',
+  PACT_MAGIC: 'pact_magic',
+} as const;
+
+export type PlayerActionType = (typeof PlayerActionTypeEnum)[keyof typeof PlayerActionTypeEnum];
+
+export const TurnEventTypeEnum = {
+  MOVED: 'moved',
+  NPC_MET: 'npc_met',
+  ITEM_GRANT: 'item_grant',
+  ITEMS_RECEIVED: 'items_received',
+  ITEMS_REMOVED: 'items_removed',
+  BALANCE_CHANGED: 'balance_changed',
+  QUEST_OFFER: 'quest_offer',
+  QUEST_UPDATED: 'quest_updated',
+  MODIFIER_ADDED: 'modifier_added',
+  MODIFIER_REMOVED: 'modifier_removed',
+  CONDITION_ADDED: 'condition_added',
+  CONDITION_REMOVED: 'condition_removed',
+  HP_CHANGED: 'hp_changed',
+  RESOURCE_CHANGED: 'resource_changed',
+  SPELL_SLOT_USED: 'spell_slot_used',
+  SPELL_SLOTS_RESTORED: 'spell_slots_restored',
+  TIME_CHANGED: 'time_changed',
+} as const;
+
+export type TurnEventType = (typeof TurnEventTypeEnum)[keyof typeof TurnEventTypeEnum];
+
+export const OpeningStepEnum = {
+  SCOUTING: 'scouting',
+  PLACING: 'placing',
+  POPULATING: 'populating',
+  NARRATING: 'narrating',
+} as const;
+
+export type OpeningStepType = (typeof OpeningStepEnum)[keyof typeof OpeningStepEnum];
+
+export const QuestStatusEnum = {
+  OFFERED: 'offered',
+} as const;

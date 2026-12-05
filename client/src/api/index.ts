@@ -9,6 +9,7 @@ import { NpcApi } from './npcApi';
 import { ItemApi } from './itemApi';
 import { SpellApi } from './spellApi';
 import { CharacterApi } from './characterApi';
+import { PlayApi } from './playApi';
 
 export const authApi = new AuthApi();
 export const accountApi = new AccountApi();
@@ -21,3 +22,4 @@ export const npcApi = new NpcApi();
 export const itemApi = new ItemApi();
 export const spellApi = new SpellApi();
 export const characterApi = new CharacterApi();
+export const playApi = new PlayApi();

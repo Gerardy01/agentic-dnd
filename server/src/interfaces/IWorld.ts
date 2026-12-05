@@ -316,3 +316,18 @@ export type CreatePOINPCRecord = {
   poi_id: number;
   position: string | null;
 };
+
+export type CreatePOIItemRecord = {
+  poi_id: number;
+  item_id: number;
+  count: number;
+  is_hidden: boolean;
+  container: string | null;
+  position: string | null;
+};
+
+export type CreatePOIMonsterRecord = {
+  poi_id: number;
+  monster_instance_id: number;
+  position: string | null;
+};

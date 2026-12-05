@@ -1,5 +1,5 @@
-import { Button, Empty } from 'antd';
-import { ArrowLeftOutlined, FireOutlined } from '@ant-design/icons';
+import { Button } from 'antd';
+import { CompassOutlined } from '@ant-design/icons';
 
 // hooks
 import { useTranslation } from 'react-i18next';
@@ -7,121 +7,136 @@ import useCampaignPlay from '@/hooks/play/useCampaignPlay';
 
 // components
 import PageLoading from '@/components/global/PageLoading';
-
-// constants
-import { ABILITY_KEYS } from '@/constants/dndRules';
-import { palette } from '@/constants/theme';
+import CharacterDrawer from '@/components/play/character/CharacterDrawer';
+import ItemGrantModal from '@/components/play/ItemGrantModal';
+import PlayChatPanel from '@/components/play/PlayChatPanel';
+import PlayHeaderBar from '@/components/play/PlayHeaderBar';
+import PlayOpeningProgress from '@/components/play/PlayOpeningProgress';
+import PlaySceneMap from '@/components/play/PlaySceneMap';
+import PlaySceneOccupants from '@/components/play/PlaySceneOccupants';
+import QuestOfferModal from '@/components/play/QuestOfferModal';
+import SceneTokenDrawer from '@/components/play/SceneTokenDrawer';
 
 // utils
-import { abilityModifier, formatModifier } from '@/utils/characterRules';
+import { GameStatusEnum } from '@/utils/enums';
 
 export default function CampaignPlay(): React.JSX.Element {
-  const { pageLoad, campaign, character, handleBackToCampaign } = useCampaignPlay();
+  const {
+    campaignId,
+    pageLoad,
+    campaign,
+    playState,
+    scene,
+    messages,
+    actions,
+    hasOlderMessages,
+    isLoadingOlder,
+    isTurnRunning,
+    isMapOpen,
+    isCharacterOpen,
+    isAnswering,
+    pendingGrantIds,
+    openGrant,
+    offeredQuestIds,
+    openQuest,
+    handleBackToCampaign,
+    handleToggleMap,
+    handleToggleCharacter,
+    handleCharacterChanged,
+    handleOpeningReady,
+    handleSendMessage,
+    handleLoadOlder,
+    handleReviewGrant,
+    handleDismissGrant,
+    handleAnswerGrant,
+    handleReviewQuest,
+    handleDismissQuest,
+    handleAnswerQuest,
+    isTokenPanelOpen,
+    selectedTokens,
+    handleSelectTokens,
+    handleCloseTokenPanel,
+  } = useCampaignPlay();
 
   const { t } = useTranslation();
 
-  if (pageLoad || !campaign || !character) return <PageLoading />;
+  if (pageLoad || !campaign || !playState) return <PageLoading />;
+
+  if (playState.status !== GameStatusEnum.ACTIVE) {
+    return (
+      <PlayOpeningProgress
+        campaignId={campaignId}
+        status={playState.status}
+        onReady={handleOpeningReady}
+        onBack={handleBackToCampaign}
+      />
+    );
+  }
 
   return (
     <div>
-      <Button type="text" icon={<ArrowLeftOutlined />} onClick={handleBackToCampaign} style={styles.backBtn}>
-        {t('campaignPlay.backToCampaign')}
+      <PlayHeaderBar
+        campaignName={campaign.name}
+        state={playState}
+        onBack={handleBackToCampaign}
+        onOpenCharacter={handleToggleCharacter}
+      />
+
+      <Button className="play-map-toggle" icon={<CompassOutlined />} onClick={handleToggleMap}>
+        {isMapOpen ? t('campaignPlay.map.hide') : t('campaignPlay.map.show')}
       </Button>
 
-      <div style={styles.eyebrow}>
-        <FireOutlined />
-        <span>{campaign.name}</span>
-      </div>
-      <h1 style={styles.title}>{character.name}</h1>
-      <p style={styles.subtitle}>
-        {t('campaignPlay.characterLine', {
-          level: character.level,
-          hp: character.hp,
-          maxHp: character.maxHp,
-          ac: character.ac,
-          speed: character.speed,
-        })}
-      </p>
+      <div className="play-layout">
+        <PlayChatPanel
+          chapter={playState.chapter}
+          currencyName={playState.currencyName}
+          messages={messages}
+          actions={actions}
+          hasOlderMessages={hasOlderMessages}
+          isLoadingOlder={isLoadingOlder}
+          isTurnRunning={isTurnRunning}
+          pendingGrantIds={pendingGrantIds}
+          offeredQuestIds={offeredQuestIds}
+          onSend={handleSendMessage}
+          onLoadOlder={handleLoadOlder}
+          onReviewGrant={handleReviewGrant}
+          onReviewQuest={handleReviewQuest}
+        />
 
-      <div style={styles.stats}>
-        {ABILITY_KEYS.map((key) => (
-          <div key={key} style={styles.stat}>
-            <div style={styles.statLabel}>{t(`createCharacter.abilitiesShort.${key}`)}</div>
-            <div style={styles.statValue}>{character.stat[key]}</div>
-            <div style={styles.statModifier}>{formatModifier(abilityModifier(character.stat[key]))}</div>
-          </div>
-        ))}
+        {scene && (
+          <aside className={isMapOpen ? 'play-side is-open' : 'play-side'}>
+            <PlaySceneMap scene={scene} character={playState.character} onSelectTokens={handleSelectTokens} />
+            <PlaySceneOccupants scene={scene} onSelectTokens={handleSelectTokens} />
+          </aside>
+        )}
       </div>
 
-      <div style={styles.narrative}>
-        <Empty description={t('campaignPlay.narrativeComingSoon')} />
-      </div>
+      <ItemGrantModal
+        grant={openGrant}
+        isAnswering={isAnswering}
+        onAnswer={handleAnswerGrant}
+        onDismiss={handleDismissGrant}
+      />
+      <CharacterDrawer
+        campaignId={campaignId}
+        isOpen={isCharacterOpen}
+        isLocked={isTurnRunning}
+        currencyName={playState.currencyName}
+        onClose={handleToggleCharacter}
+        onChanged={handleCharacterChanged}
+      />
+      <SceneTokenDrawer
+        isOpen={isTokenPanelOpen}
+        tokens={selectedTokens}
+        currencyName={playState.currencyName}
+        onClose={handleCloseTokenPanel}
+      />
+      <QuestOfferModal
+        quest={openQuest}
+        isAnswering={isAnswering}
+        onAnswer={handleAnswerQuest}
+        onDismiss={handleDismissQuest}
+      />
     </div>
   );
 }
-
-const styles: { [key: string]: React.CSSProperties } = {
-  backBtn: {
-    color: palette.inkMuted,
-    padding: '0 8px',
-    marginLeft: '-8px',
-    marginBottom: '20px',
-  },
-  eyebrow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    color: palette.bronze,
-    fontSize: '13px',
-    letterSpacing: '2px',
-    textTransform: 'uppercase',
-    marginBottom: '6px',
-  },
-  title: {
-    fontFamily: 'var(--font-display)',
-    fontSize: 'clamp(36px, 5vw, 52px)',
-    fontWeight: 700,
-    lineHeight: 1.1,
-    color: palette.ink,
-    margin: '0 0 8px',
-  },
-  subtitle: {
-    color: palette.inkMuted,
-    fontSize: '17px',
-    marginBottom: '20px',
-  },
-  stats: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))',
-    gap: '8px',
-    maxWidth: '640px',
-    marginBottom: '28px',
-  },
-  stat: {
-    textAlign: 'center',
-    background: palette.surface,
-    border: `1px solid ${palette.border}`,
-    borderRadius: '12px',
-    padding: '8px 4px',
-  },
-  statLabel: {
-    fontSize: '12px',
-    color: palette.inkSubtle,
-    textTransform: 'uppercase',
-  },
-  statValue: {
-    fontSize: '20px',
-    fontWeight: 700,
-    color: palette.ink,
-  },
-  statModifier: {
-    fontSize: '13px',
-    color: palette.bronze,
-  },
-  narrative: {
-    background: palette.surface,
-    border: `1px solid ${palette.border}`,
-    borderRadius: '24px',
-    padding: '48px 24px',
-  },
-};

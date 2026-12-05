@@ -1,40 +1,62 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+
+// hooks
+import useMapCamera, { type MapPointerHandlers } from '@/hooks/campaign/detail/useMapCamera';
 
 // utils
-import { buildPoiTerrain, cropPoiTile, drawPoiFrame, loadPoiTileImages, type PoiTerrain } from '@/utils/poiTileRenderer';
+import type { MapPoint } from '@/utils/mapCamera';
+import {
+  buildPoiTerrain,
+  cropPoiTile,
+  drawPoiFrame,
+  drawPoiRulers,
+  drawPoiTokens,
+  loadPoiTileImages,
+  type PoiTerrain,
+  type PoiToken,
+} from '@/utils/poiTileRenderer';
 
 // interfaces
 import type { POIAsciiLegendItem, PoiTileDisplay } from '@/models/worldInterfaces';
 
-const MIN_FIT_TILE_SIZE = 14;
-const MAX_FIT_TILE_SIZE = 40;
-const ZOOM_STEP = 1.25;
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 3;
+/** Room taken by the row numbers and column letters around a gridded map */
+const GRID_RULER_WIDTH = 22;
+const GRID_RULER_HEIGHT = 18;
 
-interface HoverTile {
-  x: number;
-  y: number;
+export interface POIMapOverlay {
+  tokens?: PoiToken[];
+  /** Tiles that react to a click; the others keep the plain cursor */
+  isTileClickable?: (x: number, y: number) => boolean;
+  onClickTile?: (x: number, y: number) => void;
+  /** Grid lines with column letters and row numbers */
+  showGrid?: boolean;
 }
 
 export interface POIMapHoverInfo {
   symbol: string;
   name: string;
+  /** Hovered tile */
+  x: number;
+  y: number;
+  /** Cursor position in the viewport */
   left: number;
   top: number;
+  /** Open towards the side with more room */
+  isFlippedX: boolean;
+  isFlippedY: boolean;
 }
 
 interface UsePOIMapCanvasReturn {
   containerRef: RefObject<HTMLDivElement | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   isReady: boolean;
-  canZoomIn: boolean;
-  canZoomOut: boolean;
+  preferredHeight: number;
   hoverInfo: POIMapHoverInfo | null;
-  handleMouseMove: (event: MouseEvent<HTMLCanvasElement>) => void;
-  handleMouseLeave: () => void;
-  handleZoomIn: () => void;
-  handleZoomOut: () => void;
+  isDragging: boolean;
+  isMoved: boolean;
+  isOverClickable: boolean;
+  pointerHandlers: MapPointerHandlers;
+  resetView: () => void;
 }
 
 export default function usePOIMapCanvas(
@@ -43,23 +65,44 @@ export default function usePOIMapCanvas(
   legend: POIAsciiLegendItem[],
   highlightSymbol: string | null,
   onHoverSymbol: (symbol: string | null) => void,
-  onPreviewsReady: (previews: Record<string, string>) => void
+  onPreviewsReady: (previews: Record<string, string>) => void,
+  overlay: POIMapOverlay = {}
 ): UsePOIMapCanvasReturn {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { tokens, isTileClickable, onClickTile, showGrid = false } = overlay;
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
   const [terrain, setTerrain] = useState<PoiTerrain | null>(null);
-  const [containerWidth, setContainerWidth] = useState<number>(0);
-  const [zoom, setZoom] = useState<number>(MIN_ZOOM);
-  const [hoverTile, setHoverTile] = useState<HoverTile | null>(null);
-  const [hoverInfo, setHoverInfo] = useState<POIMapHoverInfo | null>(null);
 
-  const columns = grid[0]?.length ?? 0;
   const legendNames = useMemo(() => new Map(legend.map((entry) => [entry.symbol, entry.name])), [legend]);
 
-  // Fit the whole map to the card width at zoom 1; zooming in makes the card scroll
-  const fitTileSize = columns > 0 ? Math.min(MAX_FIT_TILE_SIZE, Math.max(MIN_FIT_TILE_SIZE, containerWidth / columns)) : 0;
-  const tileSize = Math.floor(fitTileSize * zoom);
+  const handleTapTile = ({ x, y }: MapPoint): boolean => {
+    if (!isTileClickable?.(x, y)) return false;
+
+    onClickTile?.(x, y);
+    return true;
+  };
+
+  const { containerRef, frame, view, preferredHeight, hover, isDragging, isMoved, pointerHandlers, resetView } =
+    useMapCamera(
+      canvasRef,
+      grid[0]?.length ?? 0,
+      grid.length,
+      showGrid ? GRID_RULER_WIDTH : 0,
+      showGrid ? GRID_RULER_HEIGHT : 0,
+      handleTapTile
+    );
+
+  const hoverX = hover?.tile.x;
+  const hoverY = hover?.tile.y;
+  const hoverTile = useMemo(
+    () => (hoverX === undefined || hoverY === undefined ? null : { x: hoverX, y: hoverY }),
+    [hoverX, hoverY]
+  );
+  const hoverSymbol = hoverTile ? grid[hoverTile.y][hoverTile.x] : null;
+
+  useEffect(() => {
+    onHoverSymbol(hoverSymbol);
+  }, [hoverSymbol, onHoverSymbol]);
 
   // Rasterise the SVGs and paint the static terrain once per map
   useEffect(() => {
@@ -87,35 +130,41 @@ export default function usePOIMapCanvas(
     };
   }, [grid, tileDisplay, legend, onPreviewsReady]);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const observer = new ResizeObserver(([entry]) => setContainerWidth(entry.contentRect.width));
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
-
-  // Size the canvas, then animate water and lights (a single still frame when motion is reduced)
+  // Draw the part of the map in view, animating water and lights (a still frame when motion is reduced)
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx || !terrain || tileSize <= 0) return;
+    if (!canvas || !ctx || !terrain || frame.width <= 0 || frame.height <= 0) return;
 
     const pixelRatio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(terrain.columns * tileSize * pixelRatio);
-    canvas.height = Math.round(terrain.rows * tileSize * pixelRatio);
-    canvas.style.width = `${terrain.columns * tileSize}px`;
-    canvas.style.height = `${terrain.rows * tileSize}px`;
-    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    const width = Math.round(frame.width * pixelRatio);
+    const height = Math.round(frame.height * pixelRatio);
+    // Assigning a size clears the canvas, so only do it when the size changed
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
 
-    const drawFrame = (time: number): void =>
-      drawPoiFrame(ctx, terrain, grid, { tileSize, time: time / 1000, highlightSymbol, hoverTile });
+    const { tileSize, offsetX, offsetY } = view;
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      drawFrame(0);
-      return;
-    }
+    const drawFrame = (time: number): void => {
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      ctx.clearRect(0, 0, frame.width, frame.height);
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      // Lamp glow must not spill past the edges of the map
+      ctx.beginPath();
+      ctx.rect(0, 0, terrain.columns * tileSize, terrain.rows * tileSize);
+      ctx.clip();
+      drawPoiFrame(ctx, terrain, grid, { tileSize, time: time / 1000, highlightSymbol, hoverTile, showGrid });
+      if (tokens) drawPoiTokens(ctx, tokens, tileSize, time / 1000);
+      ctx.restore();
+
+      if (showGrid) drawPoiRulers(ctx, view, frame, hoverTile);
+    };
+
+    // Drawn at once, so dragging does not lag a frame behind
+    drawFrame(performance.now());
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     let frameId = 0;
     const animate = (time: number): void => {
@@ -124,55 +173,32 @@ export default function usePOIMapCanvas(
     };
     frameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frameId);
-  }, [terrain, grid, tileSize, highlightSymbol, hoverTile]);
+  }, [terrain, grid, frame, view, highlightSymbol, hoverTile, tokens, showGrid]);
 
-  const handleMouseMove = (event: MouseEvent<HTMLCanvasElement>): void => {
-    const container = containerRef.current;
-    if (!container || tileSize <= 0) return;
-
-    const canvasRect = event.currentTarget.getBoundingClientRect();
-    const x = Math.floor((event.clientX - canvasRect.left) / tileSize);
-    const y = Math.floor((event.clientY - canvasRect.top) / tileSize);
-    const symbol = grid[y]?.[x];
-
-    if (symbol === undefined) {
-      handleMouseLeave();
-      return;
-    }
-
-    if (hoverTile?.x !== x || hoverTile?.y !== y) {
-      setHoverTile({ x, y });
-      onHoverSymbol(symbol);
-    }
-
-    const containerRect = container.getBoundingClientRect();
-    setHoverInfo({
-      symbol,
-      name: legendNames.get(symbol) ?? symbol,
-      left: event.clientX - containerRect.left + container.scrollLeft + 14,
-      top: event.clientY - containerRect.top + container.scrollTop + 14,
-    });
-  };
-
-  const handleMouseLeave = (): void => {
-    setHoverTile(null);
-    setHoverInfo(null);
-    onHoverSymbol(null);
-  };
-
-  const handleZoomIn = (): void => setZoom((previous) => Math.min(MAX_ZOOM, previous * ZOOM_STEP));
-  const handleZoomOut = (): void => setZoom((previous) => Math.max(MIN_ZOOM, previous / ZOOM_STEP));
+  const hoverInfo: POIMapHoverInfo | null =
+    hover && hoverSymbol !== null
+      ? {
+          symbol: hoverSymbol,
+          name: legendNames.get(hoverSymbol) ?? hoverSymbol,
+          x: hover.tile.x,
+          y: hover.tile.y,
+          left: hover.left,
+          top: hover.top,
+          isFlippedX: hover.left > window.innerWidth / 2,
+          isFlippedY: hover.top > window.innerHeight / 2,
+        }
+      : null;
 
   return {
     containerRef,
     canvasRef,
     isReady: terrain !== null,
-    canZoomIn: zoom < MAX_ZOOM,
-    canZoomOut: zoom > MIN_ZOOM,
+    preferredHeight,
     hoverInfo,
-    handleMouseMove,
-    handleMouseLeave,
-    handleZoomIn,
-    handleZoomOut,
+    isDragging,
+    isMoved,
+    isOverClickable: hoverTile !== null && (isTileClickable?.(hoverTile.x, hoverTile.y) ?? false),
+    pointerHandlers,
+    resetView,
   };
 }

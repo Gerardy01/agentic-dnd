@@ -10,6 +10,7 @@ export interface ILoreRepository {
   create(record: CreateLoreRecord, transaction?: Transaction): Promise<Lore>;
   bulkCreate(records: CreateLoreRecord[], transaction?: Transaction): Promise<void>;
   findAllByCampaignIdAndSource(campaignId: number, sourceType: string, sourceIds: number[]): Promise<Lore[]>;
+  findAllByCampaignId(campaignId: number): Promise<Lore[]>;
 }
 
 export class LoreRepository implements ILoreRepository {
@@ -31,5 +32,9 @@ export class LoreRepository implements ILoreRepository {
         },
       },
     });
+  }
+
+  async findAllByCampaignId(campaignId: number): Promise<Lore[]> {
+    return await Lore.findAll({ where: { campaign_id: campaignId }, order: [['id', 'ASC']] });
   }
 }

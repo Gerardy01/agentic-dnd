@@ -236,13 +236,13 @@
       "emptySelectTitle": "Select a Location or Point of Interest",
       "emptySelectSubtitle": "Choose any realm, settlement, or POI from the left navigation tree to inspect its geography, lore, and cartographic layout.",
       "asciiTitle": "Cartographic Layout (ASCII)",
-    "illustratedTitle": "Cartographic Layout",
-    "viewIllustrated": "Illustrated",
-    "viewAscii": "ASCII",
-    "illustratedHint": "Hover a tile or a legend entry to see where it appears on the map",
-    "painting": "Painting the map...",
-    "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out",
+      "illustratedTitle": "Cartographic Layout",
+      "viewIllustrated": "Illustrated",
+      "viewAscii": "ASCII",
+      "illustratedHint": "Hover a tile or a legend entry to see where it appears on the map. Drag to move, scroll to zoom.",
+      "painting": "Painting the map...",
+      "fit": "Fit map",
+      "controls": "Drag or use the arrow keys to move, scroll or use plus and minus to zoom, 0 to fit",
       "copyAscii": "Copy Map",
       "copyAsciiGrid": "Copy ASCII Grid",
       "copyJson": "Copy JSON",
@@ -509,15 +509,15 @@
       "noClasses": "This campaign has no classes yet.",
       "raceMeta": "Speed {{speed}} ft · {{traits}} traits",
       "hitDie": "Hit die d{{die}}",
-    "hoverHint": "Hover over a race or class to read its details.",
-    "speedLabel": "Speed",
-    "languagesLabel": "Languages",
-    "traitsLabel": "Racial Traits",
-    "featuresLabel": "Level 1 Features",
-    "resourcesLabel": "Resources",
-    "spellcastingLabel": "Spellcasting",
-    "spellcastingValue": "{{ability}} · {{type}}",
-    "noDetails": "No details recorded.",
+      "hoverHint": "Hover over a race or class to read its details.",
+      "speedLabel": "Speed",
+      "languagesLabel": "Languages",
+      "traitsLabel": "Racial Traits",
+      "featuresLabel": "Level 1 Features",
+      "resourcesLabel": "Resources",
+      "spellcastingLabel": "Spellcasting",
+      "spellcastingValue": "{{ability}} · {{type}}",
+      "noDetails": "No details recorded.",
       "spellcaster": "Spellcaster"
     },
     "alignments": {
@@ -622,7 +622,271 @@
   },
   "campaignPlay": {
     "backToCampaign": "Back to Campaign",
-    "characterLine": "Level {{level}} · HP {{hp}}/{{maxHp}} · AC {{ac}} · Speed {{speed}} ft",
-    "narrativeComingSoon": "The Dungeon Master is preparing the tale. Narrative play is coming soon."
+    "header": {
+      "hp": "HP {{hp}}/{{maxHp}}",
+      "ac": "AC {{ac}}"
+    },
+    "opening": {
+      "title": "Your story is being prepared",
+      "subtitle": "The Dungeon Master is setting the first scene. This can take a minute.",
+      "failedTitle": "The tale did not begin",
+      "failedText": "The Dungeon Master could not prepare the opening scene. Your campaign and character are safe.",
+      "retry": "Try again",
+      "steps": {
+        "scouting": "Surveying the world",
+        "placing": "Choosing where you begin",
+        "populating": "Setting the scene",
+        "narrating": "Writing the opening"
+      }
+    },
+    "chat": {
+      "chapter": "Chapter {{number}}",
+      "you": "You",
+      "dm": "Dungeon Master",
+      "placeholder": "What do you do?",
+      "send": "Send",
+      "thinking": "The Dungeon Master is thinking…",
+      "loadOlder": "Show earlier messages",
+      "loadOlderFailed": "Could not load earlier messages. Try again"
+    },
+    "map": {
+      "show": "Show map",
+      "hide": "Hide map"
+    },
+    "occupants": {
+      "here": "Here",
+      "nobody": "No one else is in sight.",
+      "nearby": "Nearby",
+      "types": {
+        "npc": "Person",
+        "monster": "Creature",
+        "item": "Item"
+      },
+      "detail": {
+        "hostile": "hostile",
+        "unfriendly": "unfriendly",
+        "neutral": "neutral",
+        "friendly": "friendly",
+        "allied": "allied",
+        "healthy": "unhurt",
+        "hurt": "hurt",
+        "badly_hurt": "badly hurt"
+      }
+    },
+    "tokenPanel": {
+      "title": "On this spot",
+      "gone": "It is no longer here.",
+      "appearance": "Appearance",
+      "mannerism": "Mannerism",
+      "description": "Description",
+      "properties": "Properties",
+      "relationship": "Towards you",
+      "details": "Details",
+      "category": "Category",
+      "slot": "Worn or held",
+      "weight": "Weight",
+      "value": "Value",
+      "quantity": "Quantity",
+      "container": "Found in",
+      "slots": {
+        "armor": "Armor",
+        "hand": "One hand",
+        "left_hand": "Left hand",
+        "right_hand": "Right hand",
+        "two_handed": "Both hands",
+        "head": "Head",
+        "neck": "Neck",
+        "back": "Back",
+        "legs": "Legs",
+        "belt": "Belt",
+        "ring": "Ring",
+        "feet": "Feet",
+        "gloves": "Gloves",
+        "ammunition": "Ammunition"
+      }
+    },
+    "tokenDetails": {
+      "you": "You",
+      "level": "Level {{level}}",
+      "vitals": "HP {{hp}}/{{maxHp}} · AC {{ac}}",
+      "attitude": "Attitude: {{attitude}}",
+      "notMet": "Not met yet",
+      "condition": "Looks {{health}}",
+      "count": "Quantity: {{count}}",
+      "container": "In: {{container}}",
+      "unconscious": "Unconscious"
+    },
+    "offer": {
+      "itemTitle": "You are offered",
+      "saleTitle": "For sale",
+      "questTitle": "A request for help",
+      "accept": "Accept",
+      "buy": "Buy",
+      "decline": "Decline",
+      "price": "Price: {{cost}} {{currency}}"
+    },
+    "difficulty": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard"
+    },
+    "events": {
+      "moved": "Arrived at {{place}}",
+      "npcMet": "Met {{name}}",
+      "itemOffer": "Offered: {{items}}",
+      "itemSale": "For sale: {{items}} ({{cost}} {{currency}})",
+      "itemsReceived": "Received: {{items}}",
+      "itemsRemoved": "Lost: {{items}}",
+      "questOffer": "Quest offered: {{name}}",
+      "questComplete": "Quest complete: {{name}}",
+      "questFailed": "Quest failed: {{name}}",
+      "ended": "{{name}} has ended",
+      "hp": "HP {{amount}} ({{hp}}/{{maxHp}})",
+      "review": "Review",
+      "spellCast": "Cast {{spell}}: level {{level}} slot ({{remaining}}/{{available}} left)",
+      "slotUsed": "Level {{level}} spell slot used ({{remaining}}/{{available}} left)",
+      "slotsRestored": "Spell slots restored",
+      "slotsRestoredLevel": "Level {{level}} spell slots restored"
+    },
+    "effects": {
+      "immunities": "immune to {{effect}}",
+      "resistances": "resists {{effect}}",
+      "vulnerabilities": "vulnerable to {{effect}}",
+      "condition_immunities": "cannot be {{effect}}"
+    },
+    "conditions": {
+      "blinded": "Blinded",
+      "charmed": "Charmed",
+      "deafened": "Deafened",
+      "exhaustion": "Exhaustion",
+      "frightened": "Frightened",
+      "grappled": "Grappled",
+      "incapacitated": "Incapacitated",
+      "invisible": "Invisible",
+      "paralyzed": "Paralyzed",
+      "petrified": "Petrified",
+      "poisoned": "Poisoned",
+      "prone": "Prone",
+      "restrained": "Restrained",
+      "stunned": "Stunned",
+      "unconscious": "Unconscious",
+      "custom": "Custom"
+    },
+    "actions": {
+      "acceptItems": "You accept {{subject}}.",
+      "declineItems": "You decline {{subject}}.",
+      "acceptQuest": "You take on “{{subject}}”.",
+      "declineQuest": "You turn down “{{subject}}”.",
+      "equipItem": "You equip {{subject}}.",
+      "equipReplace": "You equip {{subject}} and take off {{replaced}}.",
+      "unequipItem": "You take off {{subject}}.",
+      "prepareSpell": "You prepare {{subject}}.",
+      "unprepareSpell": "You set {{subject}} aside."
+    },
+    "errors": {
+      "turnTitle": "No answer",
+      "offerTitle": "Could not answer the offer"
+    },
+    "character": {
+      "open": "Character",
+      "title": "Character",
+      "errorTitle": "Could not change your character",
+      "none": "None",
+      "turnsLeft": "{{count}} turns left",
+      "tabs": {
+        "sheet": "Sheet",
+        "inventory": "Inventory",
+        "progression": "Progression",
+        "spellbook": "Spellbook"
+      },
+      "statKeys": {
+        "str": "STR",
+        "dex": "DEX",
+        "con": "CON",
+        "int": "INT",
+        "wis": "WIS",
+        "cha": "CHA",
+        "ac": "AC",
+        "max_hp": "HP",
+        "hp": "HP",
+        "speed": "Speed"
+      },
+      "preparationTypes": {
+        "prepared": "prepares spells each day",
+        "known": "learns spells for good",
+        "pact_magic": "pact magic"
+      },
+      "sheet": {
+        "level": "Level {{level}}",
+        "proficiency": "Proficiency",
+        "money": "Money",
+        "abilities": "Ability scores",
+        "base": "base {{value}}",
+        "skills": "Skills",
+        "languages": "Languages",
+        "status": "Conditions & modifiers",
+        "persona": "Persona"
+      },
+      "inventory": {
+        "equipped": "Equipped",
+        "bag": "Bag",
+        "emptySlot": "Empty",
+        "equippedIn": "Equipped · {{slot}}",
+        "info": "Details of {{name}}",
+        "emptyBag": "Your bag is empty.",
+        "equip": "Equip",
+        "unequip": "Unequip",
+        "armorAc": "AC {{ac}} + DEX",
+        "strRequirement": "Needs STR {{value}}",
+        "stealth": "Stealth disadvantage",
+        "locked": "You can change this once the Dungeon Master has answered.",
+        "slots": {
+          "armor": "Armor",
+          "head": "Head",
+          "neck": "Neck",
+          "back": "Back",
+          "right_hand": "Right hand",
+          "left_hand": "Left hand",
+          "gloves": "Gloves",
+          "ring": "Ring",
+          "belt": "Belt",
+          "legs": "Legs",
+          "feet": "Feet",
+          "ammunition": "Ammunition"
+        }
+      },
+      "progression": {
+        "hitDie": "Hit die d{{die}}",
+        "proficiency": "Proficiency {{bonus}}",
+        "classFeatures": "Class features",
+        "unlocked": "Level {{level}}",
+        "upcoming": "Unlocks at level {{level}}",
+        "resources": "Class resources",
+        "resourceNow": "{{current}}/{{max}} now",
+        "atLevel": "Lv {{level}}: {{value}}",
+        "spellcasting": "Spellcasting",
+        "spellcastingSummary": "Casts with {{ability}}, {{type}}.",
+        "cantripsKnown": "Cantrips known",
+        "spellsKnown": "Spells known",
+        "raceTraits": "{{race}} traits"
+      },
+      "spellbook": {
+        "notCaster": "Your class does not cast spells.",
+        "ability": "Ability",
+        "saveDc": "Spell save DC",
+        "attack": "Spell attack",
+        "slots": "Spell slots",
+        "slotLevel": "Level {{level}}",
+        "preparedCount": "Prepared {{count}}/{{max}} spells. Only prepared spells can be cast.",
+        "knownNote": "Your class learns its spells for good: all of them are always ready.",
+        "cantrips": "Cantrips",
+        "level": "Level {{level}} spells",
+        "ready": "Ready",
+        "prepare": "Prepare",
+        "unprepare": "Unprepare",
+        "range": "Range {{range}}",
+        "save": "{{stat}} save"
+      }
+    }
   }
 }

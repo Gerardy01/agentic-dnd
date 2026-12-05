@@ -1,20 +1,25 @@
 import { Button, Spin } from 'antd';
-import { ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons';
+import { AimOutlined } from '@ant-design/icons';
 
 // hooks
 import { useTranslation } from 'react-i18next';
-import usePOIMapCanvas from '@/hooks/campaign/detail/usePOIMapCanvas';
+import usePOIMapCanvas, { type POIMapOverlay } from '@/hooks/campaign/detail/usePOIMapCanvas';
+
+// utils
+import { tileRef } from '@/utils/gridRef';
 
 // interfaces
 import type { POIAsciiLegendItem, PoiTileDisplay } from '@/models/worldInterfaces';
 
-interface Props {
+interface Props extends POIMapOverlay {
   grid: string[][];
   tileDisplay: PoiTileDisplay;
   legend: POIAsciiLegendItem[];
   highlightSymbol: string | null;
   onHoverSymbol: (symbol: string | null) => void;
   onPreviewsReady: (previews: Record<string, string>) => void;
+  /** Extra tooltip content for what stands on the hovered tile */
+  renderHoverDetail?: (x: number, y: number) => React.ReactNode;
 }
 
 export default function POIMapCanvas({
@@ -24,25 +29,37 @@ export default function POIMapCanvas({
   highlightSymbol,
   onHoverSymbol,
   onPreviewsReady,
+  tokens,
+  renderHoverDetail,
+  isTileClickable,
+  onClickTile,
+  showGrid = false,
 }: Props): React.JSX.Element {
   const {
     containerRef,
     canvasRef,
     isReady,
-    canZoomIn,
-    canZoomOut,
+    preferredHeight,
     hoverInfo,
-    handleMouseMove,
-    handleMouseLeave,
-    handleZoomIn,
-    handleZoomOut,
-  } = usePOIMapCanvas(grid, tileDisplay, legend, highlightSymbol, onHoverSymbol, onPreviewsReady);
+    isDragging,
+    isMoved,
+    isOverClickable,
+    pointerHandlers,
+    resetView,
+  } = usePOIMapCanvas(grid, tileDisplay, legend, highlightSymbol, onHoverSymbol, onPreviewsReady, {
+    tokens,
+    isTileClickable,
+    onClickTile,
+    showGrid,
+  });
 
   const { t } = useTranslation();
 
+  const restingCursor = isOverClickable ? 'pointer' : 'grab';
+
   return (
     <div style={styles.frame}>
-      <div ref={containerRef} style={styles.scroller}>
+      <div ref={containerRef} style={{ ...styles.viewport, height: `clamp(360px, ${preferredHeight}px, 70vh)` }}>
         {!isReady && (
           <div style={styles.loading}>
             <Spin size="small" />
@@ -51,36 +68,38 @@ export default function POIMapCanvas({
         )}
         <canvas
           ref={canvasRef}
-          style={styles.canvas}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
+          style={{ ...styles.canvas, cursor: isDragging ? 'grabbing' : restingCursor }}
+          tabIndex={0}
           role="img"
-          aria-label={t('campaignDetail.map.illustratedTitle')}
+          aria-label={`${t('campaignDetail.map.illustratedTitle')}. ${t('campaignDetail.map.controls')}`}
+          {...pointerHandlers}
         />
-        {hoverInfo && (
-          <div style={{ ...styles.tooltip, left: hoverInfo.left, top: hoverInfo.top }}>
-            <span style={styles.tooltipSymbol}>{hoverInfo.symbol}</span>
-            {hoverInfo.name}
-          </div>
-        )}
       </div>
 
-      <div style={styles.zoomControls}>
-        <Button
-          size="small"
-          icon={<ZoomInOutlined />}
-          disabled={!canZoomIn}
-          onClick={handleZoomIn}
-          aria-label={t('campaignDetail.map.zoomIn')}
-        />
-        <Button
-          size="small"
-          icon={<ZoomOutOutlined />}
-          disabled={!canZoomOut}
-          onClick={handleZoomOut}
-          aria-label={t('campaignDetail.map.zoomOut')}
-        />
-      </div>
+      {/* Fixed to the viewport, so a tall tooltip is not clipped by the map */}
+      {hoverInfo && (
+        <div
+          style={{
+            ...styles.tooltip,
+            left: hoverInfo.left,
+            top: hoverInfo.top,
+            transform: `translate(${hoverInfo.isFlippedX ? 'calc(-100% - 14px)' : '14px'}, ${hoverInfo.isFlippedY ? 'calc(-100% - 14px)' : '14px'})`,
+          }}
+        >
+          <div style={styles.tooltipTile}>
+            <span style={styles.tooltipSymbol}>{hoverInfo.symbol}</span>
+            {hoverInfo.name}
+            {showGrid && <span style={styles.tooltipRef}>{tileRef(hoverInfo.x, hoverInfo.y)}</span>}
+          </div>
+          {renderHoverDetail?.(hoverInfo.x, hoverInfo.y)}
+        </div>
+      )}
+
+      {isMoved && (
+        <Button size="small" icon={<AimOutlined />} onClick={resetView} style={styles.fitButton}>
+          {t('campaignDetail.map.fit')}
+        </Button>
+      )}
     </div>
   );
 }
@@ -89,17 +108,23 @@ const styles: { [key: string]: React.CSSProperties } = {
   frame: {
     position: 'relative',
   },
-  scroller: {
+  viewport: {
     position: 'relative',
-    overflow: 'auto',
-    maxHeight: '70vh',
+    overflow: 'hidden',
     borderRadius: '8px',
+    // The map stays dark in both themes
     background: '#0b0a08',
     boxShadow: 'inset 0 3px 12px rgba(var(--color-shadow-rgb), 0.32)',
   },
+  // Taken out of the flow so that its own size never stretches the viewport
   canvas: {
-    display: 'block',
-    cursor: 'crosshair',
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    // Drags and pinches on the map belong to the map, not to the page
+    touchAction: 'none',
+    userSelect: 'none',
   },
   loading: {
     display: 'flex',
@@ -111,31 +136,37 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '13px',
   },
   tooltip: {
-    position: 'absolute',
+    position: 'fixed',
     pointerEvents: 'none',
-    zIndex: 2,
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
+    zIndex: 1100,
+    width: 'max-content',
+    maxWidth: 'min(280px, 45vw)',
     padding: '5px 10px',
     borderRadius: '6px',
     background: 'rgba(20, 17, 13, 0.92)',
     border: '1px solid rgba(255, 255, 255, 0.12)',
     color: '#efe6d2',
     fontSize: '13px',
-    whiteSpace: 'nowrap',
+  },
+  tooltipTile: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
   },
   tooltipSymbol: {
     fontFamily: "'Courier New', Courier, monospace",
     color: 'var(--color-bronze)',
     fontWeight: 700,
   },
-  zoomControls: {
+  tooltipRef: {
+    marginLeft: 'auto',
+    paddingLeft: '6px',
+    color: 'var(--color-bronze)',
+    fontWeight: 700,
+  },
+  fitButton: {
     position: 'absolute',
     right: '10px',
     bottom: '10px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px',
   },
 };

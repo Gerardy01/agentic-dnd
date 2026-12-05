@@ -10,6 +10,7 @@ import { IPOINPCRepository } from '@/repositories/poiNpc.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { sanitizeTileSvg } from '@/utils/svgSanitizer';
+import { DEFAULT_TILE_COLORS, FALLBACK_TILE_KINDS } from '@/constants/poiTiles';
 import { PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
@@ -164,25 +165,6 @@ const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 const MIN_TILE_LIGHT_RADIUS = 1;
 const MAX_TILE_LIGHT_RADIUS = 6;
 
-const DEFAULT_TILE_COLORS: Record<PoiTileKindEnum, string> = {
-  [PoiTileKindEnum.FLOOR]: '#9b9282',
-  [PoiTileKindEnum.WALL]: '#6b645a',
-  [PoiTileKindEnum.LIQUID]: '#2c6f86',
-  [PoiTileKindEnum.VEGETATION]: '#4c7536',
-  [PoiTileKindEnum.OBJECT]: '#8a7a62',
-  [PoiTileKindEnum.DOOR]: '#6b4524',
-};
-
-// Used when the AI leaves out or garbles a tile's kind
-const FALLBACK_TILE_KINDS: Record<string, PoiTileKindEnum> = {
-  '#': PoiTileKindEnum.WALL,
-  '.': PoiTileKindEnum.FLOOR,
-  '~': PoiTileKindEnum.LIQUID,
-  ',': PoiTileKindEnum.VEGETATION,
-  '"': PoiTileKindEnum.VEGETATION,
-  '+': PoiTileKindEnum.DOOR,
-};
-
 const isEnumValue = <T extends string>(values: T[], value: string | null | undefined): value is T =>
   typeof value === 'string' && (values as string[]).includes(value);
 
@@ -274,6 +256,8 @@ export interface IWorldService {
   getAreasByMapId(mapId: number): Promise<AreaDataReturn[]>;
   getPOIsByAreaIds(areaIds: number[]): Promise<POIDataReturn[]>;
   countAreasAndPOIsByCampaignId(campaignId: number): Promise<{ areas: number; pois: number }>;
+  getLore(campaignId: number): Promise<LoreDataReturn[]>;
+  createLore(record: CreateLoreRecord, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -1401,6 +1385,24 @@ export class WorldService implements IWorldService {
       })),
       transaction
     );
+  }
+
+  async getLore(campaignId: number): Promise<LoreDataReturn[]> {
+    const lore = await this.loreRepository.findAllByCampaignId(campaignId);
+
+    return lore.map((entry) => ({
+      id: entry.id,
+      campaignId: entry.campaign_id,
+      sourceId: entry.source_id,
+      sourceType: entry.source_type,
+      title: entry.title,
+      content: entry.content,
+      createdAt: entry.created_at,
+    }));
+  }
+
+  async createLore(record: CreateLoreRecord, transaction?: Transaction): Promise<void> {
+    await this.loreRepository.create(record, transaction);
   }
 
   async getWorldByCampaignId(campaignId: number): Promise<WorldDataReturn | null> {

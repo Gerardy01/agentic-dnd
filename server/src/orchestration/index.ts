@@ -9,6 +9,14 @@ import { NpcOrchestration } from '@/orchestration/npcOrchestration';
 import { ItemOrchestration } from '@/orchestration/itemOrchestration';
 import { SpellOrchestration } from '@/orchestration/spellOrchestration';
 import { CharacterOrchestration } from '@/orchestration/characterOrchestration';
+import { CampaignContextOrchestration } from '@/orchestration/campaignContextOrchestration';
+import { OpeningOrchestration } from '@/orchestration/openingOrchestration';
+import { TurnOrchestration } from '@/orchestration/turnOrchestration';
+import { PlayOrchestration } from '@/orchestration/playOrchestration';
+import { QuestOrchestration } from '@/orchestration/questOrchestration';
+import { CharacterPanelOrchestration } from '@/orchestration/characterPanelOrchestration';
+import { AgentEngine } from '@/orchestration/agent/agentEngine';
+import { createAgentTools } from '@/orchestration/agent/tools';
 import { accountService, authService } from '@/services';
 import {
   campaignService,
@@ -21,8 +29,19 @@ import {
   spellService,
   generationTrackerService,
   characterService,
+  characterStateService,
+  chapterService,
+  conversationService,
+  gameStateService,
+  itemGrantService,
+  monsterService,
+  playerActionService,
+  questService,
+  sceneService,
+  equipmentService,
+  spellbookService,
 } from '@/services';
-import { bcryptHashProvider } from '@/provider';
+import { aiProvider, bcryptHashProvider } from '@/provider';
 
 export const authOrchestration = new AuthOrchestration(
   accountService,
@@ -90,4 +109,97 @@ export const characterOrchestration = new CharacterOrchestration(
   raceService,
   spellService,
   worldService
+);
+
+// ==========================================
+// Play (agentic game loop)
+// ==========================================
+
+const agentEngine = new AgentEngine(aiProvider);
+const agentTools = createAgentTools({
+  characterStateService,
+  classService,
+  factionService,
+  gameStateService,
+  itemGrantService,
+  itemService,
+  monsterService,
+  npcService,
+  questService,
+  raceService,
+  sceneService,
+  spellService,
+  spellbookService,
+  worldService,
+});
+
+export const campaignContextOrchestration = new CampaignContextOrchestration(
+  campaignService,
+  characterService,
+  characterStateService,
+  classService,
+  raceService,
+  worldService,
+  spellbookService
+);
+
+export const openingOrchestration = new OpeningOrchestration(
+  campaignContextOrchestration,
+  campaignService,
+  gameStateService,
+  sceneService,
+  chapterService,
+  conversationService,
+  agentEngine,
+  agentTools
+);
+
+export const turnOrchestration = new TurnOrchestration(
+  campaignContextOrchestration,
+  gameStateService,
+  sceneService,
+  npcService,
+  conversationService,
+  playerActionService,
+  itemGrantService,
+  questService,
+  characterStateService,
+  agentEngine,
+  agentTools,
+  aiProvider
+);
+
+export const playOrchestration = new PlayOrchestration(
+  campaignContextOrchestration,
+  openingOrchestration,
+  gameStateService,
+  sceneService,
+  chapterService,
+  conversationService,
+  playerActionService,
+  itemGrantService,
+  itemService,
+  npcService,
+  worldService,
+  characterStateService,
+  raceService,
+  classService,
+  monsterService
+);
+
+export const questOrchestration = new QuestOrchestration(
+  campaignContextOrchestration,
+  questService,
+  playerActionService
+);
+
+export const characterPanelOrchestration = new CharacterPanelOrchestration(
+  campaignContextOrchestration,
+  gameStateService,
+  characterStateService,
+  equipmentService,
+  spellbookService,
+  classService,
+  raceService,
+  playerActionService
 );

@@ -505,3 +505,53 @@ h6,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Play page: story on the left, current place on the right */
+.play-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 24px;
+  align-items: start;
+}
+
+.play-chat {
+  height: calc(100vh - 292px);
+  min-height: 480px;
+}
+
+.play-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.play-map-toggle.ant-btn {
+  display: none;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 1100px) {
+  .play-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .play-map-toggle.ant-btn {
+    display: inline-flex;
+  }
+
+  /* Hidden without display:none, so the canvas can still measure its width */
+  .play-side {
+    order: -1;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    margin-bottom: -24px;
+  }
+
+  .play-side.is-open {
+    height: auto;
+    visibility: visible;
+    margin-bottom: 0;
+  }
+}

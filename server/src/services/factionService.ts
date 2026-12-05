@@ -1,3 +1,4 @@
+import { DataNotFound } from '@/utils/exceptions';
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Faction } from '@/models';
@@ -40,6 +41,12 @@ export interface IFactionService {
   createBulk(data: CreateFactionDTO[], campaignId: number, transaction?: Transaction): Promise<FactionDataReturn[]>;
   getByCampaignId(campaignId: number): Promise<FactionDataReturn[]>;
   countByCampaignId(campaignId: number): Promise<number>;
+  update(
+    factionId: number,
+    campaignId: number,
+    changes: { reputation?: string; influence?: number },
+    transaction?: Transaction
+  ): Promise<void>;
 }
 
 // ==========================================
@@ -156,6 +163,20 @@ export class FactionService implements IFactionService {
     );
 
     return factions.map(f => this.toReturn(f));
+  }
+
+  async update(
+    factionId: number,
+    campaignId: number,
+    changes: { reputation?: string; influence?: number },
+    transaction?: Transaction
+  ): Promise<void> {
+    const faction = await this.factionRepository.findOneById(factionId, campaignId);
+    if (!faction) {
+      throw new DataNotFound(`Faction ${factionId} not found`);
+    }
+
+    await this.factionRepository.updateById(factionId, changes, transaction);
   }
 
   async countByCampaignId(campaignId: number): Promise<number> {

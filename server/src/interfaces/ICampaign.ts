@@ -132,3 +132,16 @@ export type CreateCampaignGameStateRecord = {
   chapter_summary: string | null;
   position: GameStatePositionItem[] | null;
 };
+
+export type UpdateCampaignGameStateRecord = {
+  mode?: string;
+  in_game_time?: string | null;
+  in_game_weather?: string | null;
+  current_poi_id?: number | null;
+  chapter_summary?: string | null;
+  position?: GameStatePositionItem[] | null;
+  status?: string;
+  start_process_id?: string | null;
+  turn_started_at?: Date | null;
+  current_chapter_id?: number | null;
+};

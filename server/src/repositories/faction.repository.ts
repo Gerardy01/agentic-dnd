@@ -11,6 +11,8 @@ export interface IFactionRepository {
   bulkCreate(records: CreateFactionRecord[], transaction?: Transaction): Promise<Faction[]>;
   countByCampaignId(campaignId: number): Promise<number>;
   findAllByCampaignId(campaignId: number): Promise<Faction[]>;
+  findOneById(factionId: number, campaignId: number): Promise<Faction | null>;
+  updateById(factionId: number, record: Partial<CreateFactionRecord>, transaction?: Transaction): Promise<void>;
 }
 
 export class FactionRepository implements IFactionRepository {
@@ -31,5 +33,13 @@ export class FactionRepository implements IFactionRepository {
       where: { campaign_id: campaignId },
       order: [['created_at', 'ASC']],
     });
+  }
+
+  async findOneById(factionId: number, campaignId: number): Promise<Faction | null> {
+    return await Faction.findOne({ where: { id: factionId, campaign_id: campaignId } });
+  }
+
+  async updateById(factionId: number, record: Partial<CreateFactionRecord>, transaction?: Transaction): Promise<void> {
+    await Faction.update(record, { where: { id: factionId }, transaction: transaction ?? undefined });
   }
 }

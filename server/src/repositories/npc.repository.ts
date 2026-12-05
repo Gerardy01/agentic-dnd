@@ -4,13 +4,15 @@ import { Transaction } from 'sequelize';
 import { NPC, NPCCombatProfile, Race, POINPC, POI } from '@/models';
 
 // interfaces
-import { CreateNpcRecord } from '@/interfaces/INpc';
+import { CreateNpcRecord, UpdateNpcRecord } from '@/interfaces/INpc';
 
 export interface INpcRepository {
   create(record: CreateNpcRecord, transaction?: Transaction): Promise<NPC>;
   bulkCreate(records: CreateNpcRecord[], transaction?: Transaction): Promise<NPC[]>;
   countByCampaignId(campaignId: number): Promise<number>;
   findAllByCampaignIdWithDetails(campaignId: number): Promise<NPC[]>;
+  findOneById(npcId: number, campaignId: number, transaction?: Transaction): Promise<NPC | null>;
+  updateById(npcId: number, record: UpdateNpcRecord, transaction?: Transaction): Promise<void>;
 }
 
 export class NpcRepository implements INpcRepository {
@@ -40,5 +42,16 @@ export class NpcRepository implements INpcRepository {
       ],
       order: [['created_at', 'ASC']],
     });
+  }
+
+  async findOneById(npcId: number, campaignId: number, transaction?: Transaction): Promise<NPC | null> {
+    return await NPC.findOne({
+      where: { id: npcId, campaign_id: campaignId },
+      transaction: transaction ?? undefined,
+    });
+  }
+
+  async updateById(npcId: number, record: UpdateNpcRecord, transaction?: Transaction): Promise<void> {
+    await NPC.update(record, { where: { id: npcId }, transaction: transaction ?? undefined });
   }
 }

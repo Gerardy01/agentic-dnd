@@ -41,3 +41,19 @@ export class GenerationInProgress extends Error {
     this.name = 'GenerationInProgressError';
   }
 }
+
+/** The request is valid but clashes with the current state (e.g. a turn is already running). */
+export class Conflict extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConflictError';
+  }
+}
+
+/** A third-party service (the AI provider) failed. */
+export class UpstreamFailure extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UpstreamFailureError';
+  }
+}

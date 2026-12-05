@@ -1,33 +1,163 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 // hooks
+import { useTranslation } from 'react-i18next';
+import useNotification from '@/hooks/global/useNotification';
 import useStaticModal from '@/hooks/global/useStaticModal';
 
 // api
-import { campaignApi, characterApi } from '@/api';
+import { campaignApi, characterApi, playApi } from '@/api';
+
+// utils
+import {
+  ConversationRoleEnum,
+  GameStatusEnum,
+  PlayerActionTypeEnum,
+  type PlayerActionType,
+} from '@/utils/enums';
 
 // interfaces
 import type { CampaignListReturn } from '@/models/campaignInterfaces';
-import type { CharacterDataReturn } from '@/models/characterInterfaces';
+import type { ErrorResponse } from '@/models/globalInterfaces';
+import type {
+  ItemGrant,
+  PlayerAction,
+  PlayerQuest,
+  PlayMessageData,
+  PlayScene,
+  SceneToken,
+  PlayState,
+} from '@/models/playInterfaces';
+
+const TURN_POLL_INTERVAL_MS = 3000;
+
+/** A message in the chat; `isPending` marks the one still waiting for the DM */
+export type ChatMessage = PlayMessageData & { isPending?: boolean };
 
 interface UseCampaignPlayReturn {
+  campaignId: number;
   pageLoad: boolean;
   campaign: CampaignListReturn | null;
-  character: CharacterDataReturn | null;
+  playState: PlayState | null;
+  scene: PlayScene | null;
+  messages: ChatMessage[];
+  actions: PlayerAction[];
+  hasOlderMessages: boolean;
+  isLoadingOlder: boolean;
+  isTurnRunning: boolean;
+  isMapOpen: boolean;
+  isCharacterOpen: boolean;
+  isAnswering: boolean;
+  pendingGrantIds: number[];
+  openGrant: ItemGrant | null;
+  offeredQuestIds: number[];
+  openQuest: PlayerQuest | null;
   handleBackToCampaign: () => void;
+  handleToggleMap: () => void;
+  handleToggleCharacter: () => void;
+  handleCharacterChanged: (action: PlayerAction) => void;
+  handleOpeningReady: () => Promise<void>;
+  handleSendMessage: (message: string) => Promise<boolean>;
+  /** False when the earlier messages could not be fetched */
+  handleLoadOlder: () => Promise<boolean>;
+  handleReviewGrant: (grantId: number) => void;
+  handleDismissGrant: (grantId: number) => void;
+  handleAnswerGrant: (grant: ItemGrant, isAccepted: boolean) => Promise<void>;
+  handleReviewQuest: (questId: number) => void;
+  handleDismissQuest: (questId: number) => void;
+  handleAnswerQuest: (quest: PlayerQuest, isAccepted: boolean) => Promise<void>;
+  isTokenPanelOpen: boolean;
+  selectedTokens: SceneToken[];
+  handleSelectTokens: (tokens: SceneToken[]) => void;
+  handleCloseTokenPanel: () => void;
 }
+
+// Scrolling can ask for the same page again before the first answer is on screen
+const prependNew = <T extends { id: number }>(older: T[], current: T[]): T[] => {
+  const shownIds = new Set(current.map((entry) => entry.id));
+  return [...older.filter((entry) => !shownIds.has(entry.id)), ...current];
+};
 
 export default function useCampaignPlay(): UseCampaignPlayReturn {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { serverErrorModal } = useStaticModal();
+  const { errorNotification } = useNotification();
 
   const campaignId = Number(id);
+  // Local ids for things shown before the server has numbered them
+  const localIdRef = useRef<number>(0);
+  const nextLocalId = (): number => --localIdRef.current;
 
   const [pageLoad, setPageLoad] = useState<boolean>(true);
   const [campaign, setCampaign] = useState<CampaignListReturn | null>(null);
-  const [character, setCharacter] = useState<CharacterDataReturn | null>(null);
+  const [playState, setPlayState] = useState<PlayState | null>(null);
+  const [scene, setScene] = useState<PlayScene | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [actions, setActions] = useState<PlayerAction[]>([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState<boolean>(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState<boolean>(false);
+  const [isSending, setIsSending] = useState<boolean>(false);
+  const [isMapOpen, setIsMapOpen] = useState<boolean>(false);
+  const [isCharacterOpen, setIsCharacterOpen] = useState<boolean>(false);
+  const [isAnswering, setIsAnswering] = useState<boolean>(false);
+  const [isTokenPanelOpen, setIsTokenPanelOpen] = useState<boolean>(false);
+  // Keys rather than tokens, so the panel follows the scene as it changes
+  const [selectedTokenKeys, setSelectedTokenKeys] = useState<string[]>([]);
+  const [grants, setGrants] = useState<ItemGrant[]>([]);
+  const [quests, setQuests] = useState<PlayerQuest[]>([]);
+  const [dismissedGrantIds, setDismissedGrantIds] = useState<number[]>([]);
+  const [dismissedQuestIds, setDismissedQuestIds] = useState<number[]>([]);
+
+  const errorText = (error: ErrorResponse): string => {
+    const message = error.response?.data?.userMessage;
+    return message && message !== '500' ? message : t('global.serverError');
+  };
+
+  const refreshState = useCallback(async (): Promise<PlayState | null> => {
+    const [error, data] = await playApi.getState(campaignId);
+    if (error) return null;
+
+    setPlayState(data);
+    return data;
+  }, [campaignId]);
+
+  const refreshScene = useCallback(async (): Promise<void> => {
+    const [error, data] = await playApi.getScene(campaignId);
+    if (error) return;
+
+    // The map of a place never changes: keeping its references avoids repainting the terrain
+    setScene((previous) =>
+      previous?.poiId === data.poiId
+        ? { ...data, grid: previous.grid, legend: previous.legend, tileDisplay: previous.tileDisplay }
+        : data
+    );
+  }, [campaignId]);
+
+  const refreshOffers = useCallback(async (): Promise<void> => {
+    const [[grantsError, pendingGrants], [questsError, offeredQuests]] = await Promise.all([
+      playApi.getPendingGrants(campaignId),
+      playApi.getOfferedQuests(campaignId),
+    ]);
+
+    if (!grantsError) setGrants(pendingGrants);
+    if (!questsError) setQuests(offeredQuests);
+  }, [campaignId]);
+
+  const refreshConversation = useCallback(async (): Promise<void> => {
+    const [error, page] = await playApi.getConversations(campaignId);
+    if (error) return;
+
+    setMessages(page.messages);
+    setActions(page.actions);
+    setHasOlderMessages(page.hasMore);
+  }, [campaignId]);
+
+  const loadStory = useCallback(async (): Promise<void> => {
+    await Promise.all([refreshScene(), refreshConversation(), refreshOffers()]);
+  }, [refreshScene, refreshConversation, refreshOffers]);
 
   // Opening play directly without a character sends the player to character creation
   useEffect(() => {
@@ -55,8 +185,15 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
           return;
         }
 
+        const state = await refreshState();
+        if (!state) {
+          serverErrorModal();
+          navigate(`/campaigns/${campaignId}`);
+          return;
+        }
+
         setCampaign(campaignData);
-        setCharacter(characters[0]);
+        if (state.status === GameStatusEnum.ACTIVE) await loadStory();
       } finally {
         setPageLoad(false);
       }
@@ -67,9 +204,230 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, navigate]);
 
+  // A turn started before a reload (or in another tab): wait for it, then show its result
+  const isWaitingForOtherTurn = Boolean(playState?.turnInProgress) && !isSending;
+  useEffect(() => {
+    if (!isWaitingForOtherTurn) return;
+
+    const timer = window.setInterval(async () => {
+      const state = await refreshState();
+      if (state && !state.turnInProgress) await loadStory();
+    }, TURN_POLL_INTERVAL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [isWaitingForOtherTurn, refreshState, loadStory]);
+
+  const isTurnRunning = isSending || isWaitingForOtherTurn;
+
+  const handleOpeningReady = useCallback(async (): Promise<void> => {
+    await loadStory();
+    await refreshState();
+  }, [loadStory, refreshState]);
+
+  const handleSendMessage = async (message: string): Promise<boolean> => {
+    if (isTurnRunning) return false;
+
+    const pendingId = nextLocalId();
+    const lastTurn = messages[messages.length - 1]?.turnNumber ?? 0;
+    setIsSending(true);
+    setMessages((previous) => [
+      ...previous,
+      {
+        id: pendingId,
+        role: ConversationRoleEnum.USER,
+        content: message,
+        turnNumber: lastTurn + 1,
+        events: [],
+        isPending: true,
+      },
+    ]);
+
+    try {
+      const [error, result] = await playApi.takeTurn(campaignId, message);
+
+      if (error) {
+        setMessages((previous) => previous.filter((entry) => entry.id !== pendingId));
+        errorNotification(t('campaignPlay.errors.turnTitle'), errorText(error));
+        await refreshState();
+        return false;
+      }
+
+      const answerId = nextLocalId();
+      setMessages((previous) => [
+        ...previous.map((entry) =>
+          entry.id === pendingId ? { ...entry, turnNumber: result.turnNumber, isPending: false } : entry
+        ),
+        {
+          id: answerId,
+          role: ConversationRoleEnum.ASSISTANT,
+          content: result.narration,
+          turnNumber: result.turnNumber,
+          events: result.events,
+        },
+      ]);
+      // The DM has now been told about everything done since the last message
+      setActions((previous) =>
+        previous.map((action) =>
+          action.turnNumber === null ? { ...action, turnNumber: result.turnNumber } : action
+        )
+      );
+
+      await Promise.all([refreshState(), refreshOffers(), result.sceneChanged ? refreshScene() : null]);
+      return true;
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleLoadOlder = async (): Promise<boolean> => {
+    const firstTurn = messages[0]?.turnNumber;
+    if (isLoadingOlder || firstTurn === undefined) return true;
+
+    setIsLoadingOlder(true);
+    try {
+      const [error, page] = await playApi.getConversations(campaignId, firstTurn);
+      if (error) return false;
+
+      setMessages((previous) => prependNew(page.messages, previous));
+      setActions((previous) => prependNew(page.actions, previous));
+      setHasOlderMessages(page.hasMore);
+      return true;
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  };
+
+  /** Shows what the player just decided as a line in the chat */
+  const addLocalAction = (type: PlayerActionType, subject: string): void => {
+    setActions((previous) => [
+      ...previous,
+      { id: nextLocalId(), type, payload: { subject }, turnNumber: null },
+    ]);
+  };
+
+  const handleAnswerGrant = async (grant: ItemGrant, isAccepted: boolean): Promise<void> => {
+    setIsAnswering(true);
+    try {
+      const [error] = await playApi.answerGrant(campaignId, grant.id, isAccepted);
+
+      if (error) {
+        errorNotification(t('campaignPlay.errors.offerTitle'), errorText(error));
+        await refreshOffers();
+        return;
+      }
+
+      const subject = grant.items.map((item) => `${item.name} x${item.count}`).join(', ');
+      addLocalAction(isAccepted ? PlayerActionTypeEnum.ACCEPT_ITEMS : PlayerActionTypeEnum.DECLINE_ITEMS, subject);
+      setGrants((previous) => previous.filter((entry) => entry.id !== grant.id));
+      await Promise.all([refreshState(), refreshScene()]);
+    } finally {
+      setIsAnswering(false);
+    }
+  };
+
+  const handleAnswerQuest = async (quest: PlayerQuest, isAccepted: boolean): Promise<void> => {
+    setIsAnswering(true);
+    try {
+      const [error] = await playApi.answerQuest(campaignId, quest.id, isAccepted);
+
+      if (error) {
+        errorNotification(t('campaignPlay.errors.offerTitle'), errorText(error));
+        await refreshOffers();
+        return;
+      }
+
+      addLocalAction(isAccepted ? PlayerActionTypeEnum.ACCEPT_QUEST : PlayerActionTypeEnum.DECLINE_QUEST, quest.name);
+      setQuests((previous) => previous.filter((entry) => entry.id !== quest.id));
+    } finally {
+      setIsAnswering(false);
+    }
+  };
+
+  const openGrant = grants.find((grant) => !dismissedGrantIds.includes(grant.id)) ?? null;
+  // One decision at a time: items first, then quests
+  const openQuest = openGrant ? null : (quests.find((quest) => !dismissedQuestIds.includes(quest.id)) ?? null);
+
+  const handleReviewGrant = (grantId: number): void => {
+    setDismissedGrantIds(grants.map((grant) => grant.id).filter((entry) => entry !== grantId));
+  };
+
+  const handleDismissGrant = (grantId: number): void => {
+    setDismissedGrantIds((previous) => [...previous, grantId]);
+  };
+
+  const handleReviewQuest = (questId: number): void => {
+    setDismissedGrantIds(grants.map((grant) => grant.id));
+    setDismissedQuestIds(quests.map((quest) => quest.id).filter((entry) => entry !== questId));
+  };
+
+  const handleDismissQuest = (questId: number): void => {
+    setDismissedQuestIds((previous) => [...previous, questId]);
+  };
+
   const handleBackToCampaign = (): void => {
     navigate(`/campaigns/${campaignId}`);
   };
 
-  return { pageLoad, campaign, character, handleBackToCampaign };
+  const handleToggleMap = (): void => {
+    setIsMapOpen((previous) => !previous);
+  };
+
+  const handleToggleCharacter = (): void => {
+    setIsCharacterOpen((previous) => !previous);
+  };
+
+  const tokenKey = (token: SceneToken): string => `${token.type}-${token.id}`;
+
+  const handleSelectTokens = (tokens: SceneToken[]): void => {
+    setSelectedTokenKeys(tokens.map(tokenKey));
+    setIsTokenPanelOpen(true);
+  };
+
+  // The keys stay, so the panel keeps its content while it slides away
+  const handleCloseTokenPanel = (): void => {
+    setIsTokenPanelOpen(false);
+  };
+
+  /** Equipment and spells changed in the character menu: show it in the chat and refresh HP/AC */
+  const handleCharacterChanged = (action: PlayerAction): void => {
+    setActions((previous) => [...previous, action]);
+    refreshState();
+  };
+
+  return {
+    campaignId,
+    pageLoad,
+    campaign,
+    playState,
+    scene,
+    messages,
+    actions,
+    hasOlderMessages,
+    isLoadingOlder,
+    isTurnRunning,
+    isMapOpen,
+    isCharacterOpen,
+    isAnswering,
+    pendingGrantIds: grants.map((grant) => grant.id),
+    openGrant,
+    offeredQuestIds: quests.map((quest) => quest.id),
+    openQuest,
+    handleBackToCampaign,
+    handleToggleMap,
+    handleToggleCharacter,
+    handleCharacterChanged,
+    handleOpeningReady,
+    handleSendMessage,
+    handleLoadOlder,
+    handleReviewGrant,
+    handleDismissGrant,
+    handleAnswerGrant,
+    handleReviewQuest,
+    handleDismissQuest,
+    handleAnswerQuest,
+    isTokenPanelOpen,
+    selectedTokens: scene?.tokens.filter((token) => selectedTokenKeys.includes(tokenKey(token))) ?? [],
+    handleSelectTokens,
+    handleCloseTokenPanel,
+  };
 }

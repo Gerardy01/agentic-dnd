@@ -1,8 +1,12 @@
+// utils
+import { columnLabel, rowLabel } from '@/utils/gridRef';
+import type { MapFrame, MapPoint, MapView } from '@/utils/mapCamera';
+
 // interfaces
 import type { PoiTileDisplay, PoiTileDisplayEntry } from '@/models/worldInterfaces';
 
 // enums
-import { PoiTileKindEnum } from '@/utils/enums';
+import { PoiTileKindEnum, SceneTokenTypeEnum, type SceneTokenType } from '@/utils/enums';
 
 // ==========================================
 // Canvas renderer for POI tile maps
@@ -46,6 +50,7 @@ export interface PoiFrameOptions {
   time: number;
   highlightSymbol: string | null;
   hoverTile: { x: number; y: number } | null;
+  showGrid?: boolean;
 }
 
 interface PaintScope {
@@ -561,14 +566,44 @@ export function buildPoiTerrain(grid: string[][], display: PoiTileDisplay, image
   return terrain;
 }
 
-/** Draws one animation frame: terrain, water ripples, glowing lights and highlights. */
+/** A dark line with a pale one beside it, so the grid reads on both light and dark ground */
+function drawPoiGrid(ctx: CanvasRenderingContext2D, columns: number, rows: number, ts: number): void {
+  const width = columns * ts;
+  const height = rows * ts;
+  const lines: [string, number][] = [
+    ['rgba(0,0,0,0.6)', 0],
+    ['rgba(255,244,214,0.22)', 1],
+  ];
+
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (const [color, offset] of lines) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (let x = 0; x <= columns; x++) {
+      // The last line is pulled inside the canvas
+      const lineX = Math.min(Math.round(x * ts) + offset, Math.floor(width) - 1) + 0.5;
+      ctx.moveTo(lineX, 0);
+      ctx.lineTo(lineX, height);
+    }
+    for (let y = 0; y <= rows; y++) {
+      const lineY = Math.min(Math.round(y * ts) + offset, Math.floor(height) - 1) + 0.5;
+      ctx.moveTo(0, lineY);
+      ctx.lineTo(width, lineY);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Draws one animation frame: terrain, water ripples, glowing lights, grid and highlights. */
 export function drawPoiFrame(
   ctx: CanvasRenderingContext2D,
   terrain: PoiTerrain,
   grid: string[][],
   options: PoiFrameOptions
 ): void {
-  const { tileSize: ts, time, highlightSymbol, hoverTile } = options;
+  const { tileSize: ts, time, highlightSymbol, hoverTile, showGrid } = options;
   const width = terrain.columns * ts;
   const height = terrain.rows * ts;
 
@@ -618,11 +653,86 @@ export function drawPoiFrame(
     }
   }
 
+  if (showGrid) drawPoiGrid(ctx, terrain.columns, terrain.rows, ts);
+
   if (hoverTile) {
     ctx.strokeStyle = 'rgba(255,240,200,0.9)';
     ctx.lineWidth = 2;
     ctx.strokeRect(hoverTile.x * ts + 1, hoverTile.y * ts + 1, ts - 2, ts - 2);
   }
+}
+
+const RULER_BACKGROUND = '#0b0a08';
+const RULER_TEXT = '#d8cfb8';
+const RULER_ACTIVE = '#c8934f';
+/** Below this tile size only every other label fits */
+const MIN_LABELLED_TILE_SIZE = 16;
+
+/**
+ * Column letters and row numbers, in viewport coordinates. They sit against the map and stay at the
+ * edge of the viewport when the map is dragged past it.
+ */
+export function drawPoiRulers(
+  ctx: CanvasRenderingContext2D,
+  view: MapView,
+  frame: MapFrame,
+  activeTile: MapPoint | null
+): void {
+  const { tileSize: ts, offsetX, offsetY } = view;
+  const { insetLeft, insetTop, columns, rows, width, height } = frame;
+  const stripX = Math.max(0, offsetX - insetLeft);
+  const stripY = Math.max(0, offsetY - insetTop);
+
+  // The part of the map that is in view next to the rulers
+  const left = Math.max(offsetX, stripX + insetLeft);
+  const right = Math.min(offsetX + columns * ts, width);
+  const top = Math.max(offsetY, stripY + insetTop);
+  const bottom = Math.min(offsetY + rows * ts, height);
+  const step = ts < MIN_LABELLED_TILE_SIZE ? 2 : 1;
+
+  ctx.save();
+  ctx.font = `600 ${Math.round(Math.min(12, Math.max(9, ts * 0.45)))}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const drawStrip = (x: number, y: number, w: number, h: number, labels: () => void): void => {
+    ctx.save();
+    ctx.fillStyle = RULER_BACKGROUND;
+    ctx.fillRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    labels();
+    ctx.restore();
+  };
+
+  const drawLabel = (text: string, isActive: boolean, cell: [number, number, number, number]): void => {
+    const [x, y, w, h] = cell;
+    if (isActive) {
+      ctx.fillStyle = RULER_ACTIVE;
+      ctx.fillRect(x, y, w, h);
+    }
+    ctx.fillStyle = isActive ? RULER_BACKGROUND : RULER_TEXT;
+    ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
+  };
+
+  drawStrip(left, stripY, right - left, insetTop, () => {
+    for (let x = 0; x < columns; x++) {
+      const isActive = activeTile?.x === x;
+      if (x % step === 0 || isActive) drawLabel(columnLabel(x), isActive, [offsetX + x * ts, stripY, ts, insetTop]);
+    }
+  });
+  drawStrip(stripX, top, insetLeft, bottom - top, () => {
+    for (let y = 0; y < rows; y++) {
+      const isActive = activeTile?.y === y;
+      if (y % step === 0 || isActive) drawLabel(rowLabel(y), isActive, [stripX, offsetY + y * ts, insetLeft, ts]);
+    }
+  });
+
+  ctx.fillStyle = RULER_BACKGROUND;
+  ctx.fillRect(stripX, stripY, left - stripX, insetTop);
+  ctx.fillRect(stripX, stripY, insetLeft, top - stripY);
+  ctx.restore();
 }
 
 /** A single tile from the painted terrain, for legend thumbnails */
@@ -633,4 +743,90 @@ export function cropPoiTile(terrain: PoiTerrain, x: number, y: number): string {
   preview.height = T;
   preview.getContext('2d')?.drawImage(terrain.canvas, x * T, y * T, T, T, 0, 0, T, T);
   return preview.toDataURL();
+}
+
+// ------------------------------------------
+// Play tokens, drawn on top of a frame
+// ------------------------------------------
+
+export interface PoiToken {
+  type: SceneTokenType;
+  x: number;
+  y: number;
+  /** One or two letters shown inside the token */
+  label: string;
+}
+
+const TOKEN_COLORS: Record<SceneTokenType, string> = {
+  player: '#b04842',
+  npc: '#3e6a8a',
+  monster: '#5b2a63',
+  item: '#c8934f',
+};
+
+// Later types are drawn over earlier ones
+const TOKEN_DRAW_ORDER: SceneTokenType[] = [
+  SceneTokenTypeEnum.ITEM,
+  SceneTokenTypeEnum.MONSTER,
+  SceneTokenTypeEnum.NPC,
+  SceneTokenTypeEnum.PLAYER,
+];
+
+export function drawPoiTokens(
+  ctx: CanvasRenderingContext2D,
+  tokens: PoiToken[],
+  tileSize: number,
+  time: number
+): void {
+  const sorted = [...tokens].sort((a, b) => TOKEN_DRAW_ORDER.indexOf(a.type) - TOKEN_DRAW_ORDER.indexOf(b.type));
+
+  for (const token of sorted) {
+    const centerX = (token.x + 0.5) * tileSize;
+    const centerY = (token.y + 0.5) * tileSize;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = tileSize * 0.15;
+    ctx.fillStyle = TOKEN_COLORS[token.type];
+    ctx.beginPath();
+
+    if (token.type === SceneTokenTypeEnum.ITEM) {
+      // A small diamond in the corner, so it stays visible under a creature
+      const size = tileSize * 0.18;
+      const x = centerX + tileSize * 0.24;
+      const y = centerY + tileSize * 0.24;
+      ctx.moveTo(x, y - size);
+      ctx.lineTo(x + size, y);
+      ctx.lineTo(x, y + size);
+      ctx.lineTo(x - size, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    const radius = tileSize * 0.38;
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    const isPlayer = token.type === SceneTokenTypeEnum.PLAYER;
+    ctx.lineWidth = Math.max(1.5, tileSize * 0.07);
+    ctx.strokeStyle = isPlayer ? '#f2d27a' : '#efe6d2';
+    ctx.stroke();
+
+    if (isPlayer) {
+      ctx.globalAlpha = 0.35 + 0.25 * Math.sin(time * 3);
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, radius + tileSize * 0.09, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${Math.round(tileSize * 0.4)}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(token.label, centerX, centerY + tileSize * 0.02);
+    ctx.restore();
+  }
 }

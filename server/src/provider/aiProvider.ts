@@ -23,6 +23,37 @@ export interface AIChatJSONOptions<T> extends AIChatOptions {
   validate?: (raw: unknown) => T;
 }
 
+export interface AIToolDefinition {
+  name: string;
+  description: string;
+  /** JSON Schema of the arguments object */
+  parameters: Record<string, unknown>;
+}
+
+export interface AIToolCall {
+  id: string;
+  name: string;
+  /** Raw JSON string, as the model wrote it */
+  arguments: string;
+}
+
+export type AIAgentMessage =
+  | AIChatMessage
+  | { role: 'assistant'; content: string | null; toolCalls: AIToolCall[]; providerItems?: unknown[] }
+  | { role: 'tool'; toolCallId: string; content: string };
+
+export interface AIToolChatOptions extends AIChatOptions {
+  /** 'required' forces a tool call, 'none' forces a text answer */
+  toolChoice?: 'auto' | 'required' | 'none';
+}
+
+export interface AIToolChatResponse {
+  content: string | null;
+  toolCalls: AIToolCall[];
+  /** The raw output; put it on the assistant message that answers these tool calls */
+  providerItems?: unknown[];
+}
+
 // ==========================================
 // Interface
 // ==========================================
@@ -39,6 +70,16 @@ export interface IAIProvider {
    * Invalid JSON, or JSON rejected by `options.validate`, is retried with a fresh request.
    */
   chatJSON<T = unknown>(messages: AIChatMessage[], options?: AIChatJSONOptions<T>): Promise<T>;
+
+  /**
+   * One step of an agent loop: the model answers with text, tool calls, or both.
+   * Uses OPENAI_AGENT_MODEL when set.
+   */
+  chatWithTools(
+    messages: AIAgentMessage[],
+    tools: AIToolDefinition[],
+    options?: AIToolChatOptions
+  ): Promise<AIToolChatResponse>;
 }
 
 // ==========================================
@@ -140,6 +181,61 @@ export class OpenAIProvider implements IAIProvider {
         await wait(JSON_RETRY_BASE_DELAY_MS * attempt);
       }
     }
+  }
+
+  async chatWithTools(
+    messages: AIAgentMessage[],
+    tools: AIToolDefinition[],
+    options?: AIToolChatOptions
+  ): Promise<AIToolChatResponse> {
+    // The Responses API: reasoning models refuse function tools on /v1/chat/completions
+    const response = await this.limiter.run(() =>
+      this.client.responses.create({
+        model: options?.model ?? (process.env.OPENAI_AGENT_MODEL || this.defaultModel),
+        // Left to the model's default unless asked: some models reject the parameter
+        ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
+        max_output_tokens: options?.maxTokens,
+        input: messages.flatMap((message) => this.toResponseInput(message)),
+        tools: tools.map((tool) => ({
+          type: 'function' as const,
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters,
+          // Strict mode would reject the optional arguments in our schemas
+          strict: false,
+        })),
+        tool_choice: options?.toolChoice ?? 'auto',
+        // Nothing is kept on OpenAI's side; the reasoning travels with us, encrypted
+        store: false,
+        include: ['reasoning.encrypted_content'],
+      })
+    );
+
+    const toolCalls = response.output.flatMap((item) =>
+      item.type === 'function_call' ? [{ id: item.call_id, name: item.name, arguments: item.arguments }] : []
+    );
+
+    return { content: response.output_text || null, toolCalls, providerItems: response.output };
+  }
+
+  private toResponseInput(message: AIAgentMessage): OpenAI.Responses.ResponseInputItem[] {
+    if (message.role === 'tool') {
+      return [{ type: 'function_call_output', call_id: message.toolCallId, output: message.content }];
+    }
+
+    if ('toolCalls' in message) {
+      // The model's own output goes back untouched, so its reasoning carries into the next round
+      if (message.providerItems) return message.providerItems as OpenAI.Responses.ResponseInputItem[];
+
+      return message.toolCalls.map((call) => ({
+        type: 'function_call' as const,
+        call_id: call.id,
+        name: call.name,
+        arguments: call.arguments,
+      }));
+    }
+
+    return [{ role: message.role, content: message.content }];
   }
 
   private async requestJSONContent(messages: AIChatMessage[], options?: AIChatOptions): Promise<string> {

@@ -1,0 +1,292 @@
+import type {
+  ConversationRoleType,
+  GameStatusType,
+  PlayerActionType,
+  SceneTokenType,
+  TurnEventType,
+} from '@/utils/enums';
+import type { POIAsciiLegendItem, PoiTileDisplay } from '@/models/worldInterfaces';
+import type { AbilityScores } from '@/models/characterInterfaces';
+import type { ClassFeature, LevelValueProgression, ResourceMaxPerLevel, ResourceRecovery } from '@/models/classInterfaces';
+import type { ArmorProperties, ItemEquipSlot, StatBonus, WeaponProperties } from '@/models/itemInterfaces';
+import type { RaceTrait } from '@/models/raceInterfaces';
+import type { SpellAttackProperties, SpellSaveProperties, SpellSchool } from '@/models/spellInterfaces';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface TurnEventItem {
+  name: string;
+  count: number;
+}
+
+/** Which fields are set depends on `type` */
+export interface TurnEvent {
+  type: TurnEventType;
+  poiName?: string;
+  name?: string;
+  grantId?: number;
+  questId?: number;
+  items?: TurnEventItem[];
+  cost?: number;
+  status?: string;
+  amount?: number;
+  balance?: number;
+  reason?: string;
+  label?: string | null;
+  condition?: string;
+  modifier?: string;
+  value?: number;
+  modifierType?: string;
+  effect?: string;
+  hp?: number;
+  maxHp?: number;
+  current?: number;
+  max?: number;
+  time?: string | null;
+  level?: number | null;
+  remaining?: number;
+  available?: number;
+  spellName?: string | null;
+  weather?: string | null;
+}
+
+export interface PlayCharacter {
+  id: number;
+  name: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  ac: number;
+  balance: number;
+  conditions: { id: number; condition: string; label: string | null }[];
+}
+
+export interface PlayState {
+  status: GameStatusType;
+  mode: string;
+  partyLevel: number;
+  inGameTime: string | null;
+  inGameWeather: string | null;
+  chapter: { number: number; title: string | null } | null;
+  location: { poiId: number; poiName: string; areaPath: string[] } | null;
+  activeStartProcessId: string | null;
+  turnInProgress: boolean;
+  currencyName: string;
+  character: PlayCharacter;
+}
+
+export interface SceneItemDetail {
+  description: string | null;
+  category: string | null;
+  equipSlot: string | null;
+  weight: number;
+  cost: number;
+  weaponProperties: WeaponProperties | null;
+  armorProperties: ArmorProperties | null;
+  flatBonus: StatBonus[] | null;
+  overrideBonus: StatBonus[] | null;
+}
+
+export interface SceneToken {
+  type: SceneTokenType;
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  /** Relationship for an NPC, health for a monster, count for an item */
+  detail: string | null;
+  appearance: string | null;
+  /** Race and class, size and creature type, or rarity and item type */
+  traits: string[];
+  /** What an item lies in */
+  container: string | null;
+  isUnconscious: boolean;
+  /** NPC only */
+  npc: { mannerism: string | null; tags: string[] } | null;
+  /** Item only */
+  item: SceneItemDetail | null;
+}
+
+export interface PlayScene {
+  poiId: number;
+  poiName: string;
+  description: string | null;
+  areaPath: string[];
+  grid: string[][];
+  legend: POIAsciiLegendItem[];
+  tileDisplay: PoiTileDisplay;
+  tokens: SceneToken[];
+  nearbyPois: { id: number; name: string }[];
+}
+
+export interface PlayMessageData {
+  id: number;
+  role: ConversationRoleType;
+  content: string;
+  turnNumber: number;
+  events: TurnEvent[];
+}
+
+export interface PlayerAction {
+  id: number;
+  type: PlayerActionType;
+  payload: {
+    subject?: string;
+    slot?: string;
+    replaced?: string[];
+  };
+  turnNumber: number | null;
+}
+
+export interface ConversationPage {
+  messages: PlayMessageData[];
+  actions: PlayerAction[];
+  hasMore: boolean;
+}
+
+export interface TurnResult {
+  turnNumber: number;
+  narration: string;
+  events: TurnEvent[];
+  sceneChanged: boolean;
+}
+
+export interface ItemGrant {
+  id: number;
+  source: string;
+  cost: number;
+  currencyName: string;
+  items: { itemId: number; count: number; name: string; rarity: string | null; type: string }[];
+}
+
+export interface PlayerQuest {
+  id: number;
+  name: string;
+  description: string | null;
+  difficulty: string | null;
+  status: string;
+}
+
+export interface OpeningSSEEvent {
+  type: 'step' | 'complete' | 'error';
+  step?: string;
+  percent?: number;
+  message: string;
+}
+
+// ------------------------------------------
+// Character menu
+// ------------------------------------------
+
+export interface CharacterSheetData {
+  id: number;
+  name: string;
+  level: number;
+  alignment: string | null;
+  raceName: string | null;
+  className: string | null;
+  proficiencyBonus: number;
+  baseStats: AbilityScores;
+  stats: AbilityScores;
+  hp: number;
+  maxHp: number;
+  ac: number;
+  speed: number;
+  balance: number;
+  skills: { name: string; proficient: boolean }[];
+  languages: string[];
+  statModifiers: { id: number; modifier: string; value: number; type: string; source: string; label: string | null; ttl: number | null }[];
+  effectModifiers: { id: number; type: string; effect: string; label: string | null; ttl: number | null }[];
+  conditions: { id: number; condition: string; label: string | null; description: string | null; ttl: number | null }[];
+  appearance: string | null;
+  personality: string | null;
+  backstory: string | null;
+  mannerism: string | null;
+}
+
+export interface EquipmentItem {
+  inventoryId: number;
+  itemId: number;
+  name: string;
+  description: string | null;
+  appearance: string | null;
+  type: string;
+  category: string | null;
+  rarity: string | null;
+  /** Where it can go; null when it cannot be equipped */
+  equipSlot: ItemEquipSlot | null;
+  equippedSlot: string | null;
+  count: number;
+  weight: number;
+  cost: number;
+  source: string | null;
+  weaponProperties: WeaponProperties | null;
+  armorProperties: ArmorProperties | null;
+  flatBonus: StatBonus[] | null;
+  overrideBonus: StatBonus[] | null;
+}
+
+export interface CharacterProgression {
+  level: number;
+  proficiencyBonus: number;
+  className: string | null;
+  classDescription: string | null;
+  hitDie: number | null;
+  classFeatures: (ClassFeature & { isUnlocked: boolean })[];
+  raceName: string | null;
+  raceTraits: RaceTrait[];
+  resources: {
+    name: string;
+    description: string | null;
+    current: number | null;
+    max: number | null;
+    maxPerLevel: ResourceMaxPerLevel[];
+    recovery: ResourceRecovery | null;
+  }[];
+  spellcasting: {
+    ability: string;
+    preparationType: string;
+    spellcastingType: string;
+    cantripsKnown: LevelValueProgression[];
+    spellsKnown: LevelValueProgression[] | null;
+  } | null;
+}
+
+export interface SpellbookSpell {
+  spellId: number;
+  name: string;
+  description: string | null;
+  level: number;
+  school: SpellSchool | null;
+  range: string | null;
+  isPrepared: boolean;
+  attackProperties: SpellAttackProperties | null;
+  saveProperties: SpellSaveProperties | null;
+}
+
+export interface CharacterSpellbook {
+  ability: string;
+  preparationType: string;
+  canPrepare: boolean;
+  saveDc: number;
+  attackBonus: number;
+  maxCantrip: number;
+  maxSpell: number;
+  slots: { level: number; available: number; used: number }[];
+  spells: SpellbookSpell[];
+}
+
+export interface CharacterPanel {
+  sheet: CharacterSheetData;
+  items: EquipmentItem[];
+  progression: CharacterProgression;
+  spellbook: CharacterSpellbook | null;
+}
+
+export interface CharacterPanelChange {
+  panel: CharacterPanel;
+  action: PlayerAction;
+}
