@@ -107,6 +107,7 @@ export class CharacterStateService implements ICharacterStateService {
       balance: Number(character.balance),
       proficientSkills: character.skills.filter((skill) => skill.proficient).map((skill) => skill.name),
       skills: character.skills.map((skill) => ({ name: skill.name, proficient: skill.proficient })),
+      hasStealthDisadvantage: Boolean(armor?.armor_properties?.stealthDisadvantage),
       languages: character.languages ?? [],
       features: features.map((feature) => ({
         name: feature.name,

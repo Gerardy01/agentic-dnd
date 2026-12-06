@@ -1,3 +1,4 @@
+import { CheckCardReturn } from '@/interfaces/ICheck';
 import { ClassFeature, LevelValueProgression, ResourceMaxPerLevel, ResourceRecovery } from '@/interfaces/IClass';
 import { RaceTrait } from '@/interfaces/IRace';
 import { ArmorProperties, StatBonus, WeaponProperties } from '@/interfaces/IItem';
@@ -59,6 +60,8 @@ export type TurnEvent = { type: TurnEventTypeEnum } & Record<string, unknown>;
 
 export interface ConversationMetadata {
   events: TurnEvent[];
+  /** Set on the player's side of a turn that reports a roll */
+  check?: CheckCardReturn;
 }
 
 export interface SceneNpcDetail {
@@ -218,6 +221,8 @@ export type CharacterSheetReturn = {
   balance: number;
   proficientSkills: string[];
   skills: { name: string; proficient: boolean }[];
+  /** The worn armor hampers Stealth checks */
+  hasStealthDisadvantage: boolean;
   languages: string[];
   features: { name: string; description: string | null; source: string; sourceName: string | null; level: number | null }[];
   statModifiers: StatModifierReturn[];
@@ -334,6 +339,7 @@ export type ConversationReturn = {
   content: string;
   turnNumber: number;
   events: TurnEvent[];
+  check: CheckCardReturn | null;
   createdAt: Date;
 };
 
@@ -375,7 +381,23 @@ export type SceneReturn = {
   legend: PoiLegendItem[];
   tileDisplay: PoiTileDisplay;
   tokens: SceneToken[];
-  nearbyPois: { id: number; name: string }[];
+  nearbyPois: NearbyPlace[];
+  surroundings: SceneSurroundings;
+};
+
+export type NearbyPlace = { id: number; name: string; location: string | null };
+
+/** Where the player is: the areas above, then their own area and its neighbours */
+export type SceneSurroundings = {
+  trail: { id: number; name: string; levelType: string }[];
+  areas: {
+    id: number;
+    name: string;
+    levelType: string;
+    location: string | null;
+    isCurrent: boolean;
+    pois: { id: number; name: string; location: string | null; isCurrent: boolean }[];
+  }[];
 };
 
 export type PlayStateReturn = {

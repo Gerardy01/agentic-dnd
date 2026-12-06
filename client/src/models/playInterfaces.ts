@@ -1,7 +1,9 @@
 import type {
+  CheckOutcomeType,
   ConversationRoleType,
   GameStatusType,
   PlayerActionType,
+  RollModeType,
   SceneTokenType,
   TurnEventType,
 } from '@/utils/enums';
@@ -119,7 +121,21 @@ export interface PlayScene {
   legend: POIAsciiLegendItem[];
   tileDisplay: PoiTileDisplay;
   tokens: SceneToken[];
-  nearbyPois: { id: number; name: string }[];
+  surroundings: SceneSurroundings;
+}
+
+export interface SurroundingPlace {
+  id: number;
+  name: string;
+  /** Where it lies, in words (e.g. "the north end of the docks") */
+  location: string | null;
+  isCurrent: boolean;
+}
+
+/** The areas above the player's place, then its own area and the areas beside it */
+export interface SceneSurroundings {
+  trail: { id: number; name: string; levelType: string }[];
+  areas: (SurroundingPlace & { levelType: string; pois: SurroundingPlace[] })[];
 }
 
 export interface PlayMessageData {
@@ -128,7 +144,27 @@ export interface PlayMessageData {
   content: string;
   turnNumber: number;
   events: TurnEvent[];
+  /** Set on the player's side of a turn that reports a roll */
+  check?: CheckCard | null;
 }
+
+/** An ability or skill check, before and after the dice */
+export interface CheckCard {
+  id: number;
+  skill: string | null;
+  ability: keyof AbilityScores;
+  reason: string;
+  abilityModifier: number;
+  proficiencyBonus: number;
+  modifier: number;
+  mode: RollModeType;
+  advantageSources: RollSource[];
+  disadvantageSources: RollSource[];
+  /** The target number is only known once rolled */
+  roll: { dice: number[]; kept: number; total: number; dc: number; outcome: CheckOutcomeType } | null;
+}
+
+export type RollSource = 'dm' | 'poisoned' | 'frightened' | 'exhaustion' | 'armor';
 
 export interface PlayerAction {
   id: number;

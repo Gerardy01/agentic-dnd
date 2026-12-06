@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 // interfaces
+import { RequestedCheck } from '@/interfaces/ICheck';
 import { TurnEvent } from '@/interfaces/IPlay';
 
 // utils
@@ -32,6 +33,8 @@ export class AgentToolContext {
   readonly events: TurnEvent[] = [];
   hasSceneChanged = false;
   openingResult: OpeningResult | null = null;
+  /** Saved with the turn, so a check never exists without the words that asked for it */
+  requestedCheck: RequestedCheck | null = null;
   private readonly creationCounts = new Map<CreationKind, number>();
 
   constructor(

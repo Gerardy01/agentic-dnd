@@ -29,11 +29,10 @@ import {
 import { RaceDataReturn } from '@/interfaces/IRace';
 
 // utils
+import { abilityModifier, proficiencyBonusAt } from '@/utils/checkRules';
 import { EquipmentSlotEnum, GameStatusEnum, PlayerActionTypeEnum, SpellPreparationTypeEnum } from '@/utils/enums';
 import { Conflict, NotValid } from '@/utils/exceptions';
 
-const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
-const proficiencyBonusAt = (level: number): number => 2 + Math.floor((Math.max(1, level) - 1) / 4);
 
 /**
  * The character menu of the play page: sheet, inventory, progression and spellbook,

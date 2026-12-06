@@ -140,9 +140,29 @@ export const TurnEventTypeEnum = {
   SPELL_SLOT_USED: 'spell_slot_used',
   SPELL_SLOTS_RESTORED: 'spell_slots_restored',
   TIME_CHANGED: 'time_changed',
+  CHECK_REQUESTED: 'check_requested',
 } as const;
 
 export type TurnEventType = (typeof TurnEventTypeEnum)[keyof typeof TurnEventTypeEnum];
+
+export const RollModeEnum = {
+  NORMAL: 'normal',
+  ADVANTAGE: 'advantage',
+  DISADVANTAGE: 'disadvantage',
+} as const;
+
+export type RollModeType = (typeof RollModeEnum)[keyof typeof RollModeEnum];
+
+export const CheckOutcomeEnum = {
+  CRITICAL_SUCCESS: 'critical_success',
+  GREAT_SUCCESS: 'great_success',
+  SUCCESS: 'success',
+  NEAR_MISS: 'near_miss',
+  FAILURE: 'failure',
+  CRITICAL_FAILURE: 'critical_failure',
+} as const;
+
+export type CheckOutcomeType = (typeof CheckOutcomeEnum)[keyof typeof CheckOutcomeEnum];
 
 export const OpeningStepEnum = {
   SCOUTING: 'scouting',

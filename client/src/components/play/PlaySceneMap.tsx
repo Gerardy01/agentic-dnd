@@ -3,6 +3,8 @@ import usePlaySceneMap from '@/hooks/play/usePlaySceneMap';
 
 // components
 import POIMapCanvas from '@/components/campaign/detail/POIMapCanvas';
+import PlaySceneOccupants from '@/components/play/PlaySceneOccupants';
+import PlaySurroundings from '@/components/play/PlaySurroundings';
 import PlayTokenDetails from '@/components/play/PlayTokenDetails';
 
 // interfaces
@@ -26,6 +28,14 @@ export default function PlaySceneMap({ scene, character, onSelectTokens }: Props
       legend={scene.legend}
       highlightSymbol={null}
       showGrid
+      title={scene.poiName}
+      subtitle={scene.areaPath.join(' › ')}
+      fullscreenAside={
+        <>
+          <PlaySceneOccupants scene={scene} onSelectTokens={onSelectTokens} />
+          <PlaySurroundings surroundings={scene.surroundings} />
+        </>
+      }
       onHoverSymbol={handleHoverSymbol}
       onPreviewsReady={handlePreviewsReady}
       tokens={tokens}

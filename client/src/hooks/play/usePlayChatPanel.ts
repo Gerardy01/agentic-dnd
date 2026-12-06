@@ -14,7 +14,7 @@ import { ConversationRoleEnum } from '@/utils/enums';
 
 // interfaces
 import type { ChatMessage } from '@/hooks/play/useCampaignPlay';
-import type { PlayerAction } from '@/models/playInterfaces';
+import type { CheckCard, PlayerAction } from '@/models/playInterfaces';
 
 /** Earlier messages are fetched when the reader gets this close to the top, in pixels */
 const LOAD_OLDER_DISTANCE = 200;
@@ -66,7 +66,8 @@ export default function usePlayChatPanel(
   isBusy: boolean,
   onSend: (message: string) => Promise<boolean>,
   hasOlderMessages: boolean,
-  onLoadOlder: () => Promise<boolean>
+  onLoadOlder: () => Promise<boolean>,
+  pendingCheck: CheckCard | null
 ): UsePlayChatPanelReturn {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [draft, setDraft] = useState<string>('');
@@ -79,6 +80,8 @@ export default function usePlayChatPanel(
   const firstKey = entries[0]?.key;
   const lastKey = entries[entries.length - 1]?.key;
   const isWaiting = messages[messages.length - 1]?.role === ConversationRoleEnum.USER;
+  const checkId = pendingCheck?.id;
+  const isCheckRolled = Boolean(pendingCheck?.roll);
 
   // Entries added above would push the text being read down: scroll by the same amount, before painting.
   // No dependency list, so the remembered height is always that of the previous render
@@ -97,7 +100,7 @@ export default function usePlayChatPanel(
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
-  }, [lastKey, isWaiting]);
+  }, [lastKey, isWaiting, checkId, isCheckRolled]);
 
   const handleLoadOlder = useCallback(async (): Promise<void> => {
     if (isFetchingRef.current) return;
@@ -127,7 +130,7 @@ export default function usePlayChatPanel(
     loadOlderIfNear((scroller) => scroller.scrollHeight <= scroller.clientHeight);
   }, [entries, loadOlderIfNear]);
 
-  const canSend = !isBusy && draft.trim().length > 0;
+  const canSend = !isBusy && !pendingCheck && draft.trim().length > 0;
 
   const handleSend = async (): Promise<void> => {
     if (!canSend) return;

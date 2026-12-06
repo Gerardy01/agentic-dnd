@@ -3,16 +3,17 @@ import { PlayGameStateReturn } from '@/services/gameState.service';
 import { PlayPoiReturn, SceneLayout } from '@/services/scene.service';
 
 // agent
-import { describeBond, toAsciiMap } from '@/orchestration/agent/tools/shared';
+import { describeBond, shorten, toAsciiMap } from '@/orchestration/agent/tools/shared';
 
 // interfaces
-import { CharacterSheetReturn, ItemGrantReturn, PlayerActionReturn, Point, SpellbookDataReturn } from '@/interfaces/IPlay';
+import { CharacterSheetReturn, ItemGrantReturn, NearbyPlace, PlayerActionReturn, Point, SpellbookDataReturn } from '@/interfaces/IPlay';
 import { NpcWithDetailsReturn } from '@/interfaces/INpc';
 import { QuestDataReturn } from '@/interfaces/IQuest';
 import { WorldDataReturn } from '@/interfaces/IWorld';
 
 // utils
-import { PlayerActionTypeEnum } from '@/utils/enums';
+import { breakDownCheck } from '@/utils/checkRules';
+import { PlayerActionTypeEnum, RollModeEnum } from '@/utils/enums';
 import { gridRef } from '@/utils/poiMap';
 
 // ==========================================
@@ -36,7 +37,7 @@ export type TurnContext = CampaignContext & {
   scene: {
     poi: PlayPoiReturn;
     layout: SceneLayout;
-    nearbyPois: { id: number; name: string }[];
+    nearbyPois: NearbyPlace[];
     npcProfiles: NpcWithDetailsReturn[];
   } | null;
   quests: QuestDataReturn[];
@@ -49,6 +50,9 @@ const at = (position: Point | null): string =>
 
 const section = (title: string, lines: (string | null | false)[]): string =>
   [`## ${title}`, ...lines.filter((line): line is string => Boolean(line))].join('\n');
+
+/** Enough of a nearby place's description to say which way it lies */
+const LOCATION_LENGTH = 160;
 
 function describeCampaign(context: CampaignContext): string {
   return section('Campaign', [
@@ -82,6 +86,7 @@ function describeCharacter({ character, raceName, className, spellbook }: Campai
     `HP ${character.hp}/${character.maxHp}, AC ${character.ac}, speed ${character.speed}, money ${character.balance}`,
     `Stats: ${stats}`,
     `Proficient skills: ${character.proficientSkills.join(', ') || 'none'}`,
+    `Passive Perception: ${10 + breakDownCheck({ skill: 'Perception', ability: 'wis', mode: RollModeEnum.NORMAL }, character).modifier}`,
     `Features: ${character.features.map((feature) => feature.name).join(', ') || 'none'}`,
     character.resources.length > 0 &&
       `Resources: ${character.resources.map((entry) => `${entry.name} ${entry.current}/${entry.max}`).join(', ')}`,
@@ -138,7 +143,10 @@ function describeScene({ scene, state, character }: TurnContext): string {
           item.container ? `, in ${item.container}` : ''
         }`
     ),
-    nearbyPois.length > 0 && `Nearby places: ${nearbyPois.map((entry) => `${entry.name} [POI ${entry.id}]`).join(', ')}`,
+    nearbyPois.length > 0 && 'Nearby places (north is the top of every map):',
+    ...nearbyPois.map(
+      (entry) => `- ${entry.name} [POI ${entry.id}]${entry.location ? `: ${shorten(entry.location, LOCATION_LENGTH)}` : ''}`
+    ),
   ]);
 }
 

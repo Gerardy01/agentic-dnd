@@ -22,6 +22,10 @@ import type { POIAsciiLegendItem, PoiTileDisplay } from '@/models/worldInterface
 /** Room taken by the row numbers and column letters around a gridded map */
 const GRID_RULER_WIDTH = 22;
 const GRID_RULER_HEIGHT = 18;
+/** A full-screen map may start with larger tiles than one beside the story */
+const FULLSCREEN_FIT_TILE_SIZE = 72;
+/** While a side panel or dialog is open, Escape closes that and not the full-screen map */
+const ESCAPE_OWNERS = '.ant-drawer-open, .ant-modal-wrap:not([style*="display: none"])';
 
 export interface POIMapOverlay {
   tokens?: PoiToken[];
@@ -55,8 +59,10 @@ interface UsePOIMapCanvasReturn {
   isDragging: boolean;
   isMoved: boolean;
   isOverClickable: boolean;
+  isFullscreen: boolean;
   pointerHandlers: MapPointerHandlers;
   resetView: () => void;
+  toggleFullscreen: () => void;
 }
 
 export default function usePOIMapCanvas(
@@ -72,6 +78,7 @@ export default function usePOIMapCanvas(
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [terrain, setTerrain] = useState<PoiTerrain | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   const legendNames = useMemo(() => new Map(legend.map((entry) => [entry.symbol, entry.name])), [legend]);
 
@@ -89,8 +96,32 @@ export default function usePOIMapCanvas(
       grid.length,
       showGrid ? GRID_RULER_WIDTH : 0,
       showGrid ? GRID_RULER_HEIGHT : 0,
-      handleTapTile
+      handleTapTile,
+      isFullscreen ? FULLSCREEN_FIT_TILE_SIZE : undefined
     );
+
+  // The page behind a full-screen map must not scroll, and Escape leaves it
+  useEffect(() => {
+    if (!isFullscreen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      // Checked before the panel's own handler has closed it
+      if (document.querySelector(ESCAPE_OWNERS)) return;
+      setIsFullscreen(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullscreen]);
+
+  const toggleFullscreen = (): void => setIsFullscreen((value) => !value);
 
   const hoverX = hover?.tile.x;
   const hoverY = hover?.tile.y;
@@ -198,7 +229,9 @@ export default function usePOIMapCanvas(
     isDragging,
     isMoved,
     isOverClickable: hoverTile !== null && (isTileClickable?.(hoverTile.x, hoverTile.y) ?? false),
+    isFullscreen,
     pointerHandlers,
     resetView,
+    toggleFullscreen,
   };
 }

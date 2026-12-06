@@ -230,6 +230,36 @@ export enum TurnEventTypeEnum {
   SPELL_SLOT_USED = 'spell_slot_used',
   SPELL_SLOTS_RESTORED = 'spell_slots_restored',
   TIME_CHANGED = 'time_changed',
+  CHECK_REQUESTED = 'check_requested',
+}
+
+export enum CheckKindEnum {
+  SKILL = 'skill',
+  ABILITY = 'ability',
+}
+
+export enum RollModeEnum {
+  NORMAL = 'normal',
+  ADVANTAGE = 'advantage',
+  DISADVANTAGE = 'disadvantage',
+}
+
+/** Why a roll has advantage or disadvantage */
+export enum RollSourceEnum {
+  DM = 'dm',
+  POISONED = 'poisoned',
+  FRIGHTENED = 'frightened',
+  EXHAUSTION = 'exhaustion',
+  ARMOR = 'armor',
+}
+
+export enum CheckOutcomeEnum {
+  CRITICAL_SUCCESS = 'critical_success',
+  GREAT_SUCCESS = 'great_success',
+  SUCCESS = 'success',
+  NEAR_MISS = 'near_miss',
+  FAILURE = 'failure',
+  CRITICAL_FAILURE = 'critical_failure',
 }
 
 export enum NpcRelationshipLevelEnum {

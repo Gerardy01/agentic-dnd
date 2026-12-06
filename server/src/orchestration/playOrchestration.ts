@@ -10,6 +10,7 @@ import { IItemGrantService } from '@/services/itemGrant.service';
 import { IItemService } from '@/services/itemService';
 import { IClassService } from '@/services/classService';
 import { IMonsterService } from '@/services/monster.service';
+import { ISkillCheckService } from '@/services/skillCheck.service';
 import { IRaceService } from '@/services/raceService';
 import { IPlayerActionService } from '@/services/playerAction.service';
 import { ISceneService, MonsterOccupant, PlayPoiReturn, SceneLayout } from '@/services/scene.service';
@@ -21,6 +22,7 @@ import { ICampaignContextOrchestration } from '@/orchestration/campaignContextOr
 import { IOpeningOrchestration } from '@/orchestration/openingOrchestration';
 
 // interfaces
+import { CheckCardReturn } from '@/interfaces/ICheck';
 import {
   ConversationPageReturn,
   ItemGrantDetailReturn,
@@ -54,6 +56,8 @@ export interface IPlayOrchestration {
     beforeTurn?: number
   ): Promise<ConversationPageReturn>;
   getPendingGrants(campaignId: number, accountId: string): Promise<ItemGrantDetailReturn[]>;
+  getPendingCheck(campaignId: number, accountId: string): Promise<CheckCardReturn | null>;
+  rollCheck(campaignId: number, accountId: string, checkId: number): Promise<CheckCardReturn>;
   acceptGrant(campaignId: number, accountId: string, grantId: number): Promise<ItemGrantDetailReturn>;
   declineGrant(campaignId: number, accountId: string, grantId: number): Promise<ItemGrantDetailReturn>;
 }
@@ -74,7 +78,8 @@ export class PlayOrchestration implements IPlayOrchestration {
     private characterStateService: ICharacterStateService,
     private raceService: IRaceService,
     private classService: IClassService,
-    private monsterService: IMonsterService
+    private monsterService: IMonsterService,
+    private skillCheckService: ISkillCheckService
   ) {}
 
   async getState(campaignId: number, accountId: string): Promise<PlayStateReturn> {
@@ -111,13 +116,14 @@ export class PlayOrchestration implements IPlayOrchestration {
     const { characterId } = await this.campaignContext.requirePlayable(campaignId, accountId);
     const { poi, layout } = await this.loadCurrentStage(campaignId);
 
-    const [character, npcs, races, monsters, items, nearbyPois] = await Promise.all([
+    const [character, npcs, races, monsters, items, nearbyPois, surroundings] = await Promise.all([
       this.characterStateService.getSheet(characterId),
       this.npcService.getByCampaignId(campaignId),
       this.raceService.getByCampaignId(campaignId),
       this.monsterService.getByCampaignId(campaignId),
       this.itemService.getByCampaignId(campaignId),
       this.sceneService.getNearbyPois(campaignId, poi.id),
+      this.sceneService.getSurroundings(campaignId, poi.id),
     ]);
     const characterClass = character.classId ? await this.classService.getById(character.classId, campaignId) : null;
     const raceName = (raceId: number | null | undefined): string | undefined =>
@@ -226,6 +232,7 @@ export class PlayOrchestration implements IPlayOrchestration {
       tileDisplay: poi.map.tileDisplay,
       tokens,
       nearbyPois,
+      surroundings,
     };
   }
 
@@ -257,6 +264,22 @@ export class PlayOrchestration implements IPlayOrchestration {
   async getPendingGrants(campaignId: number, accountId: string): Promise<ItemGrantDetailReturn[]> {
     await this.campaignContext.requirePlayable(campaignId, accountId);
     return this.describeGrants(campaignId, await this.itemGrantService.getPending(campaignId));
+  }
+
+  async getPendingCheck(campaignId: number, accountId: string): Promise<CheckCardReturn | null> {
+    const { characterId } = await this.campaignContext.requirePlayable(campaignId, accountId);
+    const check = await this.skillCheckService.getOpen(campaignId);
+    if (!check) return null;
+
+    return this.skillCheckService.describe(check, await this.characterStateService.getSheet(characterId));
+  }
+
+  /** The server rolls; the story continues with `TurnOrchestration.resolveCheck`. */
+  async rollCheck(campaignId: number, accountId: string, checkId: number): Promise<CheckCardReturn> {
+    const { characterId } = await this.campaignContext.requirePlayable(campaignId, accountId);
+    const sheet = await this.characterStateService.getSheet(characterId);
+
+    return this.skillCheckService.describe(await this.skillCheckService.roll(checkId, campaignId, sheet), sheet);
   }
 
   async acceptGrant(campaignId: number, accountId: string, grantId: number): Promise<ItemGrantDetailReturn> {

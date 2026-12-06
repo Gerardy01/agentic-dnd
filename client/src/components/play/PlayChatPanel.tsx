@@ -7,6 +7,7 @@ import usePlayChatPanel from '@/hooks/play/usePlayChatPanel';
 
 // components
 import PlayActionLine from '@/components/play/PlayActionLine';
+import PlayCheckCard from '@/components/play/PlayCheckCard';
 import PlayMessage from '@/components/play/PlayMessage';
 
 // constants
@@ -14,7 +15,7 @@ import { palette } from '@/constants/theme';
 
 // interfaces
 import type { ChatMessage } from '@/hooks/play/useCampaignPlay';
-import type { PlayerAction, PlayState } from '@/models/playInterfaces';
+import type { CheckCard, PlayerAction, PlayState } from '@/models/playInterfaces';
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -26,6 +27,9 @@ interface Props {
   hasOlderMessages: boolean;
   isLoadingOlder: boolean;
   isTurnRunning: boolean;
+  pendingCheck: CheckCard | null;
+  isRolling: boolean;
+  onRollCheck: () => void;
   pendingGrantIds: number[];
   offeredQuestIds: number[];
   onSend: (message: string) => Promise<boolean>;
@@ -42,6 +46,9 @@ export default function PlayChatPanel({
   hasOlderMessages,
   isLoadingOlder,
   isTurnRunning,
+  pendingCheck,
+  isRolling,
+  onRollCheck,
   pendingGrantIds,
   offeredQuestIds,
   onSend,
@@ -49,6 +56,7 @@ export default function PlayChatPanel({
   onReviewGrant,
   onReviewQuest,
 }: Props): React.JSX.Element {
+  const { t } = useTranslation();
   const {
     scrollerRef,
     entries,
@@ -60,9 +68,9 @@ export default function PlayChatPanel({
     handleDraftChange,
     handleKeyDown,
     handleSend,
-  } = usePlayChatPanel(messages, actions, isTurnRunning, onSend, hasOlderMessages, onLoadOlder);
+  } = usePlayChatPanel(messages, actions, isTurnRunning, onSend, hasOlderMessages, onLoadOlder, pendingCheck);
 
-  const { t } = useTranslation();
+  const placeholder = t(pendingCheck ? 'campaignPlay.check.blocked' : 'campaignPlay.chat.placeholder');
 
   return (
     <section className="play-chat" style={styles.panel}>
@@ -80,8 +88,12 @@ export default function PlayChatPanel({
           </Button>
         )}
 
-        {entries.map((entry) =>
-          entry.message ? (
+        {entries.map((entry) => {
+          if (entry.action) return <PlayActionLine key={entry.key} action={entry.action} />;
+          // A turn that reports a roll shows the dice, not the text sent to the DM
+          if (entry.message.check) return <PlayCheckCard key={entry.key} check={entry.message.check} />;
+
+          return (
             <PlayMessage
               key={entry.key}
               message={entry.message}
@@ -91,9 +103,11 @@ export default function PlayChatPanel({
               onReviewGrant={onReviewGrant}
               onReviewQuest={onReviewQuest}
             />
-          ) : (
-            <PlayActionLine key={entry.key} action={entry.action} />
-          )
+          );
+        })}
+
+        {pendingCheck && (
+          <PlayCheckCard check={pendingCheck} onAct={onRollCheck} isRolling={isRolling} isBusy={isTurnRunning} />
         )}
 
         {isTurnRunning && (
@@ -109,11 +123,11 @@ export default function PlayChatPanel({
           value={draft}
           onChange={(event) => handleDraftChange(event.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={t('campaignPlay.chat.placeholder')}
-          aria-label={t('campaignPlay.chat.placeholder')}
+          placeholder={placeholder}
+          aria-label={placeholder}
           autoSize={{ minRows: 1, maxRows: 5 }}
           maxLength={MAX_MESSAGE_LENGTH}
-          disabled={isTurnRunning}
+          disabled={isTurnRunning || Boolean(pendingCheck)}
         />
         <Button type="primary" icon={<SendOutlined />} disabled={!canSend} onClick={handleSend}>
           {t('campaignPlay.chat.send')}

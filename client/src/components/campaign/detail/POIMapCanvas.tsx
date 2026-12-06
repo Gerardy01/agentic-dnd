@@ -1,9 +1,12 @@
-import { Button, Spin } from 'antd';
-import { AimOutlined } from '@ant-design/icons';
+import { Button, Spin, Tooltip } from 'antd';
+import { AimOutlined, FullscreenExitOutlined, FullscreenOutlined } from '@ant-design/icons';
 
 // hooks
 import { useTranslation } from 'react-i18next';
 import usePOIMapCanvas, { type POIMapOverlay } from '@/hooks/campaign/detail/usePOIMapCanvas';
+
+// constants
+import { palette } from '@/constants/theme';
 
 // utils
 import { tileRef } from '@/utils/gridRef';
@@ -20,6 +23,11 @@ interface Props extends POIMapOverlay {
   onPreviewsReady: (previews: Record<string, string>) => void;
   /** Extra tooltip content for what stands on the hovered tile */
   renderHoverDetail?: (x: number, y: number) => React.ReactNode;
+  /** Name of the place, shown above the map */
+  title?: string;
+  subtitle?: string;
+  /** Shown beside the map while it fills the screen */
+  fullscreenAside?: React.ReactNode;
 }
 
 export default function POIMapCanvas({
@@ -34,6 +42,9 @@ export default function POIMapCanvas({
   isTileClickable,
   onClickTile,
   showGrid = false,
+  title,
+  subtitle,
+  fullscreenAside,
 }: Props): React.JSX.Element {
   const {
     containerRef,
@@ -44,8 +55,10 @@ export default function POIMapCanvas({
     isDragging,
     isMoved,
     isOverClickable,
+    isFullscreen,
     pointerHandlers,
     resetView,
+    toggleFullscreen,
   } = usePOIMapCanvas(grid, tileDisplay, legend, highlightSymbol, onHoverSymbol, onPreviewsReady, {
     tokens,
     isTileClickable,
@@ -57,23 +70,54 @@ export default function POIMapCanvas({
 
   const restingCursor = isOverClickable ? 'pointer' : 'grab';
 
+  const fullscreenLabel = isFullscreen ? t('campaignDetail.map.exitFullscreen') : t('campaignDetail.map.fullscreen');
+
   return (
-    <div style={styles.frame}>
-      <div ref={containerRef} style={{ ...styles.viewport, height: `clamp(360px, ${preferredHeight}px, 70vh)` }}>
-        {!isReady && (
-          <div style={styles.loading}>
-            <Spin size="small" />
-            <span>{t('campaignDetail.map.painting')}</span>
-          </div>
-        )}
-        <canvas
-          ref={canvasRef}
-          style={{ ...styles.canvas, cursor: isDragging ? 'grabbing' : restingCursor }}
-          tabIndex={0}
-          role="img"
-          aria-label={`${t('campaignDetail.map.illustratedTitle')}. ${t('campaignDetail.map.controls')}`}
-          {...pointerHandlers}
-        />
+    <div className={isFullscreen ? 'poi-map is-fullscreen' : 'poi-map'}>
+      <div style={styles.header}>
+        <div style={styles.heading}>
+          {title && <div style={styles.title}>{title}</div>}
+          {subtitle && <div style={styles.subtitle}>{subtitle}</div>}
+        </div>
+        <Tooltip title={fullscreenLabel}>
+          <Button
+            size="small"
+            icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+            aria-label={fullscreenLabel}
+            onClick={toggleFullscreen}
+          />
+        </Tooltip>
+      </div>
+
+      <div className="poi-map-body">
+        <div
+          ref={containerRef}
+          className="poi-map-viewport"
+          style={
+            isFullscreen ? styles.viewport : { ...styles.viewport, height: `clamp(360px, ${preferredHeight}px, 70vh)` }
+          }
+        >
+          {!isReady && (
+            <div style={styles.loading}>
+              <Spin size="small" />
+              <span>{t('campaignDetail.map.painting')}</span>
+            </div>
+          )}
+          <canvas
+            ref={canvasRef}
+            style={{ ...styles.canvas, cursor: isDragging ? 'grabbing' : restingCursor }}
+            tabIndex={0}
+            role="img"
+            aria-label={`${t('campaignDetail.map.illustratedTitle')}. ${t('campaignDetail.map.controls')}`}
+            {...pointerHandlers}
+          />
+          {isMoved && (
+            <Button size="small" icon={<AimOutlined />} onClick={resetView} style={styles.fitButton}>
+              {t('campaignDetail.map.fit')}
+            </Button>
+          )}
+        </div>
+        {isFullscreen && fullscreenAside && <div className="poi-map-aside">{fullscreenAside}</div>}
       </div>
 
       {/* Fixed to the viewport, so a tall tooltip is not clipped by the map */}
@@ -94,19 +138,32 @@ export default function POIMapCanvas({
           {renderHoverDetail?.(hoverInfo.x, hoverInfo.y)}
         </div>
       )}
-
-      {isMoved && (
-        <Button size="small" icon={<AimOutlined />} onClick={resetView} style={styles.fitButton}>
-          {t('campaignDetail.map.fit')}
-        </Button>
-      )}
     </div>
   );
 }
 
 const styles: { [key: string]: React.CSSProperties } = {
-  frame: {
-    position: 'relative',
+  header: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: '10px',
+    marginBottom: '8px',
+  },
+  heading: {
+    minWidth: 0,
+  },
+  title: {
+    fontFamily: 'var(--font-display)',
+    fontSize: '18px',
+    lineHeight: 1.2,
+    color: palette.ink,
+    overflowWrap: 'anywhere',
+  },
+  subtitle: {
+    fontSize: '12.5px',
+    color: palette.inkMuted,
+    overflowWrap: 'anywhere',
   },
   viewport: {
     position: 'relative',

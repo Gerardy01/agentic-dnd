@@ -10,7 +10,7 @@ import { IPOIItemRepository } from '@/repositories/poiItem.repository';
 import { IPOIMonsterInstanceRepository } from '@/repositories/poiMonsterInstance.repository';
 
 // interfaces
-import { ParsedPoiMap, Point } from '@/interfaces/IPlay';
+import { NearbyPlace, ParsedPoiMap, Point, SceneSurroundings } from '@/interfaces/IPlay';
 
 // utils
 import { MonsterStatusEnum, NpcStatusEnum } from '@/utils/enums';
@@ -33,7 +33,9 @@ export type PlayAreaReturn = {
   name: string;
   levelType: string;
   description: string | null;
-  pois: { id: number; name: string; description: string | null }[];
+  /** Where it lies within its parent, in words */
+  location: string | null;
+  pois: { id: number; name: string; description: string | null; location: string | null }[];
 };
 
 export type NpcOccupant = { npcId: number; name: string; status: string; position: Point | null };
@@ -72,7 +74,8 @@ export type SceneLayout = PoiOccupants & {
 export interface ISceneService {
   getAreas(campaignId: number): Promise<PlayAreaReturn[]>;
   getPoi(campaignId: number, poiId: number): Promise<PlayPoiReturn>;
-  getNearbyPois(campaignId: number, poiId: number): Promise<{ id: number; name: string }[]>;
+  getNearbyPois(campaignId: number, poiId: number): Promise<NearbyPlace[]>;
+  getSurroundings(campaignId: number, poiId: number): Promise<SceneSurroundings>;
   getLayout(poi: PlayPoiReturn, playerPosition: Point | null): Promise<SceneLayout>;
   updatePoiDescription(poiId: number, description: string): Promise<void>;
   placeNpc(npcId: number, poiId: number, position: Point, transaction?: Transaction): Promise<void>;
@@ -113,7 +116,13 @@ export class SceneService implements ISceneService {
       name: area.name,
       levelType: area.level_type,
       description: area.description,
-      pois: (area.pois ?? []).map((poi) => ({ id: poi.id, name: poi.name, description: poi.description })),
+      location: area.descriptive_location,
+      pois: (area.pois ?? []).map((poi) => ({
+        id: poi.id,
+        name: poi.name,
+        description: poi.description,
+        location: poi.descriptive_location,
+      })),
     }));
   }
 
@@ -144,8 +153,35 @@ export class SceneService implements ISceneService {
     };
   }
 
+  /** The areas above the place, then its own area and the areas beside it with their places */
+  async getSurroundings(campaignId: number, poiId: number): Promise<SceneSurroundings> {
+    const areas = await this.getAreas(campaignId);
+    const home = areas.find((area) => area.pois.some((poi) => poi.id === poiId));
+    if (!home) return { trail: [], areas: [] };
+
+    const areaById = new Map(areas.map((area) => [area.id, area]));
+    const trail: SceneSurroundings['trail'] = [];
+    for (let parent = areaById.get(home.parentAreaId ?? -1); parent; parent = areaById.get(parent.parentAreaId ?? -1)) {
+      trail.unshift({ id: parent.id, name: parent.name, levelType: parent.levelType });
+    }
+
+    const neighbours = areas.filter((area) => area.id !== home.id && area.parentAreaId === home.parentAreaId);
+
+    return {
+      trail,
+      areas: [home, ...neighbours].map((area) => ({
+        id: area.id,
+        name: area.name,
+        levelType: area.levelType,
+        location: area.location,
+        isCurrent: area.id === home.id,
+        pois: area.pois.map((poi) => ({ id: poi.id, name: poi.name, location: poi.location, isCurrent: poi.id === poiId })),
+      })),
+    };
+  }
+
   /** The other places in the same area, then those in sibling areas. */
-  async getNearbyPois(campaignId: number, poiId: number): Promise<{ id: number; name: string }[]> {
+  async getNearbyPois(campaignId: number, poiId: number): Promise<NearbyPlace[]> {
     const areas = await this.getAreas(campaignId);
     const home = areas.find((area) => area.pois.some((poi) => poi.id === poiId));
     if (!home) return [];
@@ -156,7 +192,7 @@ export class SceneService implements ISceneService {
       .flatMap((area) => area.pois)
       .filter((poi) => poi.id !== poiId)
       .slice(0, 8)
-      .map((poi) => ({ id: poi.id, name: poi.name }));
+      .map((poi) => ({ id: poi.id, name: poi.name, location: poi.location }));
   }
 
   /**

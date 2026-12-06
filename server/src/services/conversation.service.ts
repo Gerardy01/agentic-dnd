@@ -7,6 +7,7 @@ import type { Conversation } from '@/models';
 import { IConversationRepository } from '@/repositories/conversation.repository';
 
 // interfaces
+import { CheckCardReturn } from '@/interfaces/ICheck';
 import { ConversationReturn, TurnEvent } from '@/interfaces/IPlay';
 
 // utils
@@ -22,7 +23,8 @@ export interface IConversationService {
     playerMessage: string | null,
     narration: string,
     events: TurnEvent[],
-    transaction?: Transaction
+    transaction?: Transaction,
+    check?: CheckCardReturn
   ): Promise<void>;
 }
 
@@ -65,7 +67,8 @@ export class ConversationService implements IConversationService {
     playerMessage: string | null,
     narration: string,
     events: TurnEvent[],
-    transaction?: Transaction
+    transaction?: Transaction,
+    check?: CheckCardReturn
   ): Promise<void> {
     const userRecords = playerMessage
       ? [
@@ -74,7 +77,7 @@ export class ConversationService implements IConversationService {
             role: ConversationRoleEnum.USER,
             content: playerMessage,
             turn_number: turnNumber,
-            metadata: null,
+            metadata: check ? { events: [], check } : null,
           },
         ]
       : [];
@@ -101,6 +104,7 @@ export class ConversationService implements IConversationService {
       content: row.content,
       turnNumber: row.turn_number,
       events: row.metadata?.events ?? [],
+      check: row.metadata?.check ?? null,
       createdAt: row.get('createdAt') as Date,
     };
   }

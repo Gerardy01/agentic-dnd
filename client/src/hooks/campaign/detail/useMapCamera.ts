@@ -94,7 +94,8 @@ export default function useMapCamera(
   rows: number,
   insetLeft: number,
   insetTop: number,
-  onTap: (tile: MapPoint) => boolean
+  onTap: (tile: MapPoint) => boolean,
+  maxFitTileSize?: number
 ): UseMapCameraReturn {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pressedRef = useRef<Map<number, MapPoint>>(new Map());
@@ -107,8 +108,8 @@ export default function useMapCamera(
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const frame = useMemo<MapFrame>(
-    () => ({ ...size, columns, rows, insetLeft, insetTop }),
-    [size, columns, rows, insetLeft, insetTop]
+    () => ({ ...size, columns, rows, insetLeft, insetTop, maxFitTileSize }),
+    [size, columns, rows, insetLeft, insetTop, maxFitTileSize]
   );
   const view = useMemo(() => viewOf(camera, frame), [camera, frame]);
 

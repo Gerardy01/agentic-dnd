@@ -11,6 +11,9 @@ playRoutes.get('/campaign/:campaignId/start/progress/:processId', authenticate, 
 playRoutes.get('/campaign/:campaignId/scene', authenticate, PlayController.getScene);
 playRoutes.get('/campaign/:campaignId/conversations', authenticate, PlayController.getConversations);
 playRoutes.post('/campaign/:campaignId/turn', authenticate, validateRequest(TurnSchema), PlayController.takeTurn);
+playRoutes.get('/campaign/:campaignId/checks/pending', authenticate, PlayController.getPendingCheck);
+playRoutes.post('/campaign/:campaignId/checks/:checkId/roll', authenticate, PlayController.rollCheck);
+playRoutes.post('/campaign/:campaignId/checks/:checkId/resolve', authenticate, PlayController.resolveCheck);
 playRoutes.get('/campaign/:campaignId/grants', authenticate, PlayController.getPendingGrants);
 playRoutes.post('/campaign/:campaignId/grants/:grantId/accept', authenticate, PlayController.acceptGrant);
 playRoutes.post('/campaign/:campaignId/grants/:grantId/decline', authenticate, PlayController.declineGrant);

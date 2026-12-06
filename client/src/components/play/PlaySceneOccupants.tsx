@@ -47,13 +47,6 @@ export default function PlaySceneOccupants({ scene, onSelectTokens }: Props): Re
           </button>
         ))
       )}
-
-      {scene.nearbyPois.length > 0 && (
-        <>
-          <div style={{ ...styles.heading, ...styles.nearbyHeading }}>{t('campaignPlay.occupants.nearby')}</div>
-          <div style={styles.empty}>{scene.nearbyPois.map((poi) => poi.name).join(' · ')}</div>
-        </>
-      )}
     </div>
   );
 }
@@ -72,9 +65,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     textTransform: 'uppercase',
     color: palette.bronze,
     marginBottom: '4px',
-  },
-  nearbyHeading: {
-    marginTop: '12px',
   },
   row: {
     display: 'flex',

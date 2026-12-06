@@ -14,6 +14,7 @@ import PlayHeaderBar from '@/components/play/PlayHeaderBar';
 import PlayOpeningProgress from '@/components/play/PlayOpeningProgress';
 import PlaySceneMap from '@/components/play/PlaySceneMap';
 import PlaySceneOccupants from '@/components/play/PlaySceneOccupants';
+import PlaySurroundings from '@/components/play/PlaySurroundings';
 import QuestOfferModal from '@/components/play/QuestOfferModal';
 import SceneTokenDrawer from '@/components/play/SceneTokenDrawer';
 
@@ -32,6 +33,9 @@ export default function CampaignPlay(): React.JSX.Element {
     hasOlderMessages,
     isLoadingOlder,
     isTurnRunning,
+    pendingCheck,
+    isRolling,
+    handleRollCheck,
     isMapOpen,
     isCharacterOpen,
     isAnswering,
@@ -95,6 +99,9 @@ export default function CampaignPlay(): React.JSX.Element {
           hasOlderMessages={hasOlderMessages}
           isLoadingOlder={isLoadingOlder}
           isTurnRunning={isTurnRunning}
+          pendingCheck={pendingCheck}
+          isRolling={isRolling}
+          onRollCheck={handleRollCheck}
           pendingGrantIds={pendingGrantIds}
           offeredQuestIds={offeredQuestIds}
           onSend={handleSendMessage}
@@ -107,6 +114,7 @@ export default function CampaignPlay(): React.JSX.Element {
           <aside className={isMapOpen ? 'play-side is-open' : 'play-side'}>
             <PlaySceneMap scene={scene} character={playState.character} onSelectTokens={handleSelectTokens} />
             <PlaySceneOccupants scene={scene} onSelectTokens={handleSelectTokens} />
+            <PlaySurroundings surroundings={scene.surroundings} />
           </aside>
         )}
       </div>

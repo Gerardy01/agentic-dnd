@@ -36,6 +36,7 @@ import { ConversationRepository } from '@/repositories/conversation.repository';
 import { ChapterRepository } from '@/repositories/chapter.repository';
 import { ItemGrantRepository } from '@/repositories/itemGrant.repository';
 import { PlayerActionRepository } from '@/repositories/playerAction.repository';
+import { SkillCheckRepository } from '@/repositories/skillCheck.repository';
 
 export const accountRepository = new AccountRepository();
 export const otpAuthRepository = new OtpAuthRepository();
@@ -75,3 +76,4 @@ export const conversationRepository = new ConversationRepository();
 export const chapterRepository = new ChapterRepository();
 export const itemGrantRepository = new ItemGrantRepository();
 export const playerActionRepository = new PlayerActionRepository();
+export const skillCheckRepository = new SkillCheckRepository();

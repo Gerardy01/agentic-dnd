@@ -94,6 +94,41 @@ class PlayController {
     }
   }
 
+  static async getPendingCheck(req: Request, res: Response): Promise<Response> {
+    try {
+      const campaignId = parseId(req.params.campaignId, 'campaignId');
+      const data = await playOrchestration.getPendingCheck(campaignId, req.user?.accountId || '');
+
+      return succeed(res, 'Check fetched successfully', data);
+    } catch (e) {
+      return respondWithError(res, e);
+    }
+  }
+
+  static async rollCheck(req: Request, res: Response): Promise<Response> {
+    try {
+      const campaignId = parseId(req.params.campaignId, 'campaignId');
+      const checkId = parseId(req.params.checkId, 'checkId');
+      const data = await playOrchestration.rollCheck(campaignId, req.user?.accountId || '', checkId);
+
+      return succeed(res, 'Dice rolled', data);
+    } catch (e) {
+      return respondWithError(res, e);
+    }
+  }
+
+  static async resolveCheck(req: Request, res: Response): Promise<Response> {
+    try {
+      const campaignId = parseId(req.params.campaignId, 'campaignId');
+      const checkId = parseId(req.params.checkId, 'checkId');
+      const data = await turnOrchestration.resolveCheck(campaignId, req.user?.accountId || '', checkId);
+
+      return succeed(res, 'Turn finished', data);
+    } catch (e) {
+      return respondWithError(res, e);
+    }
+  }
+
   static async getPendingGrants(req: Request, res: Response): Promise<Response> {
     try {
       const campaignId = parseId(req.params.campaignId, 'campaignId');

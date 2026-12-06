@@ -21,13 +21,15 @@ import {
 import type { CampaignListReturn } from '@/models/campaignInterfaces';
 import type { ErrorResponse } from '@/models/globalInterfaces';
 import type {
+  CheckCard,
   ItemGrant,
-  PlayerAction,
-  PlayerQuest,
   PlayMessageData,
   PlayScene,
-  SceneToken,
   PlayState,
+  PlayerAction,
+  PlayerQuest,
+  SceneToken,
+  TurnResult,
 } from '@/models/playInterfaces';
 
 const TURN_POLL_INTERVAL_MS = 3000;
@@ -46,6 +48,9 @@ interface UseCampaignPlayReturn {
   hasOlderMessages: boolean;
   isLoadingOlder: boolean;
   isTurnRunning: boolean;
+  pendingCheck: CheckCard | null;
+  isRolling: boolean;
+  handleRollCheck: () => Promise<void>;
   isMapOpen: boolean;
   isCharacterOpen: boolean;
   isAnswering: boolean;
@@ -100,6 +105,8 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
   const [hasOlderMessages, setHasOlderMessages] = useState<boolean>(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
+  const [pendingCheck, setPendingCheck] = useState<CheckCard | null>(null);
+  const [isRolling, setIsRolling] = useState<boolean>(false);
   const [isMapOpen, setIsMapOpen] = useState<boolean>(false);
   const [isCharacterOpen, setIsCharacterOpen] = useState<boolean>(false);
   const [isAnswering, setIsAnswering] = useState<boolean>(false);
@@ -136,11 +143,15 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     );
   }, [campaignId]);
 
+  // Everything waiting on the player: items, quests and a dice roll
   const refreshOffers = useCallback(async (): Promise<void> => {
-    const [[grantsError, pendingGrants], [questsError, offeredQuests]] = await Promise.all([
+    const [[grantsError, pendingGrants], [questsError, offeredQuests], [checkError, check]] = await Promise.all([
       playApi.getPendingGrants(campaignId),
       playApi.getOfferedQuests(campaignId),
+      playApi.getPendingCheck(campaignId),
     ]);
+
+    if (!checkError) setPendingCheck(check);
 
     if (!grantsError) setGrants(pendingGrants);
     if (!questsError) setQuests(offeredQuests);
@@ -224,8 +235,29 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     await refreshState();
   }, [loadStory, refreshState]);
 
+  /** Adds the DM's answer and refreshes what the turn may have changed */
+  const showAnswer = async (result: TurnResult): Promise<void> => {
+    const answerId = nextLocalId();
+    setMessages((previous) => [
+      ...previous,
+      {
+        id: answerId,
+        role: ConversationRoleEnum.ASSISTANT,
+        content: result.narration,
+        turnNumber: result.turnNumber,
+        events: result.events,
+      },
+    ]);
+    // The DM has now been told about everything done since the last message
+    setActions((previous) =>
+      previous.map((action) => (action.turnNumber === null ? { ...action, turnNumber: result.turnNumber } : action))
+    );
+
+    await Promise.all([refreshState(), refreshOffers(), result.sceneChanged ? refreshScene() : null]);
+  };
+
   const handleSendMessage = async (message: string): Promise<boolean> => {
-    if (isTurnRunning) return false;
+    if (isTurnRunning || pendingCheck) return false;
 
     const pendingId = nextLocalId();
     const lastTurn = messages[messages.length - 1]?.turnNumber ?? 0;
@@ -248,32 +280,67 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
       if (error) {
         setMessages((previous) => previous.filter((entry) => entry.id !== pendingId));
         errorNotification(t('campaignPlay.errors.turnTitle'), errorText(error));
-        await refreshState();
+        await Promise.all([refreshState(), refreshOffers()]);
         return false;
       }
 
-      const answerId = nextLocalId();
-      setMessages((previous) => [
-        ...previous.map((entry) =>
+      setMessages((previous) =>
+        previous.map((entry) =>
           entry.id === pendingId ? { ...entry, turnNumber: result.turnNumber, isPending: false } : entry
-        ),
-        {
-          id: answerId,
-          role: ConversationRoleEnum.ASSISTANT,
-          content: result.narration,
-          turnNumber: result.turnNumber,
-          events: result.events,
-        },
-      ]);
-      // The DM has now been told about everything done since the last message
-      setActions((previous) =>
-        previous.map((action) =>
-          action.turnNumber === null ? { ...action, turnNumber: result.turnNumber } : action
         )
       );
-
-      await Promise.all([refreshState(), refreshOffers(), result.sceneChanged ? refreshScene() : null]);
+      await showAnswer(result);
       return true;
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  /** Rolls the waiting check (once), then asks the DM to tell what happened. */
+  const handleRollCheck = async (): Promise<void> => {
+    if (!pendingCheck || isTurnRunning || isRolling) return;
+
+    let check = pendingCheck;
+    if (!check.roll) {
+      setIsRolling(true);
+      try {
+        const [error, rolled] = await playApi.rollCheck(campaignId, check.id);
+        if (error) {
+          errorNotification(t('campaignPlay.errors.checkTitle'), errorText(error));
+          await refreshOffers();
+          return;
+        }
+
+        check = rolled;
+        setPendingCheck(rolled);
+      } finally {
+        setIsRolling(false);
+      }
+    }
+
+    setIsSending(true);
+    try {
+      const [error, result] = await playApi.resolveCheck(campaignId, check.id);
+      // The roll is kept, so the player can ask the DM again with the same dice
+      if (error) {
+        errorNotification(t('campaignPlay.errors.turnTitle'), errorText(error));
+        await Promise.all([refreshState(), refreshOffers()]);
+        return;
+      }
+
+      setMessages((previous) => [
+        ...previous,
+        {
+          id: nextLocalId(),
+          role: ConversationRoleEnum.USER,
+          content: '',
+          turnNumber: result.turnNumber,
+          events: [],
+          check,
+        },
+      ]);
+      setPendingCheck(null);
+      await showAnswer(result);
     } finally {
       setIsSending(false);
     }
@@ -392,6 +459,8 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
   const handleCharacterChanged = (action: PlayerAction): void => {
     setActions((previous) => [...previous, action]);
     refreshState();
+    // Gear can change the bonus of a waiting check
+    refreshOffers();
   };
 
   return {
@@ -405,6 +474,9 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     hasOlderMessages,
     isLoadingOlder,
     isTurnRunning,
+    pendingCheck,
+    isRolling,
+    handleRollCheck,
     isMapOpen,
     isCharacterOpen,
     isAnswering,

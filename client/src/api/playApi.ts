@@ -5,6 +5,7 @@ import type { FetchResponse, ErrorResponse } from '@/models/globalInterfaces';
 import type {
   CharacterPanel,
   CharacterPanelChange,
+  CheckCard,
   ConversationPage,
   ItemGrant,
   PlayerQuest,
@@ -57,6 +58,18 @@ export class PlayApi {
 
   prepareSpell(campaignId: number, spellId: number, isPrepared: boolean): ApiResult<CharacterPanelChange> {
     return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/spells/${spellId}/prepare`, { isPrepared }));
+  }
+
+  getPendingCheck(campaignId: number): ApiResult<CheckCard | null> {
+    return unwrap(axiosPrivate.get(`/play/campaign/${campaignId}/checks/pending`));
+  }
+
+  rollCheck(campaignId: number, checkId: number): ApiResult<CheckCard> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/checks/${checkId}/roll`));
+  }
+
+  resolveCheck(campaignId: number, checkId: number): ApiResult<TurnResult> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/checks/${checkId}/resolve`));
   }
 
   getPendingGrants(campaignId: number): ApiResult<ItemGrant[]> {

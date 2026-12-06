@@ -1,7 +1,8 @@
 # Play Page — Implementation Plan
 
-Status (2026-12-03): **Phases 1–3 completed, Phases 4–5 not started.** Progress, known gaps and differences are in §7;
-decisions in §8. §1–§6 are the design as approved, so where they disagree with §7, §7 describes the code.
+Status (2026-12-05): **Phases 1–3 completed, Phases 4–5 not started** (the character menu of Phase 5 is built, §7a);
+**ability checks Phase A built** (§9). Everything still to do is collected in **§10 Pending tasks** at the bottom.
+Progress, known gaps and differences are in §7; decisions in §8. §1–§6 are the design as approved, so where they disagree with §7, §7 describes the code.
 Builds on `PRD.md`, `RAW.md` and `TDD.md` §3/§5/§7.
 
 ---
@@ -383,7 +384,8 @@ disabled while a turn runs.
 
 Tools:
 - `create_npc`, `set_player_position`, `get_lore_list` are turn-only; §3 also lists them for the opening.
-- `update_monster_instance` changes HP and status but cannot move the creature.
+- `update_monster_instance` changes HP and status but cannot move the creature (left that way on purpose: monsters
+  stay where the fight is).
 - `update_npc_status` changes status only, not combat-profile HP.
 - List tools have fewer filters than §3: `get_area_list` none; `get_poi_list` area only; `get_npc_list` and
   `get_monster_list` text search only; `get_item_list` type and search; `get_quest_list` status only.
@@ -391,6 +393,11 @@ Tools:
 
 Play page:
 - Hovering a tile names it and describes who and what stands there (player, people, creatures, visible items): only what the character can see, so no exact monster HP or AC and no hidden items. Clicking a person, creature or item (on the map or in the "Here" list) opens a side panel with what the character can tell about it; NPC backstory, personality and memories and monster stat blocks are not sent. No selected state on the map token.
+- Map orientation (2026-12-06): the map header names the place and its area path; a full-screen button (Esc leaves) shows the map
+  larger with the "Here" list and the place panel beside it. A "Where you are" card replaces the old "Nearby" line:
+  the areas above, the current area's places with their written location (`descriptive_location`), and the
+  neighbouring areas. The scene response has `surroundings`; the DM context lists nearby places with their
+  location text, and DM_TURN asks for compass directions that match it.
 - History is lazy loaded: the newest 30 messages first, earlier pages when the reader scrolls near the top (the button stays as a retry and keyboard fallback). Loaded messages are not virtualised. Migration 052 indexes `conversations (campaign_id, turn_number, id)`, `poi_npcs (npc_id)` and `poi_monster_instances (monster_instance_id)`.
 
 ### 7.3 Differences from the design above
@@ -465,3 +472,160 @@ in the Spellbook tab.
 | 6 | Movement | **Chat only** (changed 2026-12-04; click-to-move was built, then removed). The DM moves the player with `set_player_position` / `move_player` |
 | 7 | Spellbook "active spells" | The prepared spells; prepared casters toggle them (§7a) |
 | 8 | Armor AC | Armor `ac` + DEX modifier, item bonuses on top, no D&D category caps (§7a) |
+| 9 | Ability checks | DM asks with `request_check`, the player clicks Roll, the server rolls; DC shown after the roll; outcome tiers from the margin (§9) |
+
+---
+
+## 9. Ability checks & dice (Phase A built 2026-12-05, Phase B pending)
+
+### 9.1 How it plays
+
+1. The player writes "I search the shelves". The DM decides the outcome is uncertain and calls `request_check`
+   (Perception, DC 15). It narrates only the attempt ("You run your fingers along the dusty shelves…") and stops.
+2. The chat shows a **check card**: skill, ability, the player's bonus and where it comes from, the reason, and
+   advantage/disadvantage if any. The DC is **not** shown yet. The message box is locked until the player rolls.
+3. The player clicks **Roll d20**. The **server** rolls (so the result cannot be faked), stores it, and immediately
+   runs a DM turn with the result as input. The card flips to show the dice, total, DC and outcome; the DM's
+   continuation appears below it.
+
+One check per turn. Each check costs one extra DM call (and one chapter-summary update).
+
+### 9.2 Rules
+
+**Modifier** = ability modifier (effective stats, so equipped items and stat modifiers count)
++ proficiency bonus if the skill is proficient. Same numbers the character sheet shows.
+
+**Kinds**
+| Kind | Example | Proficiency |
+|---|---|---|
+| Skill check | Perception, Athletics, History | From the character's skills |
+| Ability check | Raw Strength to force a door | Never |
+| Saving throw | Dexterity save against a trap | **Phase B** — classes have no save proficiencies yet |
+
+**Advantage / disadvantage** is about circumstances, not the result: roll **two** d20s and keep the higher
+(advantage) or the lower (disadvantage). Help from an ally, a good tool or a clever plan gives advantage;
+darkness, haste or a condition gives disadvantage. Both at once cancel out. The DM chooses it in `request_check`;
+the server adds disadvantage on its own for `poisoned` and `frightened` (and `exhaustion`) on ability and skill
+checks, as in D&D 5e.
+
+**DC guidance for the DM**: 5 very easy · 10 easy · 15 medium · 20 hard · 25 very hard · 30 nearly impossible.
+The DM should not ask for a roll when failure is impossible or uninteresting, or success impossible.
+
+**Degree of success** (how good the result is, from the margin against the DC). D&D itself only has pass/fail
+for checks; the tiers below are a common table rule so the DM can react differently to a 15 and a 25:
+
+| Outcome | When | DM should narrate |
+|---|---|---|
+| `critical_success` | Natural 20 | Best possible result, plus something extra |
+| `great_success` | Total ≥ DC + 5 | Clean success with extra detail or advantage |
+| `success` | DC ≤ total < DC + 5 | Succeeds |
+| `near_miss` | DC − 5 < total < DC | Fails, or succeeds at a cost |
+| `failure` | Total ≤ DC − 5 | Fails, maybe with a complication |
+| `critical_failure` | Natural 1 | Fails and something goes wrong |
+
+Natural 20 / 1 always win / lose (also a table rule, not 5e for checks). The DM receives the dice, modifier,
+total, DC, margin and outcome.
+
+### 9.3 Server
+
+**Migration 053 `create-skill-checks`**
+`id, campaign_id, character_id, turn_number (asked), kind skill|ability|save, skill nullable, ability,
+dc int, mode normal|advantage|disadvantage, reason varchar(120) (player-facing, e.g. "Spot what is hidden"),
+status pending|rolled, dice int[] , modifier int, total int, outcome, rolled_turn_number, created_at, rolled_at`.
+Index `(campaign_id, status)`.
+
+**Tool `request_check`** (turn only, at most once per turn): `kind, skill?, ability?, dc 1–30, mode, reason`.
+Validates skill ↔ ability (from `constants/dndRules`), creates the pending row, emits a `check_requested` event
+(no DC in it). Prompt `DM_TURN.md` gets a "Checks" rule: when to ask, DC table, narrate only the attempt
+and end the turn, never decide the outcome yourself.
+
+**Roll** — `POST /play/campaign/:id/checks/:checkId/roll` → `TurnOrchestration.rollCheck`:
+same turn lock as `/turn`; in a transaction compute modifier + mode (DM's choice combined with conditions),
+roll with `crypto.randomInt`, store the result; then run a normal DM turn whose input is the result
+("[Perception check: rolled 14 (and 6, advantage) + 5 = 19 vs DC 15 — great_success by 4]"). That input is saved as
+the player-side conversation message with `metadata.checkId`, so the chat draws it as the rolled card,
+not as a speech bubble. Response = the usual `TurnResultReturn` plus the rolled check.
+
+**Reading** — `GET /play/campaign/:id/checks/pending` (survives a reload), and rolled checks come with the
+conversation page so old cards show their dice.
+
+**DM context** also gets **passive Perception** (10 + Perception bonus), so the DM can notice things without
+asking for a roll.
+
+Layers: `skillCheck.repository` → `skillCheck.service` (rules: modifier, mode, outcome — pure functions, unit
+testable) → `turnOrchestration.rollCheck` → `play.controller` → `playRoutes`.
+
+### 9.4 Client
+
+| UI | Hook | Notes |
+|---|---|---|
+| `components/play/PlayCheckCard.tsx` | `hooks/play/usePlayCheckCard.ts` | Pending: skill, ability, bonus breakdown, reason, adv/dis tag, Roll button. Rolled: dice (dropped die greyed), `+ modifier = total`, DC, outcome label and colour. Short roll animation (none with reduced motion) |
+| `PlayChatPanel` | `usePlayChatPanel` | Renders cards in the timeline; input locked with "Roll the check to continue" while one is pending |
+| `useCampaignPlay` | — | `pendingCheck`, `handleRollCheck` (appends the turn result like `handleSendMessage`) |
+
+Strings in `en.json` under `campaignPlay.check.*` (outcome labels, kinds, advantage/disadvantage).
+
+### 9.5 Phases
+
+| Phase | Scope |
+|---|---|
+| **A** | Skill + raw ability checks, advantage/disadvantage, outcomes, roll endpoint, check card, passive Perception |
+| **B** | Saving throws: `saving_throws` on classes (migration + class generation prompt + backfill from class ability), `save` kind |
+| Later | Contested checks (player vs NPC), group checks, "don't try" button, expertise, Inspiration/Bardic dice |
+
+### 9.6 As built (Phase A) — where it differs from 9.1–9.4
+
+- **Two requests, not one.** `POST …/checks/:id/roll` rolls and returns at once, so the dice show immediately;
+  `POST …/checks/:id/resolve` runs the DM turn. If that fails, the roll is kept and the card offers
+  "Continue the story".
+- The check is saved together with the DM turn that asked for it, so one never exists without the other. Migration
+  053 has `result JSONB` (dice, bonus, mode, outcome) and `resolved_turn_number` instead of a status column, and
+  allows one unresolved check per campaign.
+- The rolled card is a snapshot in the `metadata.check` of the message that reports it, so history needs no extra query.
+- Worn armor with `stealthDisadvantage` also gives disadvantage on Stealth.
+- The rules are pure functions in `utils/checkRules.ts`; the card needs no hook.
+- Verified with a scripted model. **Not yet tried with a real LLM** (does it ask at the right moments?).
+
+---
+
+## 10. Pending tasks
+
+Tick them off here as they are built.
+
+### Ability checks (§9)
+- [ ] **Phase B — saving throws:** `saving_throws` on classes (migration, class generation prompt, backfill), `save` check kind
+- [ ] Contested checks (player vs NPC), group checks
+- [ ] Expertise, Inspiration, Bardic Inspiration dice
+- [ ] A way to give up on a requested check instead of rolling
+- [ ] Try with a real model and tune when the DM asks for a roll
+
+### Phase 4 — chapters & memory
+- [ ] `end_chapter` (title, summary, decisions, related ids; open the next chapter)
+- [ ] Embeddings (`embed()` on the provider)
+- [ ] `recall_past_events`
+- [ ] `get_related_lore`
+
+### Phase 5 — extras
+- [x] Sheet / inventory / equipment / spells / features / resources panels, equip → modifiers (§7a)
+- [ ] Quest log panel
+- [ ] Companions (`recruit_companion` / `dismiss_companion`, max 3, needs a combat profile)
+- [ ] `create_area` / `create_poi`
+- [ ] Turn streaming over SSE
+
+### Gaps in what is built (§7.2)
+- [ ] `create_npc`, `set_player_position`, `get_lore_list` for the opening too
+- [ ] `update_npc_status`: combat-profile HP
+- [ ] List tools: the missing filters
+- [ ] `get_character_sheet`: recent player actions
+- [ ] Items without an `equip_slot` cannot be equipped (decide: default weapons to `hand`, armor to `armor`?)
+- [ ] Choosing which hand a one-handed item goes into
+- [ ] Armor strength requirement is not enforced
+- [ ] DM movement is not path-checked (a creature can be moved through walls)
+- [ ] Map: selected state on a token; the zoomed view does not follow the player
+- [ ] Play page has no theme toggle (it lived in the sidebar)
+- [ ] Places have no coordinates, so directions between them are only the generated location text. A drawn area
+      map with real bearings ("the docks lie north-east") needs positions for areas and POIs (generation + migration)
+
+### Not planned yet
+- [ ] Combat mode (narrative mode only today), including monster movement
+

@@ -1,6 +1,7 @@
 import { AgentTool } from '@/orchestration/agent/agentTool';
 import { AgentToolDependencies } from '@/orchestration/agent/tools/shared';
 import { createCharacterTools } from '@/orchestration/agent/tools/characterTools';
+import { createCheckTools } from '@/orchestration/agent/tools/checkTools';
 import { createItemTools } from '@/orchestration/agent/tools/itemTools';
 import { createMonsterTools } from '@/orchestration/agent/tools/monsterTools';
 import { createNpcTools } from '@/orchestration/agent/tools/npcTools';
@@ -15,5 +16,6 @@ export function createAgentTools(dependencies: AgentToolDependencies): AgentTool
     ...createItemTools(dependencies),
     ...createCharacterTools(dependencies),
     ...createStoryTools(dependencies),
+    ...createCheckTools(),
   ];
 }

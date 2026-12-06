@@ -36,6 +36,7 @@ import {
   itemGrantService,
   monsterService,
   playerActionService,
+  skillCheckService,
   questService,
   sceneService,
   equipmentService,
@@ -166,7 +167,8 @@ export const turnOrchestration = new TurnOrchestration(
   characterStateService,
   agentEngine,
   agentTools,
-  aiProvider
+  aiProvider,
+  skillCheckService
 );
 
 export const playOrchestration = new PlayOrchestration(
@@ -184,7 +186,8 @@ export const playOrchestration = new PlayOrchestration(
   characterStateService,
   raceService,
   classService,
-  monsterService
+  monsterService,
+  skillCheckService
 );
 
 export const questOrchestration = new QuestOrchestration(

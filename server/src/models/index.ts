@@ -38,6 +38,7 @@ import OtpAuth from '@/models/otpAuth/otpAuth.model';
 import ItemGrant from '@/models/itemGrant/itemGrant.model';
 import CharacterCondition from '@/models/characterCondition/characterCondition.model';
 import PlayerAction from '@/models/playerAction/playerAction.model';
+import SkillCheck from '@/models/skillCheck/skillCheck.model';
 
 // ==========================================
 // Relationships / Associations
@@ -195,6 +196,9 @@ ItemGrant.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
 Campaign.hasMany(PlayerAction, { foreignKey: 'campaign_id', as: 'playerActions', onDelete: 'CASCADE' });
 PlayerAction.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
 
+Campaign.hasMany(SkillCheck, { foreignKey: 'campaign_id', as: 'skillChecks', onDelete: 'CASCADE' });
+SkillCheck.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
+
 // CampaignGameState <-> Current POI
 CampaignGameState.belongsTo(POI, { foreignKey: 'current_poi_id', as: 'currentPoi' });
 
@@ -238,4 +242,5 @@ export {
   ItemGrant,
   CharacterCondition,
   PlayerAction,
+  SkillCheck,
 };

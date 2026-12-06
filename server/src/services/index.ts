@@ -22,6 +22,7 @@ import { ConversationService } from '@/services/conversation.service';
 import { ChapterService } from '@/services/chapter.service';
 import { ItemGrantService } from '@/services/itemGrant.service';
 import { PlayerActionService } from '@/services/playerAction.service';
+import { SkillCheckService } from '@/services/skillCheck.service';
 
 import {
   bcryptHashProvider,
@@ -72,6 +73,7 @@ import {
   chapterRepository,
   itemGrantRepository,
   playerActionRepository,
+  skillCheckRepository,
 } from '@/repositories';
 
 export const accountService = new AccountService(accountRepository, bcryptHashProvider, validatorProvider);
@@ -131,6 +133,7 @@ export const conversationService = new ConversationService(conversationRepositor
 export const chapterService = new ChapterService(chapterRepository);
 export const itemGrantService = new ItemGrantService(itemGrantRepository);
 export const playerActionService = new PlayerActionService(playerActionRepository);
+export const skillCheckService = new SkillCheckService(skillCheckRepository);
 
 export { LoggerService, ILoggerService } from '@/services/loggerService';
 

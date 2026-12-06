@@ -242,6 +242,8 @@
       "illustratedHint": "Hover a tile or a legend entry to see where it appears on the map. Drag to move, scroll to zoom.",
       "painting": "Painting the map...",
       "fit": "Fit map",
+      "fullscreen": "Full screen",
+      "exitFullscreen": "Leave full screen (Esc)",
       "controls": "Drag or use the arrow keys to move, scroll or use plus and minus to zoom, 0 to fit",
       "copyAscii": "Copy Map",
       "copyAsciiGrid": "Copy ASCII Grid",
@@ -649,14 +651,49 @@
       "loadOlder": "Show earlier messages",
       "loadOlderFailed": "Could not load earlier messages. Try again"
     },
+    "check": {
+      "title": "{{name}} check",
+      "roll": "Roll d20",
+      "rollTwo": "Roll 2d20",
+      "continue": "Continue the story",
+      "blocked": "Roll the check to continue",
+      "bonus": "{{ability}} {{value}}",
+      "proficiency": "proficiency {{value}}",
+      "total": "Your bonus: {{value}}",
+      "dc": "Difficulty {{dc}}",
+      "cancelled": "Advantage and disadvantage cancel out · {{sources}}",
+      "modes": {
+        "advantage": "Advantage",
+        "disadvantage": "Disadvantage"
+      },
+      "sources": {
+        "dm": "the situation",
+        "poisoned": "poisoned",
+        "frightened": "frightened",
+        "exhaustion": "exhaustion",
+        "armor": "your armor"
+      },
+      "outcomes": {
+        "critical_success": "Critical success",
+        "great_success": "Great success",
+        "success": "Success",
+        "near_miss": "Near miss",
+        "failure": "Failure",
+        "critical_failure": "Critical failure"
+      }
+    },
     "map": {
       "show": "Show map",
       "hide": "Hide map"
     },
+    "surroundings": {
+      "title": "Where you are",
+      "youAreHere": "You are here",
+      "neighbours": "Neighbouring areas"
+    },
     "occupants": {
       "here": "Here",
       "nobody": "No one else is in sight.",
-      "nearby": "Nearby",
       "types": {
         "npc": "Person",
         "monster": "Creature",
@@ -785,7 +822,8 @@
     },
     "errors": {
       "turnTitle": "No answer",
-      "offerTitle": "Could not answer the offer"
+      "offerTitle": "Could not answer the offer",
+      "checkTitle": "The roll did not go through"
     },
     "character": {
       "open": "Character",

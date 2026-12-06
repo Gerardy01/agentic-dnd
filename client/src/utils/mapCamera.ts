@@ -24,6 +24,8 @@ export interface MapFrame {
   /** Space kept for the row numbers and column letters */
   insetLeft: number;
   insetTop: number;
+  /** Largest tile size when fitted, if not the default */
+  maxFitTileSize?: number;
 }
 
 export interface MapView {
@@ -42,9 +44,10 @@ export const FITTED_CAMERA: MapCamera = { zoom: 1, panX: 0, panY: 0 };
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
-function fitTileSize({ width, height, columns, rows, insetLeft, insetTop }: MapFrame): number {
+function fitTileSize({ width, height, columns, rows, insetLeft, insetTop, maxFitTileSize }: MapFrame): number {
   if (columns === 0 || rows === 0) return 0;
-  return Math.max(1, Math.min((width - insetLeft) / columns, (height - insetTop) / rows, MAX_FIT_TILE_SIZE));
+  const limit = maxFitTileSize ?? MAX_FIT_TILE_SIZE;
+  return Math.max(1, Math.min((width - insetLeft) / columns, (height - insetTop) / rows, limit));
 }
 
 /** Height that shows the whole map when it is fitted to this width */

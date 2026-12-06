@@ -15,6 +15,7 @@ import { INpcService } from '@/services/npcService';
 import { IPlayerActionService } from '@/services/playerAction.service';
 import { IQuestService } from '@/services/questService';
 import { ISceneService } from '@/services/scene.service';
+import { ISkillCheckService } from '@/services/skillCheck.service';
 import { LoggerService } from '@/services/loggerService';
 
 // agent
@@ -24,12 +25,14 @@ import { buildTurnContext, TurnContext } from '@/orchestration/agent/contextBuil
 import { ICampaignContextOrchestration } from '@/orchestration/campaignContextOrchestration';
 
 // interfaces
+import { CheckCardReturn } from '@/interfaces/ICheck';
 import { PlayerActionReturn, TurnDTO, TurnResultReturn } from '@/interfaces/IPlay';
 
 // utils
 import { writeAgentLog } from '@/utils/agentLog';
+import { describeCheckResult } from '@/utils/checkRules';
 import { AgentScopeEnum, GameStatusEnum, QuestStatusEnum, TurnEventTypeEnum } from '@/utils/enums';
-import { Conflict, UpstreamFailure } from '@/utils/exceptions';
+import { Conflict, NotValid, UpstreamFailure } from '@/utils/exceptions';
 import { loadPrompt } from '@/utils/promptLoader';
 
 const TURN_MAX_ROUNDS = 10;
@@ -45,6 +48,8 @@ const ChapterSummarySchema = z.object({ summary: z.string().trim().min(1).max(12
 
 export interface ITurnOrchestration {
   takeTurn(campaignId: number, accountId: string, data: TurnDTO): Promise<TurnResultReturn>;
+  /** The turn in which the DM tells what a rolled check led to */
+  resolveCheck(campaignId: number, accountId: string, checkId: number): Promise<TurnResultReturn>;
 }
 
 export class TurnOrchestration implements ITurnOrchestration {
@@ -62,12 +67,39 @@ export class TurnOrchestration implements ITurnOrchestration {
     private characterStateService: ICharacterStateService,
     private agentEngine: IAgentEngine,
     private agentTools: AgentTool[],
-    private aiProvider: IAIProvider
+    private aiProvider: IAIProvider,
+    private skillCheckService: ISkillCheckService
   ) {}
 
   /** One player message, one Dungeon Master answer. Only one turn runs per campaign at a time. */
   async takeTurn(campaignId: number, accountId: string, data: TurnDTO): Promise<TurnResultReturn> {
     const { characterId } = await this.campaignContext.requirePlayable(campaignId, accountId);
+
+    return await this.withTurnLock(campaignId, async () => {
+      if (await this.skillCheckService.getOpen(campaignId)) {
+        throw new Conflict('Roll the check before doing anything else');
+      }
+
+      return await this.playTurn(campaignId, characterId, accountId, data.message);
+    });
+  }
+
+  async resolveCheck(campaignId: number, accountId: string, checkId: number): Promise<TurnResultReturn> {
+    const { characterId } = await this.campaignContext.requirePlayable(campaignId, accountId);
+
+    return await this.withTurnLock(campaignId, async () => {
+      const check = await this.skillCheckService.getById(checkId, campaignId);
+      if (check.resolvedTurnNumber !== null) throw new Conflict('That check is already over');
+      if (!check.result) throw new NotValid('Roll the dice first');
+
+      const sheet = await this.characterStateService.getSheet(characterId);
+      const card = this.skillCheckService.describe(check, sheet);
+
+      return await this.playTurn(campaignId, characterId, accountId, describeCheckResult(card), card);
+    });
+  }
+
+  private async withTurnLock<T>(campaignId: number, run: () => Promise<T>): Promise<T> {
     const state = await this.gameStateService.get(campaignId);
 
     if (state.status !== GameStatusEnum.ACTIVE) {
@@ -78,7 +110,7 @@ export class TurnOrchestration implements ITurnOrchestration {
     }
 
     try {
-      return await this.playTurn(campaignId, characterId, accountId, data.message);
+      return await run();
     } finally {
       await this.gameStateService.unlockTurn(campaignId);
     }
@@ -88,7 +120,8 @@ export class TurnOrchestration implements ITurnOrchestration {
     campaignId: number,
     characterId: number,
     accountId: string,
-    message: string
+    message: string,
+    rolled?: CheckCardReturn
   ): Promise<TurnResultReturn> {
     const startedAt = new Date();
     const [turnNumber, history, actions] = await Promise.all([
@@ -118,8 +151,20 @@ export class TurnOrchestration implements ITurnOrchestration {
         message,
         narration,
         toolContext.events,
-        transaction
+        transaction,
+        rolled
       );
+      // Closed before a new one opens: only one may wait at a time
+      if (rolled) await this.skillCheckService.resolve(rolled.id, turnNumber, transaction);
+      if (toolContext.requestedCheck) {
+        await this.skillCheckService.request(
+          campaignId,
+          characterId,
+          turnNumber,
+          toolContext.requestedCheck,
+          transaction
+        );
+      }
       await this.playerActionService.markSeen(
         actions.map((action) => action.id),
         turnNumber,

@@ -32,15 +32,17 @@ export default function PlayMessage({
 }: Props): React.JSX.Element {
   const { t } = useTranslation();
   const isPlayer = message.role === ConversationRoleEnum.USER;
+  // A requested check has its own card
+  const events = message.events.filter((event) => event.type !== TurnEventTypeEnum.CHECK_REQUESTED);
 
   return (
     <article style={isPlayer ? styles.player : styles.narrator}>
       <div style={styles.speaker}>{isPlayer ? t('campaignPlay.chat.you') : t('campaignPlay.chat.dm')}</div>
       <p style={styles.content}>{message.content}</p>
 
-      {message.events.length > 0 && (
+      {events.length > 0 && (
         <div style={styles.events}>
-          {message.events.map((event, index) => {
+          {events.map((event, index) => {
             const { grantId, questId } = event;
             let review: (() => void) | undefined;
             if (event.type === TurnEventTypeEnum.ITEM_GRANT && grantId && pendingGrantIds.includes(grantId)) {
