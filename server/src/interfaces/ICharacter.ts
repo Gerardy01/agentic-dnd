@@ -28,6 +28,12 @@ export interface AbilityBonusAssignment {
 // DTOs
 // ==========================================
 
+/** Body of POST /character/campaign/:campaignId/random */
+export interface GenerateRandomCharacterDTO {
+  /** The player's idea of the character; the roll follows it */
+  description?: string;
+}
+
 export interface CreateCharacterDTO {
   name: string;
   raceId: number;

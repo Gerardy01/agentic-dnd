@@ -9,16 +9,19 @@ import {
   AimOutlined,
 } from '@ant-design/icons';
 import type { DataNode } from 'antd/es/tree';
-import type { AreaWithDetailsReturn, POIDataReturn } from '@/models/worldInterfaces';
+import type { AreaWithDetailsReturn, POIDataReturn, WorldChart } from '@/models/worldInterfaces';
 import type { SelectedMapNode, AreaTreeNode } from '@/hooks/campaign/useCampaignDetail';
 import AreaDetailView from './AreaDetailView';
 import POIDetailView from './POIDetailView';
+import CampaignWorldMap from './CampaignWorldMap';
 
 const { Text, Title, Paragraph } = Typography;
 
 interface CampaignMapTabProps {
   areas: AreaWithDetailsReturn[];
   areaTree: AreaTreeNode[];
+  /** Null for campaigns whose world map was never charted */
+  worldChart: WorldChart | null;
   selectedNode: SelectedMapNode | null;
   onSelectArea: (area: AreaWithDetailsReturn) => void;
   onSelectPOI: (poi: POIDataReturn, parentAreaName: string) => void;
@@ -27,6 +30,7 @@ interface CampaignMapTabProps {
 export default function CampaignMapTab({
   areas,
   areaTree,
+  worldChart,
   selectedNode,
   onSelectArea,
   onSelectPOI,
@@ -218,6 +222,16 @@ export default function CampaignMapTab({
               </div>
             </Card>
           )}
+
+          {worldChart && (
+            <CampaignWorldMap
+              chart={worldChart}
+              areas={areas}
+              selectedNode={selectedNode}
+              onSelectArea={onSelectArea}
+              onSelectPOI={onSelectPOI}
+            />
+          )}
         </Col>
       </Row>
     </div>
@@ -232,10 +246,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     background: 'linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-alt) 100%)',
     border: '1px solid var(--color-border)',
     borderRadius: '12px',
-    height: '100%',
     display: 'flex',
     flexDirection: 'column',
     boxShadow: '0 4px 16px rgba(var(--color-shadow-rgb), 0.11)',
+    // Follows the page down while long details are read, so another place can be picked without scrolling back up.
+    // Only within its column: when the columns stack on narrow screens it scrolls away as usual.
+    position: 'sticky',
+    top: '24px',
   },
   explorerHeader: {
     marginBottom: '12px',
@@ -271,7 +288,9 @@ const styles: { [key: string]: React.CSSProperties } = {
     border: '1px solid var(--color-border)',
     borderRadius: '8px',
     padding: '12px 8px',
-    maxHeight: '520px',
+    // Fits the screen under the card's title and search box, so the whole card stays in view while it follows
+    maxHeight: 'min(520px, calc(100vh - 260px))',
+    minHeight: '160px',
     overflowY: 'auto',
   },
   tree: {

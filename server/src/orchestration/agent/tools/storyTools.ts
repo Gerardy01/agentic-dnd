@@ -123,7 +123,7 @@ export function createStoryTools(dependencies: AgentToolDependencies): AgentTool
     defineTool({
       name: 'get_lore_list',
       description: 'Known history and secrets about areas and places.',
-      scopes: TURN_ONLY,
+      scopes: OPENING_AND_TURN,
       parameters: z.object({ search: z.string().optional() }),
       execute: async ({ search }, context) => {
         const lore = await worldService.getLore(context.campaignId);

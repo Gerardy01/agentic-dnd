@@ -15,6 +15,7 @@ import CharacterSpellStep from '@/components/character/create/CharacterSpellStep
 import CharacterPersonaStep from '@/components/character/create/CharacterPersonaStep';
 import CharacterReviewStep from '@/components/character/create/CharacterReviewStep';
 import CharacterSummaryPanel from '@/components/character/create/CharacterSummaryPanel';
+import RandomCharacterModal from '@/components/character/create/RandomCharacterModal';
 
 // constants
 import { palette } from '@/constants/theme';
@@ -68,6 +69,9 @@ export default function CreateCharacter(): React.JSX.Element {
     handlePreviousStep,
     handleGoToStep,
     handleSubmit,
+    isRandomOpen,
+    handleOpenRandom,
+    handleCloseRandom,
     handleGenerateRandom,
     handleBackToCampaign,
   } = useCreateCharacter();
@@ -96,11 +100,17 @@ export default function CreateCharacter(): React.JSX.Element {
                 icon={<DiceIcon />}
                 loading={generateLoad}
                 disabled={submitLoad}
-                onClick={handleGenerateRandom}
+                onClick={handleOpenRandom}
               >
-                {generateLoad ? t('createCharacter.random.rolling') : t('createCharacter.random.button')}
+                {t('createCharacter.random.button')}
               </Button>
             </Tooltip>
+            <RandomCharacterModal
+              isOpen={isRandomOpen}
+              isRolling={generateLoad}
+              onClose={handleCloseRandom}
+              onRoll={handleGenerateRandom}
+            />
           </div>
           <p style={styles.subtitle}>{t(`createCharacter.stepSubtitles.${currentStep}`)}</p>
 

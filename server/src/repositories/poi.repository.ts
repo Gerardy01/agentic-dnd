@@ -13,6 +13,7 @@ export interface IPOIRepository {
   findAllByAreaIds(areaIds: number[]): Promise<POI[]>;
   findOneById(poiId: number): Promise<POI | null>;
   updateById(poiId: number, record: Partial<CreatePOIRecord>, transaction?: Transaction): Promise<void>;
+  updatePosition(poiId: number, position: { x: number; y: number }, transaction?: Transaction): Promise<void>;
 }
 
 export class POIRepository implements IPOIRepository {
@@ -41,5 +42,9 @@ export class POIRepository implements IPOIRepository {
 
   async updateById(poiId: number, record: Partial<CreatePOIRecord>, transaction?: Transaction): Promise<void> {
     await POI.update(record, { where: { id: poiId }, transaction: transaction ?? undefined });
+  }
+
+  async updatePosition(poiId: number, position: { x: number; y: number }, transaction?: Transaction): Promise<void> {
+    await POI.update({ world_x: position.x, world_y: position.y }, { where: { id: poiId }, transaction: transaction ?? undefined });
   }
 }

@@ -6,6 +6,7 @@ import sequelize from '@/config/database';
 // agent
 import { AgentTool, OPENING_AND_TURN, TURN_ONLY, defineTool } from '@/orchestration/agent/agentTool';
 import { AgentToolDependencies, durationParam, idParam, matchesSearch, shorten, textParam } from '@/orchestration/agent/tools/shared';
+import { describePlayerAction } from '@/orchestration/agent/contextBuilder';
 
 // utils
 import {
@@ -17,20 +18,32 @@ import {
 } from '@/utils/enums';
 import { DataNotFound } from '@/utils/exceptions';
 
+const RECENT_ACTION_COUNT = 10;
+
 export function createCharacterTools(dependencies: AgentToolDependencies): AgentTool[] {
-  const { characterStateService, classService, raceService, spellService, spellbookService } = dependencies;
+  const { characterStateService, classService, playerActionService, raceService, spellService, spellbookService } =
+    dependencies;
 
   return [
     defineTool({
       name: 'get_character_sheet',
-      description: 'The player character with current stats, features, modifiers, conditions and resources.',
+      description:
+        'The player character with current stats, features, modifiers, conditions and resources, and what they recently did in the interface (equipping, preparing spells, accepting or declining offers).',
       scopes: OPENING_AND_TURN,
       parameters: z.object({}),
       execute: async (_args, context) => {
-        const sheet = await characterStateService.getSheet(context.characterId);
+        const [sheet, actions] = await Promise.all([
+          characterStateService.getSheet(context.characterId),
+          playerActionService.getRecent(context.campaignId, RECENT_ACTION_COUNT),
+        ]);
         return {
           ...sheet,
           features: sheet.features.map((feature) => ({ ...feature, description: shorten(feature.description) })),
+          recentPlayerActions: actions.map((action) => ({
+            action: describePlayerAction(action).replace(/^- /, ''),
+            // null: done since your last reply, so it is also in the context
+            turn: action.turnNumber,
+          })),
         };
       },
     }),

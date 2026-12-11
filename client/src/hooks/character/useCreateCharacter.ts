@@ -146,7 +146,11 @@ interface UseCreateCharacterReturn {
   handlePreviousStep: () => void;
   handleGoToStep: (step: CreateCharacterStepType) => void;
   handleSubmit: () => Promise<void>;
-  handleGenerateRandom: () => Promise<void>;
+  isRandomOpen: boolean;
+  handleOpenRandom: () => void;
+  handleCloseRandom: () => void;
+  /** Rolls a character; `description` (optional) is the player's idea the AI follows */
+  handleGenerateRandom: (description: string) => Promise<void>;
   handleBackToCampaign: () => void;
 }
 
@@ -163,6 +167,7 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
   const [pageLoad, setPageLoad] = useState<boolean>(true);
   const [submitLoad, setSubmitLoad] = useState<boolean>(false);
   const [generateLoad, setGenerateLoad] = useState<boolean>(false);
+  const [isRandomOpen, setIsRandomOpen] = useState<boolean>(false);
   const [races, setRaces] = useState<RaceDataReturn[]>([]);
   const [classes, setClasses] = useState<ClassDataReturn[]>([]);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
@@ -456,10 +461,18 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
     serverErrorModal();
   };
 
-  const handleGenerateRandom = async (): Promise<void> => {
+  const handleOpenRandom = (): void => {
+    setIsRandomOpen(true);
+  };
+
+  const handleCloseRandom = (): void => {
+    setIsRandomOpen(false);
+  };
+
+  const handleGenerateRandom = async (description: string): Promise<void> => {
     setGenerateLoad(true);
     try {
-      const [err, draft] = await characterApi.generateRandomCharacter(campaignId);
+      const [err, draft] = await characterApi.generateRandomCharacter(campaignId, description);
       if (err) {
         handleRequestError(err);
         return;
@@ -490,6 +503,7 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
       // Jump straight to review; the steps list follows the rolled class, which may change its length
       const draftSteps = buildSteps(draftClass.spellcastingProperties !== null);
       setCurrentStepIndex(draftSteps.indexOf(CreateCharacterStepEnum.REVIEW));
+      setIsRandomOpen(false);
 
       successNotification(
         t('createCharacter.random.successTitle'),
@@ -589,6 +603,9 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
     handlePreviousStep,
     handleGoToStep,
     handleSubmit,
+    isRandomOpen,
+    handleOpenRandom,
+    handleCloseRandom,
     handleGenerateRandom,
     handleBackToCampaign,
   };

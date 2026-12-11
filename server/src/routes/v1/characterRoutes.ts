@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, validateRequest } from '@/utils/middleware';
-import { CreateCharacterSchema } from '@/schema/characterSchema';
+import { CreateCharacterSchema, GenerateRandomCharacterSchema } from '@/schema/characterSchema';
 import CharacterController from '@/controller/character.controller';
 
 const characterRoutes = Router();
@@ -21,6 +21,7 @@ characterRoutes.post(
 characterRoutes.post(
   '/campaign/:campaignId/random',
   authenticate,
+  validateRequest(GenerateRandomCharacterSchema),
   CharacterController.generateRandomCharacter,
 );
 

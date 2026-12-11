@@ -46,6 +46,7 @@ export default function CampaignDetail() {
     spells,
     counts,
     areaTree,
+    worldChart,
     loading,
     activeTab,
     selectedNode,
@@ -149,6 +150,7 @@ export default function CampaignDetail() {
         <CampaignMapTab
           areas={areas}
           areaTree={areaTree}
+          worldChart={worldChart}
           selectedNode={selectedNode}
           onSelectArea={handleSelectArea}
           onSelectPOI={handleSelectPOI}
@@ -359,7 +361,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     border: `1px solid ${palette.border}`,
     borderRadius: '24px',
     padding: '0 8px 8px',
-    overflow: 'hidden',
+    // Clips to the rounded corners like hidden, but lets the map tab's sticky hierarchy card follow the page
+    overflow: 'clip',
   },
   tabLabel: {
     display: 'inline-flex',

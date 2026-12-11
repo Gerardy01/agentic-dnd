@@ -10,11 +10,12 @@ import { IPOIItemRepository } from '@/repositories/poiItem.repository';
 import { IPOIMonsterInstanceRepository } from '@/repositories/poiMonsterInstance.repository';
 
 // interfaces
-import { NearbyPlace, ParsedPoiMap, Point, SceneSurroundings } from '@/interfaces/IPlay';
+import { NearbyPlace, ParsedPoiMap, Point, SceneSurroundings, WorldChartView } from '@/interfaces/IPlay';
 
 // utils
 import { MonsterStatusEnum, NpcStatusEnum } from '@/utils/enums';
 import { DataNotFound } from '@/utils/exceptions';
+import { AreaPosition, Point2D, describeBearing, distanceKm } from '@/utils/worldChart';
 import { findFreeTile, isWalkable, parsePoiMap, parsePosition, pointKey } from '@/utils/poiMap';
 
 export type PlayPoiReturn = {
@@ -30,12 +31,15 @@ export type PlayPoiReturn = {
 export type PlayAreaReturn = {
   id: number;
   parentAreaId: number | null;
+  depth: number;
   name: string;
   levelType: string;
   description: string | null;
   /** Where it lies within its parent, in words */
   location: string | null;
-  pois: { id: number; name: string; description: string | null; location: string | null }[];
+  /** On the world map; null when the campaign's map was never charted */
+  position: AreaPosition | null;
+  pois: { id: number; name: string; description: string | null; location: string | null; position: Point2D | null }[];
 };
 
 export type NpcOccupant = { npcId: number; name: string; status: string; position: Point | null };
@@ -102,29 +106,45 @@ export class SceneService implements ISceneService {
   ) {}
 
   async getAreas(campaignId: number): Promise<PlayAreaReturn[]> {
+    return (await this.loadWorld(campaignId)).areas;
+  }
+
+  /** Every area with its POIs, and how wide the world map is (null: never charted) */
+  private async loadWorld(campaignId: number): Promise<{ widthKm: number | null; areas: PlayAreaReturn[] }> {
     const world = await this.worldRepository.findOneByCampaignId(campaignId);
-    if (!world) return [];
+    if (!world) return { widthKm: null, areas: [] };
 
     const map = await this.mapRepository.findOneByWorldId(world.id);
-    if (!map) return [];
+    if (!map) return { widthKm: null, areas: [] };
 
     const areas = await this.areaRepository.findAllByMapIdWithPois(map.id);
+    const pointOf = (x: number | null, y: number | null): Point2D | null => (x !== null && y !== null ? { x, y } : null);
 
-    return areas.map((area) => ({
-      id: area.id,
-      parentAreaId: area.parent_area_id,
-      name: area.name,
-      levelType: area.level_type,
-      description: area.description,
-      location: area.descriptive_location,
-      pois: (area.pois ?? []).map((poi) => ({
-        id: poi.id,
-        name: poi.name,
-        description: poi.description,
-        location: poi.descriptive_location,
-      })),
-    }));
+    return {
+      widthKm: map.width_km,
+      areas: areas.map((area) => {
+        const centre = pointOf(area.world_x, area.world_y);
+        return {
+          id: area.id,
+          parentAreaId: area.parent_area_id,
+          depth: area.depth,
+          name: area.name,
+          levelType: area.level_type,
+          description: area.description,
+          location: area.descriptive_location,
+          position: centre && area.world_radius !== null ? { ...centre, radius: area.world_radius } : null,
+          pois: (area.pois ?? []).map((poi) => ({
+            id: poi.id,
+            name: poi.name,
+            description: poi.description,
+            location: poi.descriptive_location,
+            position: pointOf(poi.world_x, poi.world_y),
+          })),
+        };
+      }),
+    };
   }
+
 
   /** Only returns POIs that belong to this campaign. */
   async getPoi(campaignId: number, poiId: number): Promise<PlayPoiReturn> {
@@ -155,9 +175,9 @@ export class SceneService implements ISceneService {
 
   /** The areas above the place, then its own area and the areas beside it with their places */
   async getSurroundings(campaignId: number, poiId: number): Promise<SceneSurroundings> {
-    const areas = await this.getAreas(campaignId);
+    const { widthKm, areas } = await this.loadWorld(campaignId);
     const home = areas.find((area) => area.pois.some((poi) => poi.id === poiId));
-    if (!home) return { trail: [], areas: [] };
+    if (!home) return { trail: [], areas: [], chart: null };
 
     const areaById = new Map(areas.map((area) => [area.id, area]));
     const trail: SceneSurroundings['trail'] = [];
@@ -166,6 +186,9 @@ export class SceneService implements ISceneService {
     }
 
     const neighbours = areas.filter((area) => area.id !== home.id && area.parentAreaId === home.parentAreaId);
+    const here = home.pois.find((poi) => poi.id === poiId)?.position ?? null;
+    const directionTo = (target: Point2D | null): string | null =>
+      here && target && widthKm ? describeBearing(here, target, widthKm) : null;
 
     return {
       trail,
@@ -175,25 +198,72 @@ export class SceneService implements ISceneService {
         levelType: area.levelType,
         location: area.location,
         isCurrent: area.id === home.id,
-        pois: area.pois.map((poi) => ({ id: poi.id, name: poi.name, location: poi.location, isCurrent: poi.id === poiId })),
+        direction: area.id === home.id ? null : directionTo(area.position),
+        pois: area.pois.map((poi) => ({
+          id: poi.id,
+          name: poi.name,
+          location: poi.location,
+          isCurrent: poi.id === poiId,
+          direction: poi.id === poiId ? null : directionTo(poi.position),
+        })),
       })),
+      chart: this.toChartView(areas, widthKm, home.id, poiId, [...trail.map((entry) => entry.id), home.id]),
     };
   }
 
+  /** Only charted places are drawn; null when the world map has no positions at all */
+  private toChartView(
+    areas: PlayAreaReturn[],
+    widthKm: number | null,
+    homeId: number,
+    poiId: number,
+    pathAreaIds: number[]
+  ): WorldChartView | null {
+    if (!widthKm || !areas.find((area) => area.id === homeId)?.position) return null;
+
+    return {
+      widthKm,
+      areas: areas.flatMap((area) =>
+        area.position
+          ? [{ id: area.id, parentId: area.parentAreaId, depth: area.depth, name: area.name, ...area.position }]
+          : []
+      ),
+      pois: areas.flatMap((area) =>
+        area.pois.flatMap((poi) => (poi.position ? [{ id: poi.id, areaId: area.id, name: poi.name, ...poi.position }] : []))
+      ),
+      currentPoiId: poiId,
+      pathAreaIds,
+    };
+  }
+
+
   /** The other places in the same area, then those in sibling areas. */
   async getNearbyPois(campaignId: number, poiId: number): Promise<NearbyPlace[]> {
-    const areas = await this.getAreas(campaignId);
+    const { widthKm, areas } = await this.loadWorld(campaignId);
     const home = areas.find((area) => area.pois.some((poi) => poi.id === poiId));
     if (!home) return [];
 
+    const here = home.pois.find((poi) => poi.id === poiId)?.position ?? null;
     const siblings = areas.filter((area) => area.id !== home.id && area.parentAreaId === home.parentAreaId);
+    const places = [home, ...siblings].flatMap((area) => area.pois).filter((poi) => poi.id !== poiId);
 
-    return [home, ...siblings]
-      .flatMap((area) => area.pois)
-      .filter((poi) => poi.id !== poiId)
-      .slice(0, 8)
-      .map((poi) => ({ id: poi.id, name: poi.name, location: poi.location }));
+    // With positions, the nearest come first
+    if (here) {
+      places.sort(
+        (left, right) =>
+          (left.position ? distanceKm(here, left.position, 1) : Infinity) -
+          (right.position ? distanceKm(here, right.position, 1) : Infinity)
+      );
+    }
+
+    return places.slice(0, 8).map((poi) => ({
+      id: poi.id,
+      name: poi.name,
+      location: poi.location,
+      direction: here && poi.position && widthKm ? describeBearing(here, poi.position, widthKm) : null,
+    }));
   }
+
 
   /**
    * Who and what is in a POI, each on a valid tile. Stored positions that are walls or already taken

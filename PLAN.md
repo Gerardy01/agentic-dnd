@@ -756,6 +756,57 @@ before the conversation, and leaves the opening untouched. Tool definitions per 
 
 ---
 
+## 9d. World positions and smaller gaps (built 2026-12-11)
+
+### Smaller gaps closed
+- `create_npc`, `set_player_position`, `get_lore_list` are available to the opening too (progress steps: populating / placing).
+- `update_npc_status { npcId, status?, hpChange?, hp? }`: combat-profile HP, kept within 0..max; refused for an NPC
+  without a combat profile; at 0 HP without a status it tells the DM to set unconscious or dead. The scene context shows
+  `HP x/y, AC z` for NPCs that have a profile.
+- `get_character_sheet` returns `recentPlayerActions` (latest 10: text + turn, `null` = not yet seen by the DM).
+  The action text comes from `describePlayerAction` in `contextBuilder.ts`, shared with the turn context.
+
+### World positions (decisions, user, 2026-12-11)
+| # | Question | Decision |
+|---|---|---|
+| 1 | How places get positions | **One cartographer call** after areas and POIs are generated. `descriptive_location` stays the written location; positions are new columns |
+| 2 | Existing campaigns | **New campaigns only**, no backfill code |
+| 3 | Where the player sees it | The play page's "Where you are" card |
+
+- Migration **056** `add-world-positions`: `maps.width_km`, `areas.world_x/world_y/world_radius`, `pois.world_x/world_y`.
+  One plane for the world: x east, y south (north up), 0–1000; `width_km` is its real width. Null = never charted.
+- `CHART_WORLD_MAP.md` (one `chatJSON` call, `worldService.chartWorldMap`): every area as a circle, every POI as a point,
+  plus `widthKm`. `utils/worldChart.ts` (pure) settles the proposal: children inside their parent (radius ≤ 0.7 of it),
+  POIs inside their area, anything left out gets a spot by its parent, `widthKm` clamped 5–20000.
+- Campaign generation runs it in its own branch once the POIs exist, **only when that run generated the POIs**
+  (continuing an older campaign does not chart it). A failure only means no drawn map.
+- `create_area` / `create_poi` place the new place with `PLACE_ON_WORLD_MAP.md` (`worldService.placeOnWorldMap`) inside
+  its parent; nothing happens on an uncharted map; a failed call falls back to a spot by the parent.
+- Bearings (`describeBearing`): "north-east, about 3 km", as the crow flies. The DM context gives them for nearby places
+  (sorted nearest first) and for neighbouring areas (to their middle); DM_TURN.md tells the DM to use them for directions
+  and travel time.
+- Scene `surroundings` adds `direction` per area/POI and `chart` (null when uncharted). The "Where you are" card shows a
+  schematic SVG map (`PlayWorldMap` + `usePlayWorldMap`): areas as circles, places as dots, the player's place ringed,
+  scale bar; click to enlarge with Nearby / Region / Whole world views. Directions are listed under each place.
+
+- **Campaign page** (2026-12-12): the World Map tab shows the same map below the area/POI details
+  (`GET /world/chart/:campaignId` → `{ widthKm, areas, pois }` or null when never charted). It centres on the tree
+  selection (Nearby on a new selection, Whole world with nothing selected; a picked view lasts until the selection
+  changes), and clicking an area or a place selects it in the tree. Shared client pieces: `hooks/world/useWorldMapFrames.ts`
+  (the three views) and `components/world/WorldMapSvg.tsx` (drawing); the play page uses them too.
+- Known: place names can overlap where places sit close together (no label collision handling).
+
+### Verified
+- Migration 056 up, down and up again on a copy. Scripted cartographer on a copy:
+  - every area and POI placed, child areas inside parents (one proposal deliberately outside was pulled in)
+  - bearings, nearby places sorted, a new POI placed inside its area, uncharted maps left alone
+- NPC HP (damage, clamp at 0 and max, set + status, refusals), recent actions, and opening tool lists were tested.
+- Headless Chrome: map card and enlarged world view render, no console errors.
+- **Not yet tried with a real model** for a newly generated campaign. Campaign 24 in the user's database was charted by
+  a "continue generation" run before that path was excluded; its positions were left as they are.
+
+---
+
 ## 10. Pending tasks
 
 Tick them off here as they are built.
@@ -789,18 +840,19 @@ Tick them off here as they are built.
 - [ ] Turn streaming over SSE
 
 ### Gaps in what is built (§7.2)
-- [ ] `create_npc`, `set_player_position`, `get_lore_list` for the opening too
-- [ ] `update_npc_status`: combat-profile HP
+- [x] `create_npc`, `set_player_position`, `get_lore_list` for the opening too (§9d)
+- [x] `update_npc_status`: combat-profile HP (§9d)
 - [ ] List tools: the missing filters
-- [ ] `get_character_sheet`: recent player actions
+- [x] `get_character_sheet`: recent player actions (§9d)
 - [ ] Items without an `equip_slot` cannot be equipped (decide: default weapons to `hand`, armor to `armor`?)
 - [ ] Choosing which hand a one-handed item goes into
 - [ ] Armor strength requirement is not enforced
 - [ ] DM movement is not path-checked (a creature can be moved through walls)
 - [ ] Map: selected state on a token; the zoomed view does not follow the player
 - [ ] Play page has no theme toggle (it lived in the sidebar)
-- [ ] Places have no coordinates, so directions between them are only the generated location text. A drawn area
-      map with real bearings ("the docks lie north-east") needs positions for areas and POIs (generation + migration)
+- [x] Places have coordinates for new campaigns: cartographer call, bearings for the DM, drawn map (§9d)
+- [ ] Try the cartographer with a real model on a new campaign; check the map matches the written locations
+- [ ] Campaigns made before migration 056 have no positions (no backfill, by decision)
 
 - [ ] Backfill starting slots for half/third casters made before 2026-12-07 (they still have 0 slots and 0 spells)
 - [ ] Levelling up: nothing raises a character's level yet, so slots, spell limits, proficiency and features stay at

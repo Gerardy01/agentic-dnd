@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { DataNotFound, ExistData, NotValid } from '@/utils/exceptions';
 import { characterOrchestration } from '@/orchestration';
-import { CreateCharacterDTO } from '@/interfaces/ICharacter';
+import { CreateCharacterDTO, GenerateRandomCharacterDTO } from '@/interfaces/ICharacter';
 
 class CharacterController {
   private static parseCampaignId(req: Request): number | null {
@@ -97,7 +97,8 @@ class CharacterController {
       const campaignId = CharacterController.parseCampaignId(req);
       if (campaignId === null) return CharacterController.respondInvalidCampaignId(res);
 
-      const data = await characterOrchestration.generateRandomCharacter(campaignId, accountId);
+      const { description } = req.body as GenerateRandomCharacterDTO;
+      const data = await characterOrchestration.generateRandomCharacter(campaignId, accountId, description);
 
       return res.status(200).json({
         status: 'success',

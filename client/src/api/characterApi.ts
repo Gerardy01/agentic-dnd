@@ -25,9 +25,15 @@ export class CharacterApi {
     return [undefined, res.data.data];
   }
 
-  async generateRandomCharacter(campaignId: number): Promise<[undefined, CreateCharacterDTO] | [ErrorResponse]> {
+  /** `description`: the player's idea of the character; the AI follows it when given */
+  async generateRandomCharacter(
+    campaignId: number,
+    description?: string
+  ): Promise<[undefined, CreateCharacterDTO] | [ErrorResponse]> {
     const [error, res] = await catchFetchError(
-      axiosPrivate.post<FetchResponse<CreateCharacterDTO>>(`/character/campaign/${campaignId}/random`)
+      axiosPrivate.post<FetchResponse<CreateCharacterDTO>>(`/character/campaign/${campaignId}/random`, {
+        description: description?.trim() || undefined,
+      })
     );
 
     if (error) return [error];

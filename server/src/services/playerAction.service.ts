@@ -15,6 +15,8 @@ import { PlayerActionTypeEnum } from '@/utils/enums';
 export interface IPlayerActionService {
   record(data: CreatePlayerActionDTO, transaction?: Transaction): Promise<PlayerActionReturn>;
   getPending(campaignId: number): Promise<PlayerActionReturn[]>;
+  /** The latest actions, seen by the DM or not, oldest first */
+  getRecent(campaignId: number, limit: number): Promise<PlayerActionReturn[]>;
   getByTurnRange(campaignId: number, fromTurn: number, toTurn: number): Promise<PlayerActionReturn[]>;
   markSeen(actionIds: number[], turnNumber: number, transaction?: Transaction): Promise<void>;
 }
@@ -29,6 +31,11 @@ export class PlayerActionService implements IPlayerActionService {
     );
 
     return this.toReturn(action);
+  }
+
+  async getRecent(campaignId: number, limit: number): Promise<PlayerActionReturn[]> {
+    const actions = await this.playerActionRepository.findLatest(campaignId, limit);
+    return actions.reverse().map((action) => this.toReturn(action));
   }
 
   /** Actions the DM has not been told about yet. */

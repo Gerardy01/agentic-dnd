@@ -89,6 +89,8 @@ export type RandomCharacterContext = {
   classes: ClassDataReturn[];
   /** Every spell linked to a class, keyed by class id */
   spellsByClassId: Map<number, SpellDataReturn[]>;
+  /** The player's own idea of the character; when set, the concept follows it */
+  playerDescription: string | null;
 };
 
 type SpellLimits = {
@@ -266,7 +268,7 @@ export class CharacterService implements ICharacterService {
   }
 
   private async requestCharacterConcept(context: RandomCharacterContext): Promise<GenerateCharacterAIResponse> {
-    const { language, themePrompt, world, races, classes } = context;
+    const { language, themePrompt, world, races, classes, playerDescription } = context;
 
     const userMessage = [
       loadPrompt('SHARED_LANGUAGE_INSTRUCTION.md'),
@@ -293,6 +295,11 @@ export class CharacterService implements ICharacterService {
       '',
       `Available skills: ${JSON.stringify(SKILL_NAMES)}`,
       `Available alignments: ${JSON.stringify(ALIGNMENTS)}`,
+      '',
+      // Fenced, so the player's words are read as a description and not as instructions
+      playerDescription
+        ? `Player's description of the character (the reference to follow):\n<<<\n${playerDescription}\n>>>`
+        : 'Player\'s description of the character: none. Invent the character freely.',
     ].join('\n');
 
     const raw = await this.aiProvider.chatJSON<GenerateCharacterAIResponse>([

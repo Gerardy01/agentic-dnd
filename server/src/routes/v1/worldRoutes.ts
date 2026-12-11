@@ -34,4 +34,10 @@ worldRoutes.get(
   WorldController.getAreas,
 );
 
+worldRoutes.get(
+  '/chart/:campaignId',
+  authenticate,
+  WorldController.getChart,
+);
+
 export default worldRoutes;

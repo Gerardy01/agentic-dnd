@@ -133,7 +133,7 @@ export function createWorldTools(dependencies: AgentToolDependencies): AgentTool
     defineTool({
       name: 'set_player_position',
       description: 'Move the player to another tile of the place they are already in. Call it whenever they walk or approach something.',
-      scopes: TURN_ONLY,
+      scopes: OPENING_AND_TURN,
       parameters: z.object({
         x: z.coerce.number().int().min(0).describe('Column'),
         y: z.coerce.number().int().min(0).describe('Row'),

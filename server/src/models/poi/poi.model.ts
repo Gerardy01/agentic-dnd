@@ -10,6 +10,8 @@ class POI extends Model {
   declare public description: string | null;
   declare public descriptive_overview: string | null;
   declare public descriptive_location: string | null;
+  declare public world_x: number | null;
+  declare public world_y: number | null;
   declare public map: string | null;
   declare public tile_display: PoiTileDisplay | null;
   declare public readonly created_at: Date;
@@ -55,6 +57,14 @@ POI.init(
     },
     tile_display: {
       type: DataTypes.JSONB,
+      allowNull: true,
+    },
+    world_x: {
+      type: DataTypes.REAL,
+      allowNull: true,
+    },
+    world_y: {
+      type: DataTypes.REAL,
       allowNull: true,
     },
   },

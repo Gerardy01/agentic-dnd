@@ -12,6 +12,7 @@ export interface IAreaRepository {
   findAllByMapId(mapId: number): Promise<Area[]>;
   findAllIdsByMapId(mapId: number): Promise<Area[]>;
   findAllByMapIdWithPois(mapId: number): Promise<Area[]>;
+  updatePosition(areaId: number, position: { x: number; y: number; radius: number }, transaction?: Transaction): Promise<void>;
 }
 
 export class AreaRepository implements IAreaRepository {
@@ -48,5 +49,16 @@ export class AreaRepository implements IAreaRepository {
         ['id', 'ASC'],
       ],
     });
+  }
+
+  async updatePosition(
+    areaId: number,
+    position: { x: number; y: number; radius: number },
+    transaction?: Transaction
+  ): Promise<void> {
+    await Area.update(
+      { world_x: position.x, world_y: position.y, world_radius: position.radius },
+      { where: { id: areaId }, transaction: transaction ?? undefined }
+    );
   }
 }

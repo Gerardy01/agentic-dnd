@@ -212,10 +212,19 @@ export type WorldDataReturn = {
   createdAt: Date;
 };
 
+/** The campaign's world map: one plane 1000 units across (x east, y south), widthKm wide */
+export type WorldChartReturn = {
+  widthKm: number;
+  areas: { id: number; parentId: number | null; depth: number; name: string; x: number; y: number; radius: number }[];
+  pois: { id: number; areaId: number; name: string; x: number; y: number }[];
+};
+
 export type MapDataReturn = {
   id: number;
   worldId: number;
   descriptiveOverview: string | null;
+  /** Real width of the world map; null until the cartographer has charted it (and for campaigns made before) */
+  widthKm: number | null;
   createdAt: Date;
 };
 

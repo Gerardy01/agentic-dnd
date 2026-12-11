@@ -26,29 +26,60 @@ class WorldController {
         data,
       });
     } catch (e) {
-      if (e instanceof DataNotFound) {
-        return res.status(404).json({
-          status: 'failed',
-          message: e.message,
-          userMessage: e.message,
-        });
-      }
+      return WorldController.respondError(res, e);
+    }
+  }
 
-      if (e instanceof WrongFormat) {
+  static async getChart(req: Request, res: Response) {
+    try {
+      const accountId = req.user?.accountId || '';
+      const campaignId = Number(req.params.campaignId);
+
+      if (!req.params.campaignId || isNaN(campaignId)) {
         return res.status(422).json({
           status: 'failed',
-          message: e.message,
+          message: 'campaignId is required and must be a valid number',
           userMessage: '',
         });
       }
 
-      return res.status(500).json({
+      // null when the campaign's world map was never charted
+      const data = await worldOrchestration.getChart(campaignId, accountId);
+
+      return res.status(200).json({
+        status: 'success',
+        message: 'World map fetched successfully',
+        userMessage: '',
+        data,
+      });
+    } catch (e) {
+      return WorldController.respondError(res, e);
+    }
+  }
+
+  private static respondError(res: Response, e: unknown) {
+    if (e instanceof DataNotFound) {
+      return res.status(404).json({
         status: 'failed',
-        message: 'Internal server error',
-        userMessage: '500',
-        errors: e,
+        message: e.message,
+        userMessage: e.message,
       });
     }
+
+    if (e instanceof WrongFormat) {
+      return res.status(422).json({
+        status: 'failed',
+        message: e.message,
+        userMessage: '',
+      });
+    }
+
+    return res.status(500).json({
+      status: 'failed',
+      message: 'Internal server error',
+      userMessage: '500',
+      errors: e,
+    });
   }
 }
 

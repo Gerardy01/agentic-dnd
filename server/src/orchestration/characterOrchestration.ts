@@ -15,7 +15,8 @@ import { SpellDataReturn } from '@/interfaces/ISpell';
 export interface ICharacterOrchestration {
   getCharacters(campaignId: number, accountId: string): Promise<CharacterDataReturn[]>;
   createCharacter(campaignId: number, accountId: string, data: CreateCharacterDTO): Promise<CharacterDataReturn>;
-  generateRandomCharacter(campaignId: number, accountId: string): Promise<CreateCharacterDTO>;
+  /** `description`: the player's own idea of the character, used as the reference when given */
+  generateRandomCharacter(campaignId: number, accountId: string, description?: string): Promise<CreateCharacterDTO>;
 }
 
 export class CharacterOrchestration implements ICharacterOrchestration {
@@ -69,7 +70,11 @@ export class CharacterOrchestration implements ICharacterOrchestration {
   /**
    * Drafts a random character for the creation form. Nothing is saved.
    */
-  async generateRandomCharacter(campaignId: number, accountId: string): Promise<CreateCharacterDTO> {
+  async generateRandomCharacter(
+    campaignId: number,
+    accountId: string,
+    description?: string
+  ): Promise<CreateCharacterDTO> {
     const campaign = await this.campaignService.getById(campaignId, accountId);
     await this.characterService.ensureCampaignHasNoCharacter(campaignId);
 
@@ -100,6 +105,7 @@ export class CharacterOrchestration implements ICharacterOrchestration {
       races,
       classes,
       spellsByClassId,
+      playerDescription: description ?? null,
     });
   }
 }

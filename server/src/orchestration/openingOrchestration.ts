@@ -40,6 +40,8 @@ const STEP_ORDER = Object.values(OpeningStepEnum);
 
 const STEP_BY_TOOL: Record<string, OpeningStepEnum> = {
   move_player: OpeningStepEnum.PLACING,
+  set_player_position: OpeningStepEnum.PLACING,
+  create_npc: OpeningStepEnum.POPULATING,
   set_time_and_weather: OpeningStepEnum.PLACING,
   place_npc: OpeningStepEnum.POPULATING,
   create_monster: OpeningStepEnum.POPULATING,

@@ -260,7 +260,9 @@
       "containedPOIs": "Visitable Points of Interest",
       "noPOIs": "No Points of Interest recorded yet in this area.",
       "overview": "Overview",
-      "location": "Location Details"
+      "location": "Location Details",
+      "worldMapTitle": "World Map",
+      "worldMapHint": "Click an area or a place to select it."
     },
     "factions": {
       "title": "Campaign Factions & Guilds",
@@ -471,9 +473,16 @@
     "random": {
       "button": "Randomize",
       "rolling": "Rolling...",
-      "tooltip": "Let the AI forge a random character. This replaces everything you have entered so far.",
+      "tooltip": "Let the AI forge a character, from your own idea or at random. This replaces everything you have entered so far.",
       "successTitle": "A hero is rolled",
-      "successMessage": "{{name}} is ready. Look them over, edit anything you like, then begin the adventure."
+      "successMessage": "{{name}} is ready. Look them over, edit anything you like, then begin the adventure.",
+      "modalTitle": "Forge a character with AI",
+      "descriptionLabel": "Your character idea",
+      "descriptionHint": "Describe the hero you have in mind, or leave it empty for a surprise. Anything you mention (name, race, class, looks, personality, past) is kept; the AI fills in the rest.",
+      "descriptionPlaceholder": "e.g. A soft-spoken half-elf healer named Mira who fled a burning monastery and still flinches at the smell of smoke.",
+      "replaceWarning": "Rolling replaces everything you have entered so far. You can edit the result before you begin.",
+      "roll": "Roll character",
+      "cancel": "Cancel"
     },
     "steps": {
       "origin": "Origin",
@@ -962,6 +971,15 @@
         "failed": "Failed",
         "declined": "Declined"
       }
+    },
+    "worldMap": {
+      "label": "Map of the world around you",
+      "enlarge": "Open the larger map",
+      "title": "World map",
+      "region": "Your region",
+      "world": "Whole world",
+      "caption": "North is up. Distances are as the crow flies.",
+      "nearby": "Nearby"
     }
   }
 }

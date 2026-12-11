@@ -8,7 +8,7 @@ import type {
   SceneTokenType,
   TurnEventType,
 } from '@/utils/enums';
-import type { POIAsciiLegendItem, PoiTileDisplay } from '@/models/worldInterfaces';
+import type { POIAsciiLegendItem, PoiTileDisplay, WorldChart } from '@/models/worldInterfaces';
 import type { AbilityKey, AbilityScores } from '@/models/characterInterfaces';
 import type { ClassFeature, LevelValueProgression, ResourceMaxPerLevel, ResourceRecovery } from '@/models/classInterfaces';
 import type { ArmorProperties, ItemEquipSlot, StatBonus, WeaponProperties } from '@/models/itemInterfaces';
@@ -155,12 +155,23 @@ export interface SurroundingPlace {
   /** Where it lies, in words (e.g. "the north end of the docks") */
   location: string | null;
   isCurrent: boolean;
+  /** From the player's place, e.g. "north-east, about 3 km"; null without world positions */
+  direction: string | null;
+}
+
+/** The world map around the player */
+export interface SceneWorldChart extends WorldChart {
+  currentPoiId: number;
+  /** The player's area and every area above it, outermost first */
+  pathAreaIds: number[];
 }
 
 /** The areas above the player's place, then its own area and the areas beside it */
 export interface SceneSurroundings {
   trail: { id: number; name: string; levelType: string }[];
   areas: (SurroundingPlace & { levelType: string; pois: SurroundingPlace[] })[];
+  /** Null for campaigns made before world positions */
+  chart: SceneWorldChart | null;
 }
 
 export interface PlayMessageData {

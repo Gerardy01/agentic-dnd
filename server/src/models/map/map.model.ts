@@ -6,6 +6,7 @@ class Map extends Model {
   declare public id: number;
   declare public world_id: number;
   declare public descriptive_overview: string | null;
+  declare public width_km: number | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -30,6 +31,10 @@ Map.init(
     },
     descriptive_overview: {
       type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    width_km: {
+      type: DataTypes.INTEGER,
       allowNull: true,
     },
   },

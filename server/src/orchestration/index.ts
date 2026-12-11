@@ -129,6 +129,7 @@ const agentTools = createAgentTools({
   loreService,
   monsterService,
   npcService,
+  playerActionService,
   questService,
   raceService,
   sceneService,

@@ -15,6 +15,9 @@ class Area extends Model {
   declare public description: string | null;
   declare public descriptive_overview: string | null;
   declare public descriptive_location: string | null;
+  declare public world_x: number | null;
+  declare public world_y: number | null;
+  declare public world_radius: number | null;
   declare public factions: AreaFactionItem[];
   declare public pois?: POI[];
   declare public readonly created_at: Date;
@@ -79,6 +82,18 @@ Area.init(
     factions: {
       type: DataTypes.JSONB,
       defaultValue: [],
+    },
+    world_x: {
+      type: DataTypes.REAL,
+      allowNull: true,
+    },
+    world_y: {
+      type: DataTypes.REAL,
+      allowNull: true,
+    },
+    world_radius: {
+      type: DataTypes.REAL,
+      allowNull: true,
     },
   },
   {

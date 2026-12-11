@@ -47,3 +47,18 @@ export const CreateCharacterSchema = z.object({
   backstory: optionalTextSchema,
   mannerism: optionalTextSchema,
 });
+
+/** Max length of the player's own idea for a rolled character */
+export const CHARACTER_DESCRIPTION_MAX_LENGTH = 1500;
+
+export const GenerateRandomCharacterSchema = z
+  .object({
+    /** Optional: the player's idea of the character, used as the reference for the roll */
+    description: z
+      .string()
+      .trim()
+      .max(CHARACTER_DESCRIPTION_MAX_LENGTH, 'The description is too long')
+      .optional()
+      .transform((value) => value || undefined),
+  })
+  .default({});

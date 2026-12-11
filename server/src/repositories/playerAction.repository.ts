@@ -9,6 +9,8 @@ import { CreatePlayerActionRecord } from '@/interfaces/IPlay';
 export interface IPlayerActionRepository {
   create(record: CreatePlayerActionRecord, transaction?: Transaction): Promise<PlayerAction>;
   findAllPending(campaignId: number): Promise<PlayerAction[]>;
+  /** Newest first */
+  findLatest(campaignId: number, limit: number): Promise<PlayerAction[]>;
   findAllByTurnRange(campaignId: number, fromTurn: number, toTurn: number): Promise<PlayerAction[]>;
   assignTurnNumber(ids: number[], turnNumber: number, transaction?: Transaction): Promise<void>;
 }
@@ -16,6 +18,10 @@ export interface IPlayerActionRepository {
 export class PlayerActionRepository implements IPlayerActionRepository {
   async create(record: CreatePlayerActionRecord, transaction?: Transaction): Promise<PlayerAction> {
     return await PlayerAction.create(record, { transaction: transaction ?? undefined });
+  }
+
+  async findLatest(campaignId: number, limit: number): Promise<PlayerAction[]> {
+    return await PlayerAction.findAll({ where: { campaign_id: campaignId }, order: [['id', 'DESC']], limit });
   }
 
   async findAllPending(campaignId: number): Promise<PlayerAction[]> {

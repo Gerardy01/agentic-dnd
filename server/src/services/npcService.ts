@@ -21,7 +21,7 @@ import {
   CreateNpcCombatProfileRecord,
   PlayerRelationshipItem,
 } from '@/interfaces/INpc';
-import { DataNotFound } from '@/utils/exceptions';
+import { DataNotFound, NotValid } from '@/utils/exceptions';
 
 type NpcWithAssociations = NPC & {
   race?: Race | null;
@@ -191,6 +191,13 @@ export interface INpcService {
     relationship: PlayerRelationshipItem,
     transaction?: Transaction
   ): Promise<{ isFirstMeeting: boolean }>;
+  /** Sets (`hp`) or shifts (`amount`, negative for damage) combat HP, kept within 0..max */
+  changeCombatHp(
+    npcId: number,
+    campaignId: number,
+    change: { hp?: number; amount?: number },
+    transaction?: Transaction
+  ): Promise<{ hp: number; maxHp: number }>;
   setStatus(npcId: number, campaignId: number, status: string, transaction?: Transaction): Promise<void>;
 }
 
@@ -618,6 +625,23 @@ export class NpcService implements INpcService {
     );
 
     return { isFirstMeeting: !existing };
+  }
+
+  async changeCombatHp(
+    npcId: number,
+    campaignId: number,
+    change: { hp?: number; amount?: number },
+    transaction?: Transaction
+  ): Promise<{ hp: number; maxHp: number }> {
+    await this.requireNpc(npcId, campaignId, transaction);
+    const profile = await this.npcCombatProfileRepository.findOneByNpcId(npcId, transaction);
+    if (!profile) throw new NotValid(`NPC ${npcId} has no combat profile, so no hit points. Use the status alone.`);
+
+    const target = change.hp ?? profile.hp + (change.amount ?? 0);
+    const hp = Math.min(Math.max(target, 0), profile.max_hp);
+    await this.npcCombatProfileRepository.updateHp(profile.id, hp, transaction);
+
+    return { hp, maxHp: profile.max_hp };
   }
 
   async setStatus(npcId: number, campaignId: number, status: string, transaction?: Transaction): Promise<void> {

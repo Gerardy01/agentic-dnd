@@ -9,6 +9,7 @@ import { ILoreRepository } from '@/repositories/lore.repository';
 import { IPOINPCRepository } from '@/repositories/poiNpc.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
+import { AreaPosition, Point2D, settleArea, settleChart, settlePoi } from '@/utils/worldChart';
 import { sanitizeTileSvg } from '@/utils/svgSanitizer';
 import { DEFAULT_TILE_COLORS, FALLBACK_TILE_KINDS } from '@/constants/poiTiles';
 import { PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
@@ -39,6 +40,7 @@ import {
   AreaWithDetailsReturn,
   CreateLoreRecord,
   CreateAreaRecord,
+  WorldChartReturn,
 } from '@/interfaces/IWorld';
 
 // ==========================================
@@ -142,6 +144,31 @@ type POIAsciiResult = {
   map: string[][];
   legend: POIAsciiLegendEntry[];
 };
+
+// World map positions (cartographer). Numbers may come back as strings.
+const ChartAISchema = z.object({
+  widthKm: z.coerce.number(),
+  areas: z
+    .array(z.object({ id: z.coerce.number().int(), x: z.coerce.number(), y: z.coerce.number(), radius: z.coerce.number() }))
+    .default([]),
+  pois: z.array(z.object({ id: z.coerce.number().int(), x: z.coerce.number(), y: z.coerce.number() })).default([]),
+});
+
+const PlacementAISchema = z.object({
+  x: z.coerce.number(),
+  y: z.coerce.number(),
+  radius: z.coerce.number().nullish(),
+});
+
+export type ChartWorldMapInput = {
+  mapId: number;
+  mapOverview: string | null;
+};
+
+export enum WorldPlaceKindEnum {
+  AREA = 'area',
+  POI = 'poi',
+}
 
 // POI tile display (second pass, after the ASCII map).
 // Every field is optional and checked one by one, so a bad SVG or colour never drops the other tiles.
@@ -278,6 +305,18 @@ export interface IWorldService {
   countAreasAndPOIsByCampaignId(campaignId: number): Promise<{ areas: number; pois: number }>;
   getLore(campaignId: number): Promise<LoreDataReturn[]>;
   createLore(record: CreateLoreRecord, transaction?: Transaction): Promise<void>;
+  /**
+   * One cartographer call: places every area and POI of the map on the world plane and saves the positions.
+   * Returns how many were placed, or null when there is nothing to chart.
+   */
+  chartWorldMap(input: ChartWorldMapInput, transaction?: Transaction): Promise<{ areas: number; pois: number } | null>;
+  /**
+   * Places one area or POI added after generation, inside its parent area. Does nothing for a map that was never
+   * charted (campaigns made before world positions). Never throws: a failed call falls back to a spot by the parent.
+   */
+  placeOnWorldMap(mapId: number, kind: WorldPlaceKindEnum, id: number): Promise<void>;
+  /** The charted places of the campaign's world map; null when the map was never charted */
+  getChart(campaignId: number): Promise<WorldChartReturn | null>;
   /** Draws the grid map and tile display of one new POI (two model calls). Makes no DB writes. */
   drawPOIMap(input: DrawPOIMapInput): Promise<{ map: string; tileDisplay: PoiTileDisplay }>;
 }
@@ -738,6 +777,7 @@ export class WorldService implements IWorldService {
       id: map.id,
       worldId: map.world_id,
       descriptiveOverview: map.descriptive_overview,
+      widthKm: map.width_km,
       createdAt: map.created_at,
     };
   }
@@ -1434,6 +1474,169 @@ export class WorldService implements IWorldService {
     await this.loreRepository.create(record, transaction);
   }
 
+  async chartWorldMap(
+    input: ChartWorldMapInput,
+    transaction?: Transaction
+  ): Promise<{ areas: number; pois: number } | null> {
+    const areas = await this.areaRepository.findAllByMapIdWithPois(input.mapId);
+    if (areas.length === 0) return null;
+
+    const pois = areas.flatMap((area) => area.pois ?? []);
+    const userMessage = [
+      'Map overview:',
+      input.mapOverview ?? 'None',
+      '',
+      'Areas:',
+      JSON.stringify(
+        areas.map((area) => ({
+          id: area.id,
+          parentId: area.parent_area_id,
+          depth: area.depth,
+          levelType: area.level_type,
+          name: area.name,
+          description: (area.description ?? '').slice(0, 300),
+          descriptiveLocation: area.descriptive_location,
+        })),
+        null,
+        2
+      ),
+      '',
+      'POIs:',
+      JSON.stringify(
+        pois.map((poi) => ({ id: poi.id, areaId: poi.area_id, name: poi.name, descriptiveLocation: poi.descriptive_location })),
+        null,
+        2
+      ),
+    ].join('\n');
+
+    const proposal = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: loadPrompt('CHART_WORLD_MAP.md') },
+        { role: 'user', content: userMessage },
+      ],
+      { validate: (raw) => ChartAISchema.parse(raw) }
+    );
+
+    const chart = settleChart(
+      areas.map((area) => ({ id: area.id, parentId: area.parent_area_id, depth: area.depth })),
+      pois.map((poi) => ({ id: poi.id, areaId: poi.area_id })),
+      proposal
+    );
+
+    await this.mapRepository.updateWidthKm(input.mapId, chart.widthKm, transaction);
+    for (const [areaId, position] of chart.areas) {
+      await this.areaRepository.updatePosition(areaId, position, transaction);
+    }
+    for (const [poiId, position] of chart.pois) {
+      await this.poiRepository.updatePosition(poiId, position, transaction);
+    }
+
+    this.logger.success(`Charted the world map: ${chart.areas.size} areas, ${chart.pois.size} POIs, ${chart.widthKm} km wide`);
+    return { areas: chart.areas.size, pois: chart.pois.size };
+  }
+
+  async placeOnWorldMap(mapId: number, kind: WorldPlaceKindEnum, id: number): Promise<void> {
+    const map = await this.mapRepository.findOneById(mapId);
+    if (!map?.width_km) return;
+
+    const areas = await this.areaRepository.findAllByMapIdWithPois(mapId);
+    const positionOf = (area: Area): AreaPosition | null =>
+      area.world_x !== null && area.world_y !== null && area.world_radius !== null
+        ? { x: area.world_x, y: area.world_y, radius: area.world_radius }
+        : null;
+
+    const newArea = kind === WorldPlaceKindEnum.AREA ? areas.find((area) => area.id === id) : undefined;
+    const newPoi =
+      kind === WorldPlaceKindEnum.POI ? areas.flatMap((area) => area.pois ?? []).find((poi) => poi.id === id) : undefined;
+    const placed = newArea ?? newPoi;
+    if (!placed) return;
+
+    const parentId = newArea ? newArea.parent_area_id : newPoi?.area_id;
+    const parentArea = areas.find((area) => area.id === parentId);
+    const parent = parentArea ? positionOf(parentArea) : null;
+    // A new top-level area, or a parent without a position: nothing to anchor it to
+    if (!parentArea || !parent) return;
+
+    const siblingAreas = areas.filter((area) => area.parent_area_id === parentArea.id && area.id !== id);
+    const siblingPois = (parentArea.pois ?? []).filter((poi) => poi.id !== id);
+
+    let proposal: { x?: number; y?: number; radius?: number } | undefined;
+    try {
+      const raw = await this.aiProvider.chatJSON(
+        [
+          { role: 'system', content: loadPrompt('PLACE_ON_WORLD_MAP.md') },
+          {
+            role: 'user',
+            content: JSON.stringify(
+              {
+                widthKm: map.width_km,
+                newPlace: { kind, name: placed.name, descriptiveLocation: placed.descriptive_location },
+                parent: { name: parentArea.name, ...parent },
+                areasInParent: siblingAreas.flatMap((area) => {
+                  const position = positionOf(area);
+                  return position ? [{ name: area.name, ...position }] : [];
+                }),
+                poisInParent: siblingPois.flatMap((poi) =>
+                  poi.world_x !== null && poi.world_y !== null ? [{ name: poi.name, x: poi.world_x, y: poi.world_y }] : []
+                ),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+        { validate: (value) => PlacementAISchema.parse(value) }
+      );
+      proposal = { x: raw.x, y: raw.y, radius: raw.radius ?? undefined };
+    } catch (error) {
+      this.logger.warn(`Could not place ${kind} ${id} on the world map; placing it by its parent: ${error}`);
+    }
+
+    if (newArea) {
+      const siblingCount = siblingAreas.length + 1;
+      await this.areaRepository.updatePosition(id, settleArea(proposal, parent, siblingCount - 1, siblingCount));
+      return;
+    }
+
+    const siblingCount = siblingPois.length + 1;
+    const point: Point2D = settlePoi(proposal, parent, siblingCount - 1, siblingCount);
+    await this.poiRepository.updatePosition(id, point);
+  }
+
+  async getChart(campaignId: number): Promise<WorldChartReturn | null> {
+    const world = await this.worldRepository.findOneByCampaignId(campaignId);
+    const map = world ? await this.mapRepository.findOneByWorldId(world.id) : null;
+    if (!map?.width_km) return null;
+
+    const areas = await this.areaRepository.findAllByMapIdWithPois(map.id);
+
+    return {
+      widthKm: map.width_km,
+      areas: areas.flatMap((area) =>
+        area.world_x !== null && area.world_y !== null && area.world_radius !== null
+          ? [
+              {
+                id: area.id,
+                parentId: area.parent_area_id,
+                depth: area.depth,
+                name: area.name,
+                x: area.world_x,
+                y: area.world_y,
+                radius: area.world_radius,
+              },
+            ]
+          : []
+      ),
+      pois: areas.flatMap((area) =>
+        (area.pois ?? []).flatMap((poi) =>
+          poi.world_x !== null && poi.world_y !== null
+            ? [{ id: poi.id, areaId: area.id, name: poi.name, x: poi.world_x, y: poi.world_y }]
+            : []
+        )
+      ),
+    };
+  }
+
   async drawPOIMap(input: DrawPOIMapInput): Promise<{ map: string; tileDisplay: PoiTileDisplay }> {
     const drawing: POIDrawingContext = {
       themePrompt: input.themePrompt,
@@ -1472,6 +1675,7 @@ export class WorldService implements IWorldService {
       id: map.id,
       worldId: map.world_id,
       descriptiveOverview: map.descriptive_overview,
+      widthKm: map.width_km,
       createdAt: map.created_at,
     };
   }

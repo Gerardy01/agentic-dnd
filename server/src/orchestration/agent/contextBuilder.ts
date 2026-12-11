@@ -39,6 +39,8 @@ export type TurnContext = CampaignContext & {
     poi: PlayPoiReturn;
     layout: SceneLayout;
     nearbyPois: NearbyPlace[];
+    /** Areas next to the player's area, with a bearing when the world map has positions */
+    neighbourAreas: { id: number; name: string; direction: string | null }[];
     npcProfiles: NpcWithDetailsReturn[];
   } | null;
   quests: QuestDataReturn[];
@@ -129,7 +131,7 @@ function describeCharacter({ character, raceName, className, spellbook }: Campai
 function describeScene({ scene, state, character }: TurnContext): string {
   if (!scene) return section('Current scene', ['The player is not in any place. Use move_player.']);
 
-  const { poi, layout, nearbyPois, npcProfiles } = scene;
+  const { poi, layout, nearbyPois, npcProfiles, neighbourAreas } = scene;
 
   return section('Current scene', [
     `POI ${poi.id}: ${poi.name} (${poi.areaPath.join(' > ')})`,
@@ -142,8 +144,10 @@ function describeScene({ scene, state, character }: TurnContext): string {
     ...layout.npcs.map((npc) => {
       const profile = npcProfiles.find((entry) => entry.id === npc.npcId);
       const bond = profile ? ` ${describeBond(profile, character.id)}` : '';
+      const combat = profile?.combatProfile;
+      const hitPoints = combat ? `, HP ${combat.hp}/${combat.maxHp}, AC ${combat.ac}` : '';
 
-      return `NPC ${npc.npcId}: ${npc.name} at ${at(npc.position)}, ${npc.status}.${bond}`;
+      return `NPC ${npc.npcId}: ${npc.name} at ${at(npc.position)}, ${npc.status}${hitPoints}.${bond}`;
     }),
     ...layout.monsters.map(
       (monster) =>
@@ -155,9 +159,17 @@ function describeScene({ scene, state, character }: TurnContext): string {
           item.container ? `, in ${item.container}` : ''
         }`
     ),
-    nearbyPois.length > 0 && 'Nearby places (north is the top of every map):',
+    nearbyPois.length > 0 &&
+      'Nearby places (north is the top of every map; the direction and distance are from here, as the crow flies):',
     ...nearbyPois.map(
-      (entry) => `- ${entry.name} [POI ${entry.id}]${entry.location ? `: ${shorten(entry.location, LOCATION_LENGTH)}` : ''}`
+      (entry) =>
+        `- ${entry.name} [POI ${entry.id}]${entry.direction ? ` (${entry.direction})` : ''}${
+          entry.location ? `: ${shorten(entry.location, LOCATION_LENGTH)}` : ''
+        }`
+    ),
+    neighbourAreas.length > 0 && 'Neighbouring areas:',
+    ...neighbourAreas.map(
+      (entry) => `- ${entry.name} [area ${entry.id}]${entry.direction ? ` (${entry.direction}, to its middle)` : ''}`
     ),
   ]);
 }
@@ -194,41 +206,32 @@ function describeCurrentChapter({ chapters, state, turnNumber }: TurnContext): s
   ]);
 }
 
-function describeActions(actions: PlayerActionReturn[]): string | null {
-  const lines: string[] = [];
-
-  actions.forEach(({ type, payload }) => {
-    switch (type) {
-      case PlayerActionTypeEnum.ACCEPT_ITEMS:
-        lines.push(`- accepted: ${payload.subject}`);
-        return;
-      case PlayerActionTypeEnum.DECLINE_ITEMS:
-        lines.push(`- declined: ${payload.subject}`);
-        return;
-      case PlayerActionTypeEnum.ACCEPT_QUEST:
-        lines.push(`- accepted the quest "${payload.subject}"`);
-        return;
-      case PlayerActionTypeEnum.DECLINE_QUEST:
-        lines.push(`- declined the quest "${payload.subject}"`);
-        return;
-      case PlayerActionTypeEnum.EQUIP_ITEM: {
-        const replaced = payload.replaced?.length ? `, taking off ${payload.replaced.join(', ')}` : '';
-        lines.push(`- equipped ${payload.subject} (${payload.slot})${replaced}`);
-        return;
-      }
-      case PlayerActionTypeEnum.UNEQUIP_ITEM:
-        lines.push(`- unequipped ${payload.subject}`);
-        return;
-      case PlayerActionTypeEnum.PREPARE_SPELL:
-        lines.push(`- prepared the spell ${payload.subject}`);
-        return;
-      case PlayerActionTypeEnum.UNPREPARE_SPELL:
-        lines.push(`- stopped preparing the spell ${payload.subject}`);
-        return;
+/** One thing the player did through the interface, as a line for the DM ("- equipped Chain Mail (armor)") */
+export function describePlayerAction({ type, payload }: PlayerActionReturn): string {
+  switch (type) {
+    case PlayerActionTypeEnum.ACCEPT_ITEMS:
+      return `- accepted: ${payload.subject}`;
+    case PlayerActionTypeEnum.DECLINE_ITEMS:
+      return `- declined: ${payload.subject}`;
+    case PlayerActionTypeEnum.ACCEPT_QUEST:
+      return `- accepted the quest "${payload.subject}"`;
+    case PlayerActionTypeEnum.DECLINE_QUEST:
+      return `- declined the quest "${payload.subject}"`;
+    case PlayerActionTypeEnum.EQUIP_ITEM: {
+      const replaced = payload.replaced?.length ? `, taking off ${payload.replaced.join(', ')}` : '';
+      return `- equipped ${payload.subject} (${payload.slot})${replaced}`;
     }
-  });
+    case PlayerActionTypeEnum.UNEQUIP_ITEM:
+      return `- unequipped ${payload.subject}`;
+    case PlayerActionTypeEnum.PREPARE_SPELL:
+      return `- prepared the spell ${payload.subject}`;
+    case PlayerActionTypeEnum.UNPREPARE_SPELL:
+      return `- stopped preparing the spell ${payload.subject}`;
+  }
+}
 
-  return lines.length > 0 ? section('Since your last message the player', lines) : null;
+function describeActions(actions: PlayerActionReturn[]): string | null {
+  return actions.length > 0 ? section('Since your last message the player', actions.map(describePlayerAction)) : null;
 }
 
 export function buildOpeningContext(context: CampaignContext, isRetry: boolean): string {

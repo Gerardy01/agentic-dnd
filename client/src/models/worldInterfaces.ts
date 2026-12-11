@@ -75,3 +75,16 @@ export type AreaWithDetailsReturn = AreaDataReturn & {
   pois: POIDataReturn[];
   lore: LoreDataReturn | null;
 };
+
+/** The campaign's world map: one plane 1000 units across (x east, y south, north up), widthKm wide */
+export interface WorldChart {
+  widthKm: number;
+  areas: { id: number; parentId: number | null; depth: number; name: string; x: number; y: number; radius: number }[];
+  pois: { id: number; areaId: number; name: string; x: number; y: number }[];
+}
+
+/** What a world map is centred on: a place and the areas around it, outermost first */
+export interface WorldMapFocus {
+  poiId: number | null;
+  areaIds: number[];
+}

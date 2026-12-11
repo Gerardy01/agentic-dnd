@@ -381,7 +381,12 @@ export class CampaignOrchestration implements ICampaignOrchestration {
       this.runNpcModule(ctx, pois, races)
     );
 
-    await Promise.all([npcBranch, this.runClassAndSpellBranch(ctx), this.runItemModule(ctx)]);
+    // The world map only needs the areas and POIs, so it is drawn while the rest is still generating.
+    // Only when this run generates the POIs: continuing an older campaign whose places already exist does not chart it.
+    const isGeneratingPois = !ctx.successParameter.pois;
+    const chartBranch = geographyBranch.then((pois) => (pois && isGeneratingPois ? this.runChartModule(ctx) : undefined));
+
+    await Promise.all([npcBranch, chartBranch, this.runClassAndSpellBranch(ctx), this.runItemModule(ctx)]);
   }
 
   /** Factions → areas → sub-areas → POIs. Returns the starting POIs, or null when a module of the chain failed. */
@@ -573,6 +578,21 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     } catch (error) {
       this.logger.error('Failed to generate POIs:', error);
       return null;
+    }
+  }
+
+  // --- After the POIs: world map positions ---
+  /** One cartographer call. Optional: without it the campaign simply has no drawn world map. */
+  private async runChartModule(ctx: CampaignGenerationContext): Promise<void> {
+    try {
+      const map = await this.worldService.getMapByWorldId(ctx.world.id);
+      if (!map || map.widthKm !== null) return;
+
+      await sequelize.transaction(async (transaction) =>
+        this.worldService.chartWorldMap({ mapId: map.id, mapOverview: map.descriptiveOverview }, transaction)
+      );
+    } catch (error) {
+      this.logger.error('Failed to chart the world map (the campaign has no drawn map):', error);
     }
   }
 

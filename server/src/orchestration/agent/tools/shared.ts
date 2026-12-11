@@ -11,6 +11,7 @@ import { IItemService } from '@/services/itemService';
 import { ILoreService } from '@/services/lore.service';
 import { IMonsterService } from '@/services/monster.service';
 import { INpcService } from '@/services/npcService';
+import { IPlayerActionService } from '@/services/playerAction.service';
 import { IQuestService } from '@/services/questService';
 import { IRaceService } from '@/services/raceService';
 import { ISceneService, PlayPoiReturn, SceneLayout } from '@/services/scene.service';
@@ -40,6 +41,7 @@ export type AgentToolDependencies = {
   loreService: ILoreService;
   monsterService: IMonsterService;
   npcService: INpcService;
+  playerActionService: IPlayerActionService;
   questService: IQuestService;
   raceService: IRaceService;
   sceneService: ISceneService;

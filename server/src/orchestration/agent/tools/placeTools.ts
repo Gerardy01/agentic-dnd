@@ -7,6 +7,9 @@ import sequelize from '@/config/database';
 import { AgentTool, TURN_ONLY, defineTool } from '@/orchestration/agent/agentTool';
 import { AgentToolDependencies, idParam, textParam } from '@/orchestration/agent/tools/shared';
 
+// services
+import { WorldPlaceKindEnum } from '@/services/worldService';
+
 // utils
 import { LoreSourceTypeEnum, TurnEventTypeEnum } from '@/utils/enums';
 import { DataNotFound, NotValid } from '@/utils/exceptions';
@@ -91,6 +94,8 @@ export function createPlaceTools(dependencies: AgentToolDependencies): AgentTool
           return area;
         });
 
+        // On the world map too, when this campaign has one
+        await worldService.placeOnWorldMap(map.id, WorldPlaceKindEnum.AREA, created.id);
         context.addEvent(TurnEventTypeEnum.PLACE_ADDED, { kind: 'area', name: created.name });
         context.markSceneChanged();
 
@@ -169,6 +174,9 @@ export function createPlaceTools(dependencies: AgentToolDependencies): AgentTool
             }
             return poi;
           });
+
+          const map = await worldService.getMapByWorldId(world.id);
+          if (map) await worldService.placeOnWorldMap(map.id, WorldPlaceKindEnum.POI, created.id);
 
           context.addEvent(TurnEventTypeEnum.PLACE_ADDED, {
             kind: 'poi',

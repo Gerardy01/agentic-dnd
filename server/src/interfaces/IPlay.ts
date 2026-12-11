@@ -389,7 +389,23 @@ export type SceneReturn = {
   surroundings: SceneSurroundings;
 };
 
-export type NearbyPlace = { id: number; name: string; location: string | null };
+export type NearbyPlace = {
+  id: number;
+  name: string;
+  location: string | null;
+  /** From the current place, e.g. "north-east, about 3 km"; null when the world map has no positions */
+  direction: string | null;
+};
+
+/** The drawn world map of the play page. North is up; one plane of WORLD_SIZE units, widthKm wide. */
+export type WorldChartView = {
+  widthKm: number;
+  areas: { id: number; parentId: number | null; depth: number; name: string; x: number; y: number; radius: number }[];
+  pois: { id: number; areaId: number; name: string; x: number; y: number }[];
+  currentPoiId: number;
+  /** The player's area and every area above it */
+  pathAreaIds: number[];
+};
 
 /** Where the player is: the areas above, then their own area and its neighbours */
 export type SceneSurroundings = {
@@ -400,8 +416,12 @@ export type SceneSurroundings = {
     levelType: string;
     location: string | null;
     isCurrent: boolean;
-    pois: { id: number; name: string; location: string | null; isCurrent: boolean }[];
+    /** From the current place to the area's centre; null when the world map has no positions */
+    direction: string | null;
+    pois: { id: number; name: string; location: string | null; isCurrent: boolean; direction: string | null }[];
   }[];
+  /** Null for campaigns made before world positions */
+  chart: WorldChartView | null;
 };
 
 export type PlayStateReturn = {

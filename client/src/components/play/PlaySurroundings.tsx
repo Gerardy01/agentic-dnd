@@ -3,6 +3,9 @@ import { EnvironmentFilled } from '@ant-design/icons';
 // hooks
 import { useTranslation } from 'react-i18next';
 
+// components
+import PlayWorldMap from '@/components/play/PlayWorldMap';
+
 // constants
 import { palette } from '@/constants/theme';
 
@@ -14,12 +17,17 @@ interface Props {
 }
 
 function PlaceLocation({ place }: { place: SurroundingPlace }): React.JSX.Element | null {
-  if (!place.location) return null;
+  if (!place.location && !place.direction) return null;
 
   return (
-    <div style={styles.location} title={place.location}>
-      {place.location}
-    </div>
+    <>
+      {place.direction && <div style={styles.direction}>{place.direction}</div>}
+      {place.location && (
+        <div style={styles.location} title={place.location}>
+          {place.location}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -35,6 +43,7 @@ export default function PlaySurroundings({ surroundings }: Props): React.JSX.Ele
   return (
     <div style={styles.card}>
       <div style={styles.heading}>{t('campaignPlay.surroundings.title')}</div>
+      {surroundings.chart && <PlayWorldMap chart={surroundings.chart} />}
       {surroundings.trail.length > 0 && (
         <div style={styles.trail}>{surroundings.trail.map((area) => area.name).join(' › ')}</div>
       )}
@@ -143,6 +152,10 @@ const styles: { [key: string]: React.CSSProperties } = {
     letterSpacing: '0.5px',
     textTransform: 'uppercase',
     color: palette.crimson,
+  },
+  direction: {
+    fontSize: '12px',
+    color: palette.bronze,
   },
   location: {
     fontSize: '12.5px',

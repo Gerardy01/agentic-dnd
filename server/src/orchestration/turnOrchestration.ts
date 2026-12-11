@@ -330,13 +330,17 @@ export class TurnOrchestration implements ITurnOrchestration {
     if (!state.currentPoiId) return null;
 
     const poi = await this.sceneService.getPoi(campaignId, state.currentPoiId);
-    const [layout, nearbyPois, npcProfiles] = await Promise.all([
+    const [layout, nearbyPois, npcProfiles, surroundings] = await Promise.all([
       this.sceneService.getLayout(poi, state.playerPosition),
       this.sceneService.getNearbyPois(campaignId, poi.id),
       this.npcService.getByCampaignId(campaignId),
+      this.sceneService.getSurroundings(campaignId, poi.id),
     ]);
+    const neighbourAreas = surroundings.areas
+      .filter((area) => !area.isCurrent)
+      .map((area) => ({ id: area.id, name: area.name, direction: area.direction }));
 
-    return { poi, layout, nearbyPois, npcProfiles };
+    return { poi, layout, nearbyPois, npcProfiles, neighbourAreas };
   }
 
   /** Counts down temporary effects; the ones that end are reported with this turn. */

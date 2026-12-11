@@ -5,7 +5,7 @@ import { campaignApi, worldApi, factionApi, classApi, raceApi, npcApi, itemApi, 
 import useStaticModal from '@/hooks/global/useStaticModal';
 import { CAMPAIGN_MODULE_KEYS } from '@/hooks/campaign/useCampaignContinuation';
 import type { CampaignListReturn, CampaignCountsReturn } from '@/models/campaignInterfaces';
-import type { AreaWithDetailsReturn, POIDataReturn } from '@/models/worldInterfaces';
+import type { AreaWithDetailsReturn, POIDataReturn, WorldChart } from '@/models/worldInterfaces';
 import type { FactionDataReturn } from '@/models/factionInterfaces';
 import type { ClassDataReturn } from '@/models/classInterfaces';
 import type { RaceDataReturn } from '@/models/raceInterfaces';
@@ -48,6 +48,8 @@ export default function useCampaignDetail() {
   const [campaign, setCampaign] = useState<CampaignListReturn | null>(null);
   const [counts, setCounts] = useState<CampaignCountsReturn>(EMPTY_COUNTS);
   const [areas, setAreas] = useState<AreaWithDetailsReturn[]>([]);
+  // Null for campaigns whose world map was never charted
+  const [worldChart, setWorldChart] = useState<WorldChart | null>(null);
   const [factions, setFactions] = useState<FactionDataReturn[]>([]);
   const [classes, setClasses] = useState<ClassDataReturn[]>([]);
   const [races, setRaces] = useState<RaceDataReturn[]>([]);
@@ -107,9 +109,13 @@ export default function useCampaignDetail() {
     try {
       switch (targetTab) {
         case CampaignTabEnum.MAP: {
-          const [err, data] = await worldApi.getAreas(campaignId);
+          const [[err, data], [chartErr, chart]] = await Promise.all([
+            worldApi.getAreas(campaignId),
+            worldApi.getChart(campaignId),
+          ]);
           const loadedAreas = !err && data ? data : [];
           setAreas(loadedAreas);
+          setWorldChart(!chartErr ? chart : null);
           // Auto-select first area if available
           setSelectedNode((current) => current ?? (loadedAreas.length > 0 ? { type: 'area', data: loadedAreas[0] } : null));
           break;
@@ -249,6 +255,7 @@ export default function useCampaignDetail() {
   return {
     campaign,
     areas,
+    worldChart,
     factions,
     classes,
     races,

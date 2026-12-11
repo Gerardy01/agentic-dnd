@@ -18,6 +18,7 @@ import {
 
 // utils
 import { NpcRelationshipLevelEnum, NpcStatusEnum, TurnEventTypeEnum } from '@/utils/enums';
+import { NotValid } from '@/utils/exceptions';
 import { pointKey } from '@/utils/poiMap';
 
 export function createNpcTools(dependencies: AgentToolDependencies): AgentTool[] {
@@ -98,7 +99,7 @@ export function createNpcTools(dependencies: AgentToolDependencies): AgentTool[]
     defineTool({
       name: 'create_npc',
       description: 'Invent a new NPC and put them in a place. Only when no existing NPC fits the role.',
-      scopes: TURN_ONLY,
+      scopes: OPENING_AND_TURN,
       parameters: z.object({
         name: textParam('Full name'),
         raceId: idParam('Race id from get_race_list').optional(),
@@ -169,14 +170,34 @@ export function createNpcTools(dependencies: AgentToolDependencies): AgentTool[]
 
     defineTool({
       name: 'update_npc_status',
-      description: 'Mark an NPC as dead, unconscious, missing, or alive again.',
+      description:
+        'Change an NPC after a fight or a blow: their hit points (only NPCs with a combat profile have them; the scene shows "HP x/y") and/or their status (dead, unconscious, missing, or alive again). At 0 HP decide whether they are unconscious or dead and set the status too.',
       scopes: TURN_ONLY,
-      parameters: z.object({ npcId: idParam('NPC id'), status: z.nativeEnum(NpcStatusEnum) }),
-      execute: async ({ npcId, status }, context) => {
-        await npcService.setStatus(npcId, context.campaignId, status);
+      parameters: z.object({
+        npcId: idParam('NPC id'),
+        status: z.nativeEnum(NpcStatusEnum).optional(),
+        hpChange: z.coerce.number().int().optional().describe('Negative for damage, positive for healing'),
+        hp: z.coerce.number().int().min(0).optional().describe('Set the hit points to this value instead'),
+      }),
+      execute: async ({ npcId, status, hpChange, hp }, context) => {
+        if (!status && hpChange === undefined && hp === undefined) throw new NotValid('Give a status, hpChange or hp');
+        if (hpChange !== undefined && hp !== undefined) throw new NotValid('Give hpChange or hp, not both');
+
+        const result = await sequelize.transaction(async (transaction) => {
+          const hitPoints =
+            hpChange !== undefined || hp !== undefined
+              ? await npcService.changeCombatHp(npcId, context.campaignId, { hp, amount: hpChange }, transaction)
+              : null;
+          if (status) await npcService.setStatus(npcId, context.campaignId, status, transaction);
+          return hitPoints;
+        });
         context.markSceneChanged();
 
-        return { status };
+        return {
+          ...(status ? { status } : {}),
+          ...(result ?? {}),
+          ...(result?.hp === 0 && !status ? { next: 'They are at 0 HP: set their status to unconscious or dead.' } : {}),
+        };
       },
     }),
   ];
