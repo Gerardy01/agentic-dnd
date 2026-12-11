@@ -20,6 +20,7 @@ import { SpellbookService } from '@/services/spellbook.service';
 import { CharacterStateService } from '@/services/characterState.service';
 import { ConversationService } from '@/services/conversation.service';
 import { ChapterService } from '@/services/chapter.service';
+import { LoreService } from '@/services/lore.service';
 import { ItemGrantService } from '@/services/itemGrant.service';
 import { PlayerActionService } from '@/services/playerAction.service';
 import { SkillCheckService } from '@/services/skillCheck.service';
@@ -125,12 +126,14 @@ export const characterStateService = new CharacterStateService(
   characterStatModifierRepository,
   characterEffectModifierRepository,
   characterConditionRepository,
-  inventoryRepository
+  inventoryRepository,
+  classRepository
 );
 export const equipmentService = new EquipmentService(inventoryRepository, characterStatModifierRepository);
 export const spellbookService = new SpellbookService(characterSpellcastingRepository, characterSpellRepository);
 export const conversationService = new ConversationService(conversationRepository);
-export const chapterService = new ChapterService(chapterRepository);
+export const chapterService = new ChapterService(chapterRepository, aiProvider);
+export const loreService = new LoreService(loreRepository, aiProvider);
 export const itemGrantService = new ItemGrantService(itemGrantRepository);
 export const playerActionService = new PlayerActionService(playerActionRepository);
 export const skillCheckService = new SkillCheckService(skillCheckRepository);

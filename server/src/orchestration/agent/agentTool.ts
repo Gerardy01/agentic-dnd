@@ -18,12 +18,22 @@ export type OpeningResult = {
   chapterSummary: string;
 };
 
-export type CreationKind = 'npc' | 'monster' | 'item' | 'quest' | 'faction' | 'spell' | 'lore';
+/** Asked for with end_chapter; the chapter closes after the turn is saved */
+export type ChapterEndRequest = {
+  nextChapterTitle: string;
+  reason: string;
+};
+
+export type CreationKind = 'npc' | 'monster' | 'item' | 'quest' | 'faction' | 'spell' | 'lore' | 'area' | 'poi';
+
+/** The campaign's style, for tools that generate content with the model */
+export type CampaignSetting = { themePrompt: string; language: string };
 
 // How many new things one run may invent, so a confused model cannot flood the campaign
 const CREATION_LIMITS: Record<AgentScopeEnum, Record<CreationKind, number>> = {
-  [AgentScopeEnum.OPENING]: { npc: 4, monster: 4, item: 8, quest: 2, faction: 0, spell: 0, lore: 0 },
-  [AgentScopeEnum.TURN]: { npc: 3, monster: 3, item: 5, quest: 2, faction: 1, spell: 2, lore: 3 },
+  [AgentScopeEnum.OPENING]: { npc: 4, monster: 4, item: 8, quest: 2, faction: 0, spell: 0, lore: 0, area: 0, poi: 0 },
+  // A new place costs two slow model calls to draw, so one per turn
+  [AgentScopeEnum.TURN]: { npc: 3, monster: 3, item: 5, quest: 2, faction: 1, spell: 2, lore: 3, area: 1, poi: 1 },
 };
 
 /**
@@ -35,6 +45,14 @@ export class AgentToolContext {
   openingResult: OpeningResult | null = null;
   /** Saved with the turn, so a check never exists without the words that asked for it */
   requestedCheck: RequestedCheck | null = null;
+  chapterEnd: ChapterEndRequest | null = null;
+  /** Set by the turn before the agent runs */
+  setting: CampaignSetting | null = null;
+  /**
+   * Tools whose full definition the model has, when the run defers tools (see toolSearch.ts).
+   * Null: every tool is offered in full.
+   */
+  loadedToolNames: Set<string> | null = null;
   private readonly creationCounts = new Map<CreationKind, number>();
 
   constructor(
@@ -69,6 +87,10 @@ export interface AgentTool {
   /** Tells the model when to use the tool */
   description: string;
   scopes: AgentScopeEnum[];
+  /** Offered in full from the start of a turn; the other tools are loaded with tool_search */
+  alwaysLoad?: boolean;
+  /** Extra words tool_search should find it by */
+  searchHint?: string;
   parameters: z.ZodTypeAny;
   execute(args: unknown, context: AgentToolContext): Promise<unknown>;
 }

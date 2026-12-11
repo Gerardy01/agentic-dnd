@@ -7,7 +7,9 @@ import useCampaignPlay from '@/hooks/play/useCampaignPlay';
 
 // components
 import PageLoading from '@/components/global/PageLoading';
+import ChapterJournalDrawer from '@/components/play/chapter/ChapterJournalDrawer';
 import CharacterDrawer from '@/components/play/character/CharacterDrawer';
+import QuestLogDrawer from '@/components/play/quest/QuestLogDrawer';
 import ItemGrantModal from '@/components/play/ItemGrantModal';
 import PlayChatPanel from '@/components/play/PlayChatPanel';
 import PlayHeaderBar from '@/components/play/PlayHeaderBar';
@@ -38,6 +40,9 @@ export default function CampaignPlay(): React.JSX.Element {
     handleRollCheck,
     isMapOpen,
     isCharacterOpen,
+    isJournalOpen,
+    isQuestLogOpen,
+    turnActivity,
     isAnswering,
     pendingGrantIds,
     openGrant,
@@ -46,6 +51,9 @@ export default function CampaignPlay(): React.JSX.Element {
     handleBackToCampaign,
     handleToggleMap,
     handleToggleCharacter,
+    handleToggleJournal,
+    handleToggleQuestLog,
+    handleReviewQuestFromLog,
     handleCharacterChanged,
     handleOpeningReady,
     handleSendMessage,
@@ -84,6 +92,8 @@ export default function CampaignPlay(): React.JSX.Element {
         state={playState}
         onBack={handleBackToCampaign}
         onOpenCharacter={handleToggleCharacter}
+        onOpenJournal={handleToggleJournal}
+        onOpenQuests={handleToggleQuestLog}
       />
 
       <Button className="play-map-toggle" icon={<CompassOutlined />} onClick={handleToggleMap}>
@@ -93,6 +103,7 @@ export default function CampaignPlay(): React.JSX.Element {
       <div className="play-layout">
         <PlayChatPanel
           chapter={playState.chapter}
+          turnActivity={turnActivity}
           currencyName={playState.currencyName}
           messages={messages}
           actions={actions}
@@ -133,6 +144,13 @@ export default function CampaignPlay(): React.JSX.Element {
         onClose={handleToggleCharacter}
         onChanged={handleCharacterChanged}
       />
+      <QuestLogDrawer
+        campaignId={campaignId}
+        isOpen={isQuestLogOpen}
+        onClose={handleToggleQuestLog}
+        onReviewQuest={handleReviewQuestFromLog}
+      />
+      <ChapterJournalDrawer campaignId={campaignId} isOpen={isJournalOpen} onClose={handleToggleJournal} />
       <SceneTokenDrawer
         isOpen={isTokenPanelOpen}
         tokens={selectedTokens}

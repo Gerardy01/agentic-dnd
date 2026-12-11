@@ -1,9 +1,11 @@
+import { AbilityKey } from '@/constants/dndRules';
 import { CheckCardReturn } from '@/interfaces/ICheck';
 import { ClassFeature, LevelValueProgression, ResourceMaxPerLevel, ResourceRecovery } from '@/interfaces/IClass';
 import { RaceTrait } from '@/interfaces/IRace';
 import { ArmorProperties, StatBonus, WeaponProperties } from '@/interfaces/IItem';
 import { SpellSlot } from '@/interfaces/ICharacter';
 import { SpellAttackProperties, SpellSaveProperties, SpellSchool } from '@/interfaces/ISpell';
+import { TurnActivity } from '@/utils/turnActivity';
 import {
   ConditionEnum,
   ConversationRoleEnum,
@@ -223,6 +225,8 @@ export type CharacterSheetReturn = {
   skills: { name: string; proficient: boolean }[];
   /** The worn armor hampers Stealth checks */
   hasStealthDisadvantage: boolean;
+  /** From the class; empty for classes made before saving throws existed */
+  savingThrowProficiencies: AbilityKey[];
   languages: string[];
   features: { name: string; description: string | null; source: string; sourceName: string | null; level: number | null }[];
   statModifiers: StatModifierReturn[];
@@ -410,6 +414,8 @@ export type PlayStateReturn = {
   location: { poiId: number; poiName: string; areaPath: string[] } | null;
   activeStartProcessId: string | null;
   turnInProgress: boolean;
+  /** What a long turn is busy with, e.g. drawing a new place */
+  turnActivity: TurnActivity | null;
   currencyName: string;
   character: CharacterSheetReturn;
 };
@@ -437,13 +443,6 @@ export type CreateConversationRecord = {
   content: string;
   turn_number: number;
   metadata: ConversationMetadata | null;
-};
-
-export type CreateChapterRecord = {
-  campaign_id: number;
-  chapter_number: number;
-  title: string;
-  narrative_summary: string | null;
 };
 
 export type CreateStatModifierRecord = {

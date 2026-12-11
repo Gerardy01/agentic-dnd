@@ -560,12 +560,12 @@ export class CharacterService implements ICharacterService {
   }
 
   /**
-   * Known casters read their class progression.
-   * Prepared casters prepare (level + preparedLevelBonus% of the spellcasting modifier), at least 1.
+   * Known casters read their class progression; prepared casters prepare (level + preparedLevelBonus% of the
+   * spellcasting modifier). Either way at least 1, since every caster has slots to use.
    */
   private maxLeveledSpells(properties: SpellcastingProperties, stat: AbilityScores, level: number): number {
     if (properties.preparationType !== SpellPreparationTypeEnum.PREPARED) {
-      return this.progressionValueAt(properties.maxSpellKnown, level);
+      return Math.max(1, this.progressionValueAt(properties.maxSpellKnown, level));
     }
 
     const spellcastingModifier = this.abilityModifier(stat[properties.spellcastingAbility]);

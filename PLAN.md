@@ -1,7 +1,7 @@
 # Play Page — Implementation Plan
 
-Status (2026-12-05): **Phases 1–3 completed, Phases 4–5 not started** (the character menu of Phase 5 is built, §7a);
-**ability checks Phase A built** (§9). Everything still to do is collected in **§10 Pending tasks** at the bottom.
+Status (2026-12-09): **Phases 1–4 completed, Phase 5 partly built**: character menu (§7a), quest log and new places (§9b);
+**ability checks and saving throws built** (§9, Phases A and B); **chapters & memory built** (§9a). Everything still to do is collected in **§10 Pending tasks** at the bottom.
 Progress, known gaps and differences are in §7; decisions in §8. §1–§6 are the design as approved, so where they disagree with §7, §7 describes the code.
 Builds on `PRD.md`, `RAW.md` and `TDD.md` §3/§5/§7.
 
@@ -368,8 +368,8 @@ disabled while a turn runs.
 | 1. **Foundations** | Provider tool calling, agent engine + tool registry, missing repositories/services, migrations in §4 (incl. `character_conditions`, `player_actions`), monster service | ✅ Completed |
 | 2. **Opening + play page without turns** | Opening tools (**O**), `start` + SSE, `state`, `scene`, `conversations`; play page shows progress → map with tokens → opening narration | ✅ Completed (gaps in §7.2) |
 | 3. **Turn loop** | `POST /turn`, remaining Phase-3 tools, events, chat UI, item grant + quest offer modals, chapter summary, modifier TTL | ✅ Completed (gaps in §7.2) |
-| 4. **Chapters & memory** | `end_chapter`, embeddings (`embed()`), `recall_past_events`, `get_related_lore` | ⬜ Not started |
-| 5. **Character panels & extras** | ~~Sheet/inventory/equipment/spells/features/resources panels, equip → modifiers~~ (done, §7a); quest log panel, companions, `create_area`/`create_poi`, turn streaming over SSE | ⬜ Not started |
+| 4. **Chapters & memory** | `end_chapter`, embeddings (`embed()`), `recall_past_events`, `get_related_lore` | ✅ Completed 2026-12-08 (§9a) |
+| 5. **Character panels & extras** | ~~Sheet/inventory/equipment/spells/features/resources panels, equip → modifiers~~ (done, §7a); ~~quest log panel~~, ~~`create_area`/`create_poi`~~ (done, §9b); companions, turn streaming over SSE | 🟨 Partly built |
 
 ### 7.1 How "completed" was verified
 
@@ -445,6 +445,12 @@ A **Character** button in the play header opens a drawer with four tabs. Everyth
   DM reads them in the next turn ("equipped Chain Mail"). The turn context also marks equipped items and lists
   prepared spells and slots.
 
+**Starting slots (changed 2026-12-07)** — every caster starts at level 1 with two 1st-level slots (pact magic one),
+as in the 2024 rules and as the generated classes describe Spellcasting. Half and third casters used to start
+with none (2014 rule), which left them at "Prepared 0/0". Known casters with slots know at least 1 spell. Existing
+half/third casters are not repaired (no backfill, by decision). The class prompt puts Spellcasting at level 1 for
+every caster.
+
 **Spell slots** — the DM spends them with `use_spell_slot { level, spellId? }` (the spell must be prepared and at
 or below the slot level; cantrips need none; no slot left → refused) and returns them with
 `restore_spell_slots { level?, amount? }` (no level = long rest, all slots). Both show as chips in the chat and
@@ -473,10 +479,11 @@ in the Spellbook tab.
 | 7 | Spellbook "active spells" | The prepared spells; prepared casters toggle them (§7a) |
 | 8 | Armor AC | Armor `ac` + DEX modifier, item bonuses on top, no D&D category caps (§7a) |
 | 9 | Ability checks | DM asks with `request_check`, the player clicks Roll, the server rolls; DC shown after the roll; outcome tiers from the margin (§9) |
+| 10 | Chapters | The DM ends them with `end_chapter`; only a soft reminder after 40 turns, never a forced end. Recap divider + Chapters journal; vector search over chapters and lore (§9a) |
 
 ---
 
-## 9. Ability checks & dice (Phase A built 2026-12-05, Phase B pending)
+## 9. Ability checks & dice (Phase A built 2026-12-05, Phase B built 2026-12-07)
 
 ### 9.1 How it plays
 
@@ -500,7 +507,7 @@ One check per turn. Each check costs one extra DM call (and one chapter-summary 
 |---|---|---|
 | Skill check | Perception, Athletics, History | From the character's skills |
 | Ability check | Raw Strength to force a door | Never |
-| Saving throw | Dexterity save against a trap | **Phase B** — classes have no save proficiencies yet |
+| Saving throw | Dexterity save against a trap | **Phase B** (built, §9.7) |
 
 **Advantage / disadvantage** is about circumstances, not the result: roll **two** d20s and keep the higher
 (advantage) or the lower (disadvantage). Help from an ally, a good tool or a clever plan gives advantage;
@@ -570,7 +577,7 @@ Strings in `en.json` under `campaignPlay.check.*` (outcome labels, kinds, advant
 | Phase | Scope |
 |---|---|
 | **A** | Skill + raw ability checks, advantage/disadvantage, outcomes, roll endpoint, check card, passive Perception |
-| **B** | Saving throws: `saving_throws` on classes (migration + class generation prompt + backfill from class ability), `save` kind |
+| **B** | Saving throws: `saving_throws` on classes (migration + class generation prompt), `save` kind. Backfill deferred |
 | Later | Contested checks (player vs NPC), group checks, "don't try" button, expertise, Inspiration/Bardic dice |
 
 ### 9.6 As built (Phase A) — where it differs from 9.1–9.4
@@ -586,6 +593,167 @@ Strings in `en.json` under `campaignPlay.check.*` (outcome labels, kinds, advant
 - The rules are pure functions in `utils/checkRules.ts`; the card needs no hook.
 - Verified with a scripted model. **Not yet tried with a real LLM** (does it ask at the right moments?).
 
+
+### 9.7 As built (Phase B, saving throws)
+
+- Migration 054 adds `classes.saving_throws` (JSONB, two ability keys). Class generation asks for exactly two
+  different abilities, one of dex/con/wis and one of str/int/cha, and rejects anything else. Classes made before
+  this have `null`: no save proficiencies (no backfill, by decision).
+- `request_check` takes `kind: "save"` with an ability. The bonus is the ability modifier plus proficiency if the
+  class has that save. Poisoned and frightened do not affect saves; exhaustion does from level 3; restrained gives
+  disadvantage on Dexterity saves. DM_TURN says when to ask for a save, which ability resists what, and to apply the
+  effect with its tools on a failure (a near_miss can be half).
+- The card reads "Dexterity saving throw"; the character sheet lists all six saves with the proficient ones marked;
+  the class views (campaign detail, character creation) show the class's saves when it has them.
+
+---
+
+## 9a. Chapters & memory (Phase 4, built 2026-12-08)
+
+### How it plays
+- The DM calls `end_chapter { nextChapterTitle, reason }` when an arc has truly ended (quest done or failed, threat
+  dealt with, new region, rest or time skip after a climax). Its reply closes the chapter and hints at what is next;
+  the player keeps playing straight into the next chapter.
+- The chat shows a divider after that reply: "End of chapter N · title", the recap, then "Chapter N+1 · new title".
+  The header line above the chat moves to the new chapter.
+- A **Chapters** button in the play header opens a journal drawer: every chapter, newest first, with its recap and
+  "Your choices". The current one is marked "Now playing" and shows the running chapter notes
+  (`campaign_game_state.chapter_summary`) until it ends (changed 2026-12-09 at the user's request; these notes are
+  written for the DM and may mention things the player has not learned). A closed chapter's DM summary is never sent.
+
+### Decisions (user, 2026-12-08)
+| # | Question | Decision |
+|---|---|---|
+| 1 | Who ends a chapter | The DM, plus a **soft** safety net. Nothing ends a chapter by turn count. From turn 40 of a chapter the context reminds the DM it *may* close it at a natural pause, and never to cut a scene, fight, conversation or danger short. |
+| 2 | What the player sees | Divider with recap in the chat + Chapters journal drawer |
+| 3 | Vector search | Chapters and lore |
+
+### Rules
+- `end_chapter` is refused in the first 5 turns of a chapter (`MIN_CHAPTER_TURNS`), when a roll was requested in the same
+  reply, or twice in one reply. `request_check` is refused after `end_chapter` in the same reply.
+- Closing runs after the narration and is saved **in the turn's transaction**, so the `chapter_ended` event is stored
+  with the turn that ended it:
+  1. `CLOSE_CHAPTER.md` (one `chatJSON` call) reads the running notes and every message of the chapter (newest 60k
+     characters) and returns `summary` (DM memory, secrets marked), `recap` (player-facing), `playerDecisions[]`
+     and `carryOver` (the next chapter's starting notes).
+  2. The summary is embedded (`narrative_summary_embedding`).
+  3. Related ids are collected **by code** from the turns' events: `moved` → POIs, `npc_met` → NPCs, quest offer/update
+     → quests, item grant/received → items (those events now carry `itemId`). Monsters and factions are not collected.
+  4. The chapter gets `end_turn_number`, `closed_at`, `recap`…; chapter N+1 opens with `start_turn_number = turn + 1`,
+     `prev/next_chapter_id` linked; `game_state.current_chapter_id` moves; `chapter_summary` is reset to `carryOver`.
+  - That turn skips the usual `UPDATE_CHAPTER_SUMMARY` call.
+- Failures never lose the turn: if the closing call fails, the chapter closes with the running notes as its summary and
+  no recap; if embedding fails, the chapter is found by text search only.
+
+### DM context and tools
+- Context: **"Story so far (earlier chapters)"**: the last 2 closed chapters' summaries in full (up to 3000
+  characters each), older ones as title and recap line. **"Current chapter"**: number, title, turn in the chapter,
+  the long-chapter reminder from turn 40, and the running notes.
+- `recall_past_events { query }`: closed chapters by embedding distance (pgvector `<=>`), top 3; falls back to word search.
+- `get_related_lore { query }`: lore by meaning, top 5. Lore without an embedding (all lore made before Phase 4, and new
+  lore from `create_lore`) is embedded the first time a campaign's lore is searched, so no backfill script is needed.
+  Falls back to word matching if embeddings fail.
+- DM_TURN.md has a "Chapters and memory" section.
+
+### Server pieces
+- Migration **055** `add-chapter-memory`: `chapters.recap`, `start_turn_number` (default 0, right for every existing chapter 1),
+  `end_turn_number`, `closed_at`, unique `(campaign_id, chapter_number)`; `lore.embedding vector(1536)`.
+- `aiProvider.embed(texts)`: `text-embedding-3-small` at 1536 dimensions, or `OPENAI_EMBEDDING_MODEL`.
+- `chapter.service` (closing, embed, related ids, close + open next, search), `lore.service` (search by meaning),
+  vector SQL in `chapter.repository` / `lore.repository` (the vector columns are not on the Sequelize models).
+- Tools in `orchestration/agent/tools/chapterTools.ts`; closing in `TurnOrchestration.prepareChapterClose`.
+- `GET /play/campaign/:campaignId/chapters` → `[{ number, title, recap, playerDecisions, startTurnNumber, endTurnNumber, isCurrent }]`.
+
+### Client pieces
+`PlayChapterDivider` (in `PlayMessage`), `chapter/ChapterJournalDrawer` + `hooks/play/chapter/useChapterJournal`,
+header button, `campaignPlay.chapters.*` strings.
+
+### Verified
+- Migration 055 up, down and up again on a copy of the database.
+- Scripted model on that copy (campaign 25):
+  - chapter close with summary, recap, embedding, links, carry-over and event
+  - `end_chapter` refused one turn in, and blocks a check in the same reply
+  - recall finds the closed chapter through pgvector; lore embedded on first search
+  - "Story so far" and the reminder appear only from turn 40
+  - fallback when the closing call fails
+- Headless Chrome: divider and journal render, no console errors.
+- **Not yet tried with a real model** (does it end chapters at good moments? are the summaries good?).
+
+---
+
+## 9b. Quest log and new places (Phase 5 extras, built 2026-12-09)
+
+### Decisions (user, 2026-12-09)
+| # | Question | Decision |
+|---|---|---|
+| 1 | What the quest log shows | **Basic log**, no migration: quests grouped by status with description, difficulty, who gave it and where it leads. No progress entries over time |
+| 2 | How a new place's map is drawn | **Inside the turn**: the reply waits for the map, so the player can walk straight in. At most 1 new area and 1 new POI per turn |
+
+### Quest log
+- **Quests** button in the play header → drawer "Quest log", fetched fresh every time it opens.
+- Groups in order: Active (`in_progress`, bronze border), Waiting for your answer (`offered`, with **Review offer**,
+  which closes the log and opens the offer window), Completed, Failed, Declined. `open` quests (the DM's plans) are never sent.
+- `GET /quest/campaign/:campaignId` now returns, per quest, `giverName`, `locationName`, `locationAreaName` (resolved
+  server side), sorted by that group order, newest first inside a group. Still no `gmInstruction`.
+- Files: `components/play/quest/QuestLogDrawer.tsx`, `hooks/play/quest/useQuestLog.ts`, `campaignPlay.quests.*` strings.
+
+### New places in play: `create_area` / `create_poi` (turn only)
+- `create_area { parentAreaId?, levelType, name, description, location, overview?, lore? }`: no model call. Depth and
+  path come from the parent; refused if an area of the same name exists (case-insensitive) or the parent is unknown.
+- `create_poi { areaId, name, type, description, location, overview?, lore? }`: the DM writes the details; the server
+  draws the map with the generation prompts (`GENERATE_POI_ASCII.md` then `GENERATE_POI_TILE_DISPLAY.md`, via the new
+  `worldService.drawPOIMap`, which reuses the generation code). A failed tile display falls back to defaults; a failed
+  map call fails the tool and the DM carries on without the place. Refused for a duplicate POI name anywhere in the campaign.
+- Both save their optional lore (`source_type` area / poi), emit `place_added` (chips "New area: …" / "New place: …")
+  and mark the scene changed, so "Where you are" updates. The DM then uses `move_player` as usual.
+- Creation limits: `area: 1`, `poi: 1` per turn, `0` in the opening.
+- DM_TURN.md: create a place only when the player heads somewhere that truly does not exist; check `get_poi_list`
+  first; `create_area` first when no area fits.
+- **Waiting line**: while `create_poi` draws, an in-memory `turnActivity` (`utils/turnActivity.ts`) holds
+  `{ kind: 'drawing_place', name }`; `GET /state` returns it as `turnActivity`. The client polls `/state` every 3 s while
+  its own turn runs (and already polls when waiting on another tab's turn) and shows
+  "The Dungeon Master is drawing a new place: …" instead of "thinking". Cleared when the tool or the turn ends.
+
+### Verified
+- Scripted model on a copy of the database (campaign 25):
+  - area under a parent (depth, path, lore) and a POI with a drawn map, its lore and the player moved in
+  - refusals: second area or POI in one turn, unknown area, duplicate name
+  - the activity is set during drawing and cleared after
+  - quest log order and names; `open` quests hidden
+- Headless Chrome: the new place's map and chips, the quest log, Review offer → offer window, the drawing line
+  (turn request held open in the browser). No console errors.
+- **Not yet tried with a real model**: whether it creates places at sensible moments, and how long drawing takes.
+
+---
+
+## 9c. Tool search (built 2026-12-09)
+
+Why: a turn offered ~56 tools in full. In a real turn log (`campaign-24-turn-4`) the tool definitions were 34k of the
+prompt's 58k characters, while 3 real turns used only 8 different tools. Many tools hurt the model's accuracy.
+
+How it works (after Claude Code's ToolSearchTool):
+- Turns start with **12 always-loaded tools** (`ALWAYS_LOADED` in `orchestration/agent/tools/index.ts`): `request_check`,
+  `move_player`, `set_player_position`, `place_npc`, `get_npc_detail`, `update_npc_relationship`, `update_npc_memory`,
+  `set_time_and_weather`, `offer_items`, `change_hp`, `add_condition`, `use_spell_slot`, plus `tool_search`.
+- A "## Your tools" system message the engine inserts after the instructions lists the loaded tools ("call them directly")
+  and **names** the others ("not loaded yet"). Added 2026-12-09: both searches in the first real logs asked for tools
+  that were already loaded. A search that finds a loaded tool now answers `alreadyLoaded` and says not to search for it.
+- `tool_search { query, max_results? }` (default 5, max 10) loads tools; they are offered in full from the next round on
+  (the offered list is rebuilt every round). Queries: words ("heal damage"), `select:a,b` for exact names, `+word`
+  for a required word. Scoring: name part 10, name part prefix 6, search hint 4, description word 2
+  (`orchestration/agent/toolSearch.ts`, pure functions). `SEARCH_HINTS` in the tools index add words a name lacks
+  (`change_hp`: "damage heal…").
+- A deferred tool called **by name without searching** still runs (arguments are validated as usual) and is loaded from then on,
+  so a retry has its schema. DM_TURN.md tells the DM to load tools with `tool_search`.
+- The loaded set lives on `AgentToolContext.loadedToolNames` for one run; the next turn starts again from the 12.
+- The **opening is unchanged**: it gets every opening tool (`deferTools` off), since it is a one-off setup run.
+- Agent logs list only the tools offered at the end of the run.
+
+Verified (no database needed): all 12 names exist; 14 realistic DM queries each find the right tool in the top 3;
+the engine offers 13 tools in round 1, loads searched and directly called tools for later rounds, places the name list
+before the conversation, and leaves the opening untouched. Tool definitions per request: **27.7k → 8.4k characters (−70%)**.
+**Not yet tried with a real model**: does it search when it should, or call deferred tools blindly?
+
 ---
 
 ## 10. Pending tasks
@@ -593,23 +761,31 @@ Strings in `en.json` under `campaignPlay.check.*` (outcome labels, kinds, advant
 Tick them off here as they are built.
 
 ### Ability checks (§9)
-- [ ] **Phase B — saving throws:** `saving_throws` on classes (migration, class generation prompt, backfill), `save` check kind
+- [x] **Phase B — saving throws:** `saving_throws` on classes (migration 054, class generation prompt), `save` check kind (§9.7)
+- [ ] Backfill `saving_throws` for classes made before migration 054 (they have none, so no save proficiency)
+- [ ] Saves that fail without rolling (paralyzed, stunned, petrified, unconscious on Str/Dex) are only a DM instruction, not enforced
 - [ ] Contested checks (player vs NPC), group checks
 - [ ] Expertise, Inspiration, Bardic Inspiration dice
 - [ ] A way to give up on a requested check instead of rolling
 - [ ] Try with a real model and tune when the DM asks for a roll
 
-### Phase 4 — chapters & memory
-- [ ] `end_chapter` (title, summary, decisions, related ids; open the next chapter)
-- [ ] Embeddings (`embed()` on the provider)
-- [ ] `recall_past_events`
-- [ ] `get_related_lore`
+### Phase 4 — chapters & memory (§9a)
+- [x] `end_chapter` (title, summary, decisions, related ids; open the next chapter)
+- [x] Embeddings (`embed()` on the provider)
+- [x] `recall_past_events`
+- [x] `get_related_lore`
+- [ ] Try with a real model: when it ends chapters, quality of summary / recap / carry-over, use of recall and lore
+- [ ] Related monsters and factions are not collected (no events carry their ids)
+- [ ] The player cannot ask to end a chapter (DM only, by decision); revisit if wanted
 
 ### Phase 5 — extras
 - [x] Sheet / inventory / equipment / spells / features / resources panels, equip → modifiers (§7a)
-- [ ] Quest log panel
+- [x] Quest log panel (basic, §9b)
+- [ ] Quest progress entries written by the DM (deferred by decision; needs a migration)
 - [ ] Companions (`recruit_companion` / `dismiss_companion`, max 3, needs a combat profile)
-- [ ] `create_area` / `create_poi`
+- [x] `create_area` / `create_poi` (§9b)
+- [ ] Try `create_poi` with a real model: when it is used, and how long the map takes (the turn waits; the 5-minute turn lock must not run out)
+- [ ] New areas have no factions; `create_area` could take faction ids
 - [ ] Turn streaming over SSE
 
 ### Gaps in what is built (§7.2)
@@ -625,6 +801,13 @@ Tick them off here as they are built.
 - [ ] Play page has no theme toggle (it lived in the sidebar)
 - [ ] Places have no coordinates, so directions between them are only the generated location text. A drawn area
       map with real bearings ("the docks lie north-east") needs positions for areas and POIs (generation + migration)
+
+- [ ] Backfill starting slots for half/third casters made before 2026-12-07 (they still have 0 slots and 0 spells)
+- [ ] Levelling up: nothing raises a character's level yet, so slots, spell limits, proficiency and features stay at
+      their level 1 values (needs XP or milestones, HP gain, new slots/spells, feature unlocks)
+
+### Tool search (§9c)
+- [ ] Try with a real model; tune `ALWAYS_LOADED` and `SEARCH_HINTS` from the agent logs (which tools get searched every turn → load them always)
 
 ### Not planned yet
 - [ ] Combat mode (narrative mode only today), including monster movement

@@ -53,6 +53,10 @@ interface UseCampaignPlayReturn {
   handleRollCheck: () => Promise<void>;
   isMapOpen: boolean;
   isCharacterOpen: boolean;
+  isJournalOpen: boolean;
+  isQuestLogOpen: boolean;
+  /** What the running turn is busy with, when it takes long */
+  turnActivity: PlayState['turnActivity'];
   isAnswering: boolean;
   pendingGrantIds: number[];
   openGrant: ItemGrant | null;
@@ -61,6 +65,9 @@ interface UseCampaignPlayReturn {
   handleBackToCampaign: () => void;
   handleToggleMap: () => void;
   handleToggleCharacter: () => void;
+  handleToggleJournal: () => void;
+  handleToggleQuestLog: () => void;
+  handleReviewQuestFromLog: (questId: number) => void;
   handleCharacterChanged: (action: PlayerAction) => void;
   handleOpeningReady: () => Promise<void>;
   handleSendMessage: (message: string) => Promise<boolean>;
@@ -109,6 +116,9 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [isMapOpen, setIsMapOpen] = useState<boolean>(false);
   const [isCharacterOpen, setIsCharacterOpen] = useState<boolean>(false);
+  const [isJournalOpen, setIsJournalOpen] = useState<boolean>(false);
+  const [isQuestLogOpen, setIsQuestLogOpen] = useState<boolean>(false);
+  const [turnActivity, setTurnActivity] = useState<PlayState['turnActivity']>(null);
   const [isAnswering, setIsAnswering] = useState<boolean>(false);
   const [isTokenPanelOpen, setIsTokenPanelOpen] = useState<boolean>(false);
   // Keys rather than tokens, so the panel follows the scene as it changes
@@ -229,6 +239,24 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
   }, [isWaitingForOtherTurn, refreshState, loadStory]);
 
   const isTurnRunning = isSending || isWaitingForOtherTurn;
+
+  // A long turn (drawing a new place) says what it is doing. Only the activity is read here:
+  // the full state is refreshed once the answer arrives.
+  useEffect(() => {
+    if (!isSending) return;
+
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      const [error, state] = await playApi.getState(campaignId);
+      if (!error && !cancelled) setTurnActivity(state.turnActivity);
+    }, TURN_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      setTurnActivity(null);
+    };
+  }, [isSending, campaignId]);
 
   const handleOpeningReady = useCallback(async (): Promise<void> => {
     await loadStory();
@@ -443,6 +471,19 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     setIsCharacterOpen((previous) => !previous);
   };
 
+  const handleToggleJournal = (): void => {
+    setIsJournalOpen((previous) => !previous);
+  };
+
+  const handleToggleQuestLog = (): void => {
+    setIsQuestLogOpen((previous) => !previous);
+  };
+
+  const handleReviewQuestFromLog = (questId: number): void => {
+    setIsQuestLogOpen(false);
+    handleReviewQuest(questId);
+  };
+
   const tokenKey = (token: SceneToken): string => `${token.type}-${token.id}`;
 
   const handleSelectTokens = (tokens: SceneToken[]): void => {
@@ -479,6 +520,9 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     handleRollCheck,
     isMapOpen,
     isCharacterOpen,
+    isJournalOpen,
+    isQuestLogOpen,
+    turnActivity: isWaitingForOtherTurn ? (playState?.turnActivity ?? null) : turnActivity,
     isAnswering,
     pendingGrantIds: grants.map((grant) => grant.id),
     openGrant,
@@ -487,6 +531,9 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     handleBackToCampaign,
     handleToggleMap,
     handleToggleCharacter,
+    handleToggleJournal,
+    handleToggleQuestLog,
+    handleReviewQuestFromLog,
     handleCharacterChanged,
     handleOpeningReady,
     handleSendMessage,

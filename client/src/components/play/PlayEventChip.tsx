@@ -80,6 +80,10 @@ export default function PlayEventChip({ event, currencyName, onReview }: Props):
         return event.level
           ? t('campaignPlay.events.slotsRestoredLevel', { level: event.level })
           : t('campaignPlay.events.slotsRestored');
+      case TurnEventTypeEnum.PLACE_ADDED:
+        return t(event.kind === 'area' ? 'campaignPlay.events.areaAdded' : 'campaignPlay.events.placeAdded', {
+          name: event.name,
+        });
       case TurnEventTypeEnum.TIME_CHANGED:
         return [event.time, event.weather].filter(Boolean).join(' · ');
       default:

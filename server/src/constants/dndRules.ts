@@ -99,14 +99,13 @@ export const STARTING_SKILL_PROFICIENCY_COUNT = 4;
 // ------------------------------------------
 
 /**
- * Level 1 spell slots by caster type (PHB multiclass spellcaster table).
- * Half and third casters gain their first slots at levels 2 and 3, so they start with cantrips only.
- * Pact magic gets a single 1st-level slot.
+ * Level 1 spell slots by caster type. Every caster casts from level 1 (as in the 2024 rules, and as generated
+ * classes describe their Spellcasting feature); pact magic gets a single 1st-level slot.
  */
 export const STARTING_SPELL_SLOTS: Record<SpellcastingType, number> = {
   full: 2,
-  half: 0,
-  third: 0,
+  half: 2,
+  third: 2,
   pact_magic: 1,
 };
 

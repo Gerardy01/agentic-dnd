@@ -68,6 +68,12 @@ function ClassDetail({ cls }: { cls: ClassDataReturn }): React.JSX.Element {
       <div style={styles.detailTitle}>{cls.name}</div>
       <p style={styles.detailText}>{cls.description ?? t('createCharacter.origin.noDetails')}</p>
       <div style={styles.detailLine}>{t('createCharacter.origin.hitDie', { die: cls.hitDie })}</div>
+      {cls.savingThrows.length > 0 && (
+        <div style={styles.detailLine}>
+          <span style={styles.detailLabel}>{t('createCharacter.origin.savingThrowsLabel')}</span>{' '}
+          {cls.savingThrows.map((ability) => t(`createCharacter.abilities.${ability}`)).join(', ')}
+        </div>
+      )}
       {cls.spellcastingProperties && (
         <div style={styles.detailLine}>
           <span style={styles.detailLabel}>{t('createCharacter.origin.spellcastingLabel')}</span>{' '}

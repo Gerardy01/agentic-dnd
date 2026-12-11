@@ -11,6 +11,7 @@ import { ICharacterStatModifierRepository } from '@/repositories/characterStatMo
 import { ICharacterEffectModifierRepository } from '@/repositories/characterEffectModifier.repository';
 import { ICharacterConditionRepository } from '@/repositories/characterCondition.repository';
 import { IInventoryRepository } from '@/repositories/inventory.repository';
+import { IClassRepository } from '@/repositories/class.repository';
 
 // constants
 import { ABILITY_KEYS } from '@/constants/dndRules';
@@ -72,20 +73,22 @@ export class CharacterStateService implements ICharacterStateService {
     private characterStatModifierRepository: ICharacterStatModifierRepository,
     private characterEffectModifierRepository: ICharacterEffectModifierRepository,
     private characterConditionRepository: ICharacterConditionRepository,
-    private inventoryRepository: IInventoryRepository
+    private inventoryRepository: IInventoryRepository,
+    private classRepository: IClassRepository
   ) {}
 
   /** The character with every modifier applied. */
   async getSheet(characterId: number, transaction?: Transaction): Promise<CharacterSheetReturn> {
     const character = await this.requireCharacter(characterId, transaction);
 
-    const [statModifiers, effectModifiers, conditions, resources, features, inventoryRows] = await Promise.all([
+    const [statModifiers, effectModifiers, conditions, resources, features, inventoryRows, characterClass] = await Promise.all([
       this.getStatModifiers(characterId),
       this.getEffectModifiers(characterId),
       this.getConditions(characterId),
       this.characterResourceRepository.findAllByCharacterId(characterId),
       this.characterFeatTraitRepository.findAllByCharacterId(characterId),
       this.inventoryRepository.findAllByCharacterIdWithItem(characterId, transaction),
+      character.class_id ? this.classRepository.findOneById(character.class_id, transaction) : null,
     ]);
 
     const armor = inventoryRows
@@ -108,6 +111,7 @@ export class CharacterStateService implements ICharacterStateService {
       proficientSkills: character.skills.filter((skill) => skill.proficient).map((skill) => skill.name),
       skills: character.skills.map((skill) => ({ name: skill.name, proficient: skill.proficient })),
       hasStealthDisadvantage: Boolean(armor?.armor_properties?.stealthDisadvantage),
+      savingThrowProficiencies: characterClass?.saving_throws ?? [],
       languages: character.languages ?? [],
       features: features.map((feature) => ({
         name: feature.name,

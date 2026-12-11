@@ -3,6 +3,12 @@ import { AIAgentMessage, AIToolChatResponse, AIToolCall, AIToolDefinition, IAIPr
 
 // agent
 import { AgentTool, AgentToolContext, toJsonSchema } from '@/orchestration/agent/agentTool';
+import {
+  DEFAULT_SEARCH_RESULTS,
+  MAX_SEARCH_RESULTS,
+  TOOL_SEARCH_NAME,
+  searchTools,
+} from '@/orchestration/agent/toolSearch';
 
 // utils
 import { LoggerService } from '@/services/loggerService';
@@ -16,6 +22,29 @@ export type AgentRunOptions = {
   context: AgentToolContext;
   maxRounds: number;
   onToolCall?: (toolName: string) => void;
+  /**
+   * Offer only the alwaysLoad tools in full, list the others by name, and let the model load them
+   * with tool_search. Keeps the prompt small; the opening leaves it off and gets every tool.
+   */
+  deferTools?: boolean;
+};
+
+const TOOL_SEARCH_DEFINITION: AIToolDefinition = {
+  name: TOOL_SEARCH_NAME,
+  description:
+    'Load a tool you do not have yet: one named under "Not loaded yet". Never use it for a tool you can already call. Search by what you want to do ("heal damage", "give money", "npc dies") or load exact names with "select:name_one,name_two". The tools found can be called from your next step on.',
+  parameters: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'Words describing what you need, or "select:" followed by comma-separated tool names. "+word" means the word must match.',
+      },
+      max_results: { type: 'integer', description: `How many tools to load, ${DEFAULT_SEARCH_RESULTS} by default, at most ${MAX_SEARCH_RESULTS}` },
+    },
+    required: ['query'],
+    additionalProperties: false,
+  },
 };
 
 export interface IAgentEngine {
@@ -35,10 +64,11 @@ export class AgentEngine implements IAgentEngine {
   async runUntilAnswer(options: AgentRunOptions): Promise<string> {
     const { messages, context, maxRounds } = options;
     const tools = this.toolsInScope(options.tools, context);
-    const definitions = this.toDefinitions(tools);
+    this.prepareDeferral(options, tools);
 
     for (let round = 1; round <= maxRounds; round++) {
-      const response = await this.aiProvider.chatWithTools(messages, definitions);
+      // Rebuilt every round: tool_search may have loaded more tools
+      const response = await this.aiProvider.chatWithTools(messages, this.offeredDefinitions(tools, context));
 
       if (response.toolCalls.length === 0) {
         if (response.content?.trim()) return response.content.trim();
@@ -49,7 +79,9 @@ export class AgentEngine implements IAgentEngine {
     }
 
     // Out of rounds (or an empty reply): ask for the story with tools switched off
-    const closing = await this.aiProvider.chatWithTools(messages, definitions, { toolChoice: 'none' });
+    const closing = await this.aiProvider.chatWithTools(messages, this.offeredDefinitions(tools, context), {
+      toolChoice: 'none',
+    });
     if (!closing.content?.trim()) {
       throw new Error('The model returned no narration');
     }
@@ -60,10 +92,12 @@ export class AgentEngine implements IAgentEngine {
   async runUntilDone(options: AgentRunOptions, isDone: () => boolean): Promise<void> {
     const { messages, context, maxRounds } = options;
     const tools = this.toolsInScope(options.tools, context);
-    const definitions = this.toDefinitions(tools);
+    this.prepareDeferral(options, tools);
 
     for (let round = 1; round <= maxRounds; round++) {
-      const response = await this.aiProvider.chatWithTools(messages, definitions, { toolChoice: 'required' });
+      const response = await this.aiProvider.chatWithTools(messages, this.offeredDefinitions(tools, context), {
+        toolChoice: 'required',
+      });
       await this.runToolCalls(response, tools, options);
 
       if (isDone()) return;
@@ -73,7 +107,77 @@ export class AgentEngine implements IAgentEngine {
   }
 
   describeTools(tools: AgentTool[], context: AgentToolContext): AIToolDefinition[] {
-    return this.toDefinitions(this.toolsInScope(tools, context));
+    return this.offeredDefinitions(this.toolsInScope(tools, context), context);
+  }
+
+  /** Starts the run with the alwaysLoad tools, and tells the model which others exist. */
+  private prepareDeferral(options: AgentRunOptions, tools: AgentTool[]): void {
+    const { context, messages } = options;
+    if (!options.deferTools) {
+      context.loadedToolNames = null;
+      return;
+    }
+
+    const ready = tools.filter((tool) => tool.alwaysLoad).map((tool) => tool.name);
+    context.loadedToolNames = new Set(ready);
+    const deferred = tools.filter((tool) => !tool.alwaysLoad).map((tool) => tool.name);
+    if (deferred.length === 0) return;
+
+    // After the other instructions, before the conversation
+    const firstConversationIndex = messages.findIndex((message) => message.role !== 'system');
+    messages.splice(firstConversationIndex === -1 ? messages.length : firstConversationIndex, 0, {
+      role: 'system',
+      content: [
+        '## Your tools',
+        `Already loaded, call them directly and never search for them: ${ready.sort().join(', ')}`,
+        `Not loaded yet, load the ones you need with ${TOOL_SEARCH_NAME} before calling them: ${deferred.sort().join(', ')}`,
+      ].join('\n'),
+    });
+  }
+
+  /** What the model is offered this round: everything, or the loaded tools plus tool_search */
+  private offeredDefinitions(tools: AgentTool[], context: AgentToolContext): AIToolDefinition[] {
+    const loaded = context.loadedToolNames;
+    if (!loaded) return this.toDefinitions(tools);
+
+    return [...this.toDefinitions(tools.filter((tool) => loaded.has(tool.name))), TOOL_SEARCH_DEFINITION];
+  }
+
+  /** Loads the tools a search finds, so their definitions are offered from the next round on. */
+  private runToolSearch(call: AIToolCall, tools: AgentTool[], context: AgentToolContext): { ok: boolean; data?: unknown; error?: string } {
+    let args: { query?: unknown; max_results?: unknown };
+    try {
+      args = JSON.parse(call.arguments || '{}');
+    } catch {
+      return { ok: false, error: 'The arguments are not valid JSON' };
+    }
+    if (typeof args.query !== 'string' || !args.query.trim()) return { ok: false, error: 'Give a query' };
+
+    const maxResults = typeof args.max_results === 'number' ? args.max_results : DEFAULT_SEARCH_RESULTS;
+    const found = searchTools(tools, args.query, maxResults);
+    const alreadyLoaded = found.filter((name) => context.loadedToolNames?.has(name));
+    const added = found.filter((name) => !alreadyLoaded.includes(name));
+    added.forEach((name) => context.loadedToolNames?.add(name));
+    this.logger.info(
+      `[campaign ${context.campaignId}] ${TOOL_SEARCH_NAME} "${args.query}" → loaded: ${added.join(', ') || 'nothing'}; already loaded: ${alreadyLoaded.join(', ') || 'none'}`
+    );
+
+    if (found.length === 0) {
+      return { ok: true, data: { loaded: [], note: 'No tool matches. Try other words, or pick a name from the list.' } };
+    }
+
+    return {
+      ok: true,
+      data: {
+        // Only the new ones are described: the model already has the definitions of the others
+        loaded: added.map((name) => ({ name, description: tools.find((tool) => tool.name === name)?.description })),
+        alreadyLoaded,
+        note:
+          added.length > 0
+            ? 'These tools are now available. Call them in your next step.'
+            : 'You already had these tools. Call them directly, and do not search for them again.',
+      },
+    };
   }
 
   private toolsInScope(tools: AgentTool[], context: AgentToolContext): AgentTool[] {
@@ -101,7 +205,10 @@ export class AgentEngine implements IAgentEngine {
 
     for (const call of toolCalls) {
       options.onToolCall?.(call.name);
-      const result = await this.runTool(call, tools, options.context);
+      const result =
+        call.name === TOOL_SEARCH_NAME && options.context.loadedToolNames
+          ? this.runToolSearch(call, tools, options.context)
+          : await this.runTool(call, tools, options.context);
       options.messages.push({
         role: 'tool',
         toolCallId: call.id,
@@ -118,6 +225,9 @@ export class AgentEngine implements IAgentEngine {
   ): Promise<{ ok: boolean; data?: unknown; error?: string }> {
     const tool = tools.find((candidate) => candidate.name === call.name);
     if (!tool) return { ok: false, error: `Unknown tool: ${call.name}` };
+    // Called by name without searching first: it runs all the same (arguments are still validated),
+    // and its definition is offered from now on so a retry has the schema
+    context.loadedToolNames?.add(tool.name);
 
     let rawArguments: unknown;
     try {

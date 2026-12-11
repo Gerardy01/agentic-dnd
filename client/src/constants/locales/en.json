@@ -283,6 +283,7 @@
       "emptyTitle": "No Classes Inscribed",
       "emptySubtitle": "This campaign does not currently feature any recorded classes.",
       "hitDie": "Hit Die",
+      "savingThrows": "Saves",
       "featuresCount": "Features",
       "resourcesCount": "Resources",
       "spellcaster": "Spellcaster",
@@ -511,6 +512,7 @@
       "noClasses": "This campaign has no classes yet.",
       "raceMeta": "Speed {{speed}} ft · {{traits}} traits",
       "hitDie": "Hit die d{{die}}",
+      "savingThrowsLabel": "Saving throws",
       "hoverHint": "Hover over a race or class to read its details.",
       "speedLabel": "Speed",
       "languagesLabel": "Languages",
@@ -649,10 +651,12 @@
       "send": "Send",
       "thinking": "The Dungeon Master is thinking…",
       "loadOlder": "Show earlier messages",
-      "loadOlderFailed": "Could not load earlier messages. Try again"
+      "loadOlderFailed": "Could not load earlier messages. Try again",
+      "drawingPlace": "The Dungeon Master is drawing a new place: {{name}}…"
     },
     "check": {
       "title": "{{name}} check",
+      "saveTitle": "{{name}} saving throw",
       "roll": "Roll d20",
       "rollTwo": "Roll 2d20",
       "continue": "Continue the story",
@@ -671,7 +675,8 @@
         "poisoned": "poisoned",
         "frightened": "frightened",
         "exhaustion": "exhaustion",
-        "armor": "your armor"
+        "armor": "your armor",
+        "restrained": "restrained"
       },
       "outcomes": {
         "critical_success": "Critical success",
@@ -783,7 +788,9 @@
       "spellCast": "Cast {{spell}}: level {{level}} slot ({{remaining}}/{{available}} left)",
       "slotUsed": "Level {{level}} spell slot used ({{remaining}}/{{available}} left)",
       "slotsRestored": "Spell slots restored",
-      "slotsRestoredLevel": "Level {{level}} spell slots restored"
+      "slotsRestoredLevel": "Level {{level}} spell slots restored",
+      "placeAdded": "New place: {{name}}",
+      "areaAdded": "New area: {{name}}"
     },
     "effects": {
       "immunities": "immune to {{effect}}",
@@ -861,6 +868,7 @@
         "abilities": "Ability scores",
         "base": "base {{value}}",
         "skills": "Skills",
+        "savingThrows": "Saving throws",
         "languages": "Languages",
         "status": "Conditions & modifiers",
         "persona": "Persona"
@@ -924,6 +932,35 @@
         "unprepare": "Unprepare",
         "range": "Range {{range}}",
         "save": "{{stat}} save"
+      }
+    },
+    "chapters": {
+      "open": "Chapters",
+      "title": "Chapters",
+      "current": "Now playing",
+      "inProgress": "Your story continues here.",
+      "untitled": "Untitled",
+      "noRecap": "No recap was written for this chapter.",
+      "decisions": "Your choices",
+      "ended": "End of chapter {{number}}",
+      "empty": "No chapters yet.",
+      "loadFailed": "Could not load the chapters. Close and try again."
+    },
+    "quests": {
+      "open": "Quests",
+      "title": "Quest log",
+      "empty": "No quests yet. Someone may need your help soon.",
+      "loadFailed": "Could not load the quests. Close and try again.",
+      "givenBy": "Given by {{name}}",
+      "leadsTo": "Leads to {{place}}",
+      "leadsToInArea": "Leads to {{place}}, {{area}}",
+      "review": "Review offer",
+      "groups": {
+        "in_progress": "Active",
+        "offered": "Waiting for your answer",
+        "complete": "Completed",
+        "failed": "Failed",
+        "declined": "Declined"
       }
     }
   }

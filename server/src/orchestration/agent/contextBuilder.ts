@@ -6,6 +6,7 @@ import { PlayPoiReturn, SceneLayout } from '@/services/scene.service';
 import { describeBond, shorten, toAsciiMap } from '@/orchestration/agent/tools/shared';
 
 // interfaces
+import { ChapterReturn } from '@/interfaces/IChapter';
 import { CharacterSheetReturn, ItemGrantReturn, NearbyPlace, PlayerActionReturn, Point, SpellbookDataReturn } from '@/interfaces/IPlay';
 import { NpcWithDetailsReturn } from '@/interfaces/INpc';
 import { QuestDataReturn } from '@/interfaces/IQuest';
@@ -13,7 +14,7 @@ import { WorldDataReturn } from '@/interfaces/IWorld';
 
 // utils
 import { breakDownCheck } from '@/utils/checkRules';
-import { PlayerActionTypeEnum, RollModeEnum } from '@/utils/enums';
+import { CheckKindEnum, PlayerActionTypeEnum, RollModeEnum } from '@/utils/enums';
 import { gridRef } from '@/utils/poiMap';
 
 // ==========================================
@@ -43,6 +44,10 @@ export type TurnContext = CampaignContext & {
   quests: QuestDataReturn[];
   pendingGrants: ItemGrantReturn[];
   actions: PlayerActionReturn[];
+  /** Every chapter, oldest first; the last one is the current chapter */
+  chapters: ChapterReturn[];
+  /** The number of the turn being played */
+  turnNumber: number;
 };
 
 const at = (position: Point | null): string =>
@@ -50,6 +55,13 @@ const at = (position: Point | null): string =>
 
 const section = (title: string, lines: (string | null | false)[]): string =>
   [`## ${title}`, ...lines.filter((line): line is string => Boolean(line))].join('\n');
+
+/** Closed chapters given in full; older ones only by title and recap */
+const FULL_SUMMARY_CHAPTERS = 2;
+const FULL_SUMMARY_LENGTH = 3000;
+const OLD_CHAPTER_LENGTH = 240;
+/** From here on the DM is reminded that it may close the chapter, never told to */
+export const LONG_CHAPTER_TURNS = 40;
 
 /** Enough of a nearby place's description to say which way it lies */
 const LOCATION_LENGTH = 160;
@@ -86,7 +98,7 @@ function describeCharacter({ character, raceName, className, spellbook }: Campai
     `HP ${character.hp}/${character.maxHp}, AC ${character.ac}, speed ${character.speed}, money ${character.balance}`,
     `Stats: ${stats}`,
     `Proficient skills: ${character.proficientSkills.join(', ') || 'none'}`,
-    `Passive Perception: ${10 + breakDownCheck({ skill: 'Perception', ability: 'wis', mode: RollModeEnum.NORMAL }, character).modifier}`,
+    `Passive Perception: ${10 + breakDownCheck({ kind: CheckKindEnum.SKILL, skill: 'Perception', ability: 'wis', mode: RollModeEnum.NORMAL }, character).modifier}`,
     `Features: ${character.features.map((feature) => feature.name).join(', ') || 'none'}`,
     character.resources.length > 0 &&
       `Resources: ${character.resources.map((entry) => `${entry.name} ${entry.current}/${entry.max}`).join(', ')}`,
@@ -147,6 +159,38 @@ function describeScene({ scene, state, character }: TurnContext): string {
     ...nearbyPois.map(
       (entry) => `- ${entry.name} [POI ${entry.id}]${entry.location ? `: ${shorten(entry.location, LOCATION_LENGTH)}` : ''}`
     ),
+  ]);
+}
+
+function describeStorySoFar(chapters: ChapterReturn[]): string | null {
+  const closed = chapters.filter((chapter) => chapter.closedAt !== null);
+  if (closed.length === 0) return null;
+
+  const fullFrom = closed.length - FULL_SUMMARY_CHAPTERS;
+  const lines = closed.map((chapter, index) => {
+    const heading = `Chapter ${chapter.number}: ${chapter.title ?? 'untitled'}`;
+    if (index >= fullFrom) return `${heading}\n${shorten(chapter.summary, FULL_SUMMARY_LENGTH) ?? ''}`;
+
+    return `${heading}: ${shorten(chapter.recap ?? chapter.summary, OLD_CHAPTER_LENGTH) ?? ''}`;
+  });
+
+  return section('Story so far (earlier chapters)', [
+    ...lines,
+    closed.length > FULL_SUMMARY_CHAPTERS ? 'Use recall_past_events for the details of older chapters.' : null,
+  ]);
+}
+
+function describeCurrentChapter({ chapters, state, turnNumber }: TurnContext): string {
+  const chapter = chapters.find((entry) => entry.id === state.currentChapterId);
+  if (!chapter) return section('Current chapter', ['Unknown']);
+
+  const turnsPlayed = turnNumber - chapter.startTurnNumber + 1;
+
+  return section('Current chapter', [
+    `Chapter ${chapter.number}: ${chapter.title ?? 'untitled'}. This is turn ${turnsPlayed} of the chapter.`,
+    turnsPlayed >= LONG_CHAPTER_TURNS &&
+      'This chapter has run long. Do not cut anything short: if the current scene, conversation or danger is still going, keep playing it. When the story reaches a natural pause (an arc resolved, a rest, a journey to a new region), consider calling end_chapter.',
+    `Notes so far:\n${state.chapterSummary ?? 'Nothing yet.'}`,
   ]);
 }
 
@@ -211,7 +255,8 @@ export function buildTurnContext(context: TurnContext): string {
     describeCampaign(context),
     section('Party', [`Party level: ${context.state.partyLevel}`]),
     describeCharacter(context),
-    section('Chapter notes so far', [context.state.chapterSummary ?? 'Nothing yet.']),
+    describeStorySoFar(context.chapters),
+    describeCurrentChapter(context),
     describeScene(context),
     activeQuests.length > 0 ? section('Quests', activeQuests) : null,
     context.pendingGrants.length > 0

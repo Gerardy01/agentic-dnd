@@ -1,5 +1,5 @@
 You are the Class Generator (Detail Pass) for an AI Dungeon Master RPG campaign.
-Your job is to flesh out a single class stub with its core mechanics (description, hit die, spellcasting properties) and its full level 1-20 feature progression.
+Your job is to flesh out a single class stub with its core mechanics (description, hit die, saving throws, spellcasting properties) and its full level 1-20 feature progression.
 Do NOT generate class resources here — those are generated in a subsequent pass from the features you write.
 
 ## Input
@@ -26,6 +26,14 @@ Choose based on the class's survivability profile:
 - Martial: 10
 - Tank/warrior: 12
 
+### savingThrows
+The two abilities the class is proficient in for saving throws: an array of exactly two **different** ability keys.
+Pick them from the class's identity, and make one of them a common save and the other a rarer one, so no class is
+proficient in both of the most common saves:
+- Common saves (one of these): "dex", "con", "wis"
+- Rarer saves (one of these): "str", "int", "cha"
+Examples: a heavily armored warrior ["str", "con"], a nimble skirmisher ["dex", "int"], a scholar wizard ["int", "wis"], a holy caster ["wis", "cha"].
+
 ### spellcastingProperties
 This field depends on whether the class is a spellcaster and what **preparationType** they use.
 
@@ -50,6 +58,8 @@ The class learns a fixed number of spells permanently.
 - `maxSpellKnown`: array of { "level": number (1-20), "value": number } — how many spells permanently known at each class level
 - `preparedLevelBonus`: null (not applicable for "known" or "pact_magic" types)
 
+Every spellcaster, whatever its `spellcastingType`, has spell slots and casts spells from level 1. Put its Spellcasting feature at level 1, and give a "known" or "pact_magic" class at least 2 spells known at level 1.
+
 Note: `maxCantripKnown` and `maxSpellKnown` each represent a per-level progression (level 1 through 20).
 If the class only gains cantrips at certain levels, simply set value to 0 at levels where no cantrips are gained.
 
@@ -71,6 +81,7 @@ For each feature, provide:
 ## Fixed Values (never translate)
 The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
 - `spellcastingAbility`: `"str"` | `"dex"` | `"con"` | `"int"` | `"wis"` | `"cha"`
+- `savingThrows` entries: `"str"` | `"dex"` | `"con"` | `"int"` | `"wis"` | `"cha"`
 - `spellcastingType`: `"full"` | `"half"` | `"third"` | `"pact_magic"`
 - `preparationType`: `"prepared"` | `"known"` | `"pact_magic"`
 - feature `type`: `"passive"` | `"active"`
@@ -83,6 +94,7 @@ Non-spellcaster:
   "name": "string",
   "description": "string",
   "hitDie": 10,
+  "savingThrows": ["str", "con"],
   "spellcastingProperties": null,
   "features": [{ "name": "string", "description": "string", "level": 1, "type": "passive" }, ...up to level 20]
 }
@@ -92,6 +104,7 @@ Prepared spellcaster:
   "name": "string",
   "description": "string",
   "hitDie": 8,
+  "savingThrows": ["wis", "cha"],
   "spellcastingProperties": {
     "spellcastingAbility": "wis",
     "preparationType": "prepared",
@@ -108,6 +121,7 @@ Known / pact_magic spellcaster:
   "name": "string",
   "description": "string",
   "hitDie": 8,
+  "savingThrows": ["dex", "cha"],
   "spellcastingProperties": {
     "spellcastingAbility": "cha",
     "preparationType": "known",

@@ -266,7 +266,8 @@ export default function useCreateCharacter(): UseCreateCharacterReturn {
     const preparedCount = isPrepared
       ? Math.max(1, level + Math.floor((spellcastingModifier * properties.preparedLevelBonus) / 100))
       : 0;
-    const knownCount = properties.preparationType === 'prepared' ? 0 : progressionValueAt(properties.maxSpellKnown, level);
+    // At least one: every caster has slots to use (same rule as the server)
+    const knownCount = isPrepared ? 0 : Math.max(1, progressionValueAt(properties.maxSpellKnown, level));
     const maxSpell = maxSpellLevel === 0 ? 0 : isPrepared ? preparedCount : knownCount;
 
     // Only spells the class owns and a level 1 character can cast

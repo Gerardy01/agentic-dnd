@@ -1,5 +1,5 @@
 import { Button, Tag } from 'antd';
-import { ArrowLeftOutlined, FireOutlined, HeartOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, BookOutlined, FireOutlined, FlagOutlined, HeartOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 
 // hooks
 import { useTranslation } from 'react-i18next';
@@ -15,9 +15,18 @@ interface Props {
   state: PlayState;
   onBack: () => void;
   onOpenCharacter: () => void;
+  onOpenJournal: () => void;
+  onOpenQuests: () => void;
 }
 
-export default function PlayHeaderBar({ campaignName, state, onBack, onOpenCharacter }: Props): React.JSX.Element {
+export default function PlayHeaderBar({
+  campaignName,
+  state,
+  onBack,
+  onOpenCharacter,
+  onOpenJournal,
+  onOpenQuests,
+}: Props): React.JSX.Element {
   const { t } = useTranslation();
   const { character, location } = state;
 
@@ -57,6 +66,12 @@ export default function PlayHeaderBar({ campaignName, state, onBack, onOpenChara
         ))}
         <Button size="small" icon={<UserOutlined />} onClick={onOpenCharacter}>
           {t('campaignPlay.character.open')}
+        </Button>
+        <Button size="small" icon={<FlagOutlined />} onClick={onOpenQuests}>
+          {t('campaignPlay.quests.open')}
+        </Button>
+        <Button size="small" icon={<BookOutlined />} onClick={onOpenJournal}>
+          {t('campaignPlay.chapters.open')}
         </Button>
       </div>
     </header>

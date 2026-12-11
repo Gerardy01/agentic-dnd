@@ -49,6 +49,11 @@ export type PlayerQuestReturn = {
   description: string | null;
   difficulty: string | null;
   status: string;
+  /** Who asked for it */
+  giverName: string | null;
+  /** Where it leads */
+  locationName: string | null;
+  locationAreaName: string | null;
 };
 
 // ==========================================

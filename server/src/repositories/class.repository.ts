@@ -13,6 +13,7 @@ export interface IClassRepository {
   findAllByCampaignIdWithResources(campaignId: number): Promise<Class[]>;
   findAllByIdsWithResources(classIds: number[], transaction?: Transaction): Promise<Class[]>;
   findOneByIdWithResources(classId: number, campaignId: number, transaction?: Transaction): Promise<Class | null>;
+  findOneById(classId: number, transaction?: Transaction): Promise<Class | null>;
 }
 
 export class ClassRepository implements IClassRepository {
@@ -56,5 +57,9 @@ export class ClassRepository implements IClassRepository {
       include: [{ model: ClassResource, as: 'resources' }],
       transaction: transaction ?? undefined,
     });
+  }
+
+  async findOneById(classId: number, transaction?: Transaction): Promise<Class | null> {
+    return await Class.findByPk(classId, { transaction: transaction ?? undefined });
   }
 }

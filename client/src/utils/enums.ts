@@ -141,9 +141,19 @@ export const TurnEventTypeEnum = {
   SPELL_SLOTS_RESTORED: 'spell_slots_restored',
   TIME_CHANGED: 'time_changed',
   CHECK_REQUESTED: 'check_requested',
+  CHAPTER_ENDED: 'chapter_ended',
+  PLACE_ADDED: 'place_added',
 } as const;
 
 export type TurnEventType = (typeof TurnEventTypeEnum)[keyof typeof TurnEventTypeEnum];
+
+export const CheckKindEnum = {
+  SKILL: 'skill',
+  ABILITY: 'ability',
+  SAVE: 'save',
+} as const;
+
+export type CheckKindType = (typeof CheckKindEnum)[keyof typeof CheckKindEnum];
 
 export const RollModeEnum = {
   NORMAL: 'normal',
@@ -175,4 +185,14 @@ export type OpeningStepType = (typeof OpeningStepEnum)[keyof typeof OpeningStepE
 
 export const QuestStatusEnum = {
   OFFERED: 'offered',
+  IN_PROGRESS: 'in_progress',
+  COMPLETE: 'complete',
+  FAILED: 'failed',
+  DECLINED: 'declined',
+} as const;
+
+export type QuestStatus = (typeof QuestStatusEnum)[keyof typeof QuestStatusEnum];
+
+export const TurnActivityKindEnum = {
+  DRAWING_PLACE: 'drawing_place',
 } as const;

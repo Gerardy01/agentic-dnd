@@ -7,6 +7,7 @@ import sequelize from '@/config/database';
 import { AIAgentMessage, IAIProvider } from '@/provider/aiProvider';
 
 // services
+import { IChapterService } from '@/services/chapter.service';
 import { ICharacterStateService } from '@/services/characterState.service';
 import { IConversationService } from '@/services/conversation.service';
 import { IGameStateService, PlayGameStateReturn } from '@/services/gameState.service';
@@ -25,13 +26,15 @@ import { buildTurnContext, TurnContext } from '@/orchestration/agent/contextBuil
 import { ICampaignContextOrchestration } from '@/orchestration/campaignContextOrchestration';
 
 // interfaces
+import { ChapterClosing, ChapterRelated, ChapterReturn } from '@/interfaces/IChapter';
 import { CheckCardReturn } from '@/interfaces/ICheck';
 import { PlayerActionReturn, TurnDTO, TurnResultReturn } from '@/interfaces/IPlay';
 
 // utils
 import { writeAgentLog } from '@/utils/agentLog';
+import { turnActivity } from '@/utils/turnActivity';
 import { describeCheckResult } from '@/utils/checkRules';
-import { AgentScopeEnum, GameStatusEnum, QuestStatusEnum, TurnEventTypeEnum } from '@/utils/enums';
+import { AgentScopeEnum, ConversationRoleEnum, GameStatusEnum, QuestStatusEnum, TurnEventTypeEnum } from '@/utils/enums';
 import { Conflict, NotValid, UpstreamFailure } from '@/utils/exceptions';
 import { loadPrompt } from '@/utils/promptLoader';
 
@@ -68,7 +71,8 @@ export class TurnOrchestration implements ITurnOrchestration {
     private agentEngine: IAgentEngine,
     private agentTools: AgentTool[],
     private aiProvider: IAIProvider,
-    private skillCheckService: ISkillCheckService
+    private skillCheckService: ISkillCheckService,
+    private chapterService: IChapterService
   ) {}
 
   /** One player message, one Dungeon Master answer. Only one turn runs per campaign at a time. */
@@ -112,6 +116,7 @@ export class TurnOrchestration implements ITurnOrchestration {
     try {
       return await run();
     } finally {
+      turnActivity.clear(campaignId);
       await this.gameStateService.unlockTurn(campaignId);
     }
   }
@@ -129,8 +134,9 @@ export class TurnOrchestration implements ITurnOrchestration {
       this.conversationService.getRecent(campaignId, RECENT_MESSAGE_COUNT),
       this.playerActionService.getPending(campaignId),
     ]);
-    const context = await this.buildContext(campaignId, accountId, actions);
+    const context = await this.buildContext(campaignId, accountId, actions, turnNumber);
     const toolContext = new AgentToolContext(campaignId, characterId, turnNumber, AgentScopeEnum.TURN);
+    toolContext.setting = { themePrompt: context.themePrompt, language: context.language };
 
     const messages: AIAgentMessage[] = [
       { role: 'system', content: loadPrompt('DM_TURN.md') },
@@ -143,6 +149,8 @@ export class TurnOrchestration implements ITurnOrchestration {
     const narration = await this.narrate(messages, toolContext, context.language);
     // Before saving, so effects that ran out are stored with the turn's events
     await this.expireEffects(characterId, startedAt, toolContext);
+    // Written before saving too, so the chapter_ended event is stored with the turn that ended it
+    const chapterClose = await this.prepareChapterClose(context, toolContext, message, narration);
 
     await sequelize.transaction(async (transaction) => {
       await this.conversationService.saveExchange(
@@ -170,16 +178,90 @@ export class TurnOrchestration implements ITurnOrchestration {
         turnNumber,
         transaction
       );
+
+      if (chapterClose) {
+        const next = await this.chapterService.closeAndOpenNext(
+          chapterClose.chapter,
+          campaignId,
+          {
+            closing: chapterClose.closing,
+            related: chapterClose.related,
+            embedding: chapterClose.embedding,
+            endTurnNumber: turnNumber,
+            nextTitle: chapterClose.nextTitle,
+          },
+          transaction
+        );
+        // The new chapter's notes start from where this one left off
+        await this.gameStateService.update(
+          campaignId,
+          { currentChapterId: next.id, chapterSummary: chapterClose.closing.carryOver },
+          transaction
+        );
+      }
     });
 
-    await this.updateChapterSummary(campaignId, context, message, narration);
+    // A closed chapter already has its final notes
+    if (!chapterClose) await this.updateChapterSummary(campaignId, context, message, narration);
 
     return {
       turnNumber,
       narration,
       events: toolContext.events,
-      sceneChanged: toolContext.hasSceneChanged,
+      sceneChanged: toolContext.hasSceneChanged || Boolean(chapterClose),
     };
+  }
+
+  /** Sums the chapter up when the DM ended it this turn. The writes happen in the turn's transaction. */
+  private async prepareChapterClose(
+    context: TurnContext,
+    toolContext: AgentToolContext,
+    message: string,
+    narration: string
+  ): Promise<{
+    chapter: ChapterReturn;
+    closing: ChapterClosing;
+    related: ChapterRelated;
+    embedding: number[] | null;
+    nextTitle: string;
+  } | null> {
+    const request = toolContext.chapterEnd;
+    const chapter = context.chapters.find((entry) => entry.id === context.state.currentChapterId);
+    if (!request || !chapter) return null;
+
+    const earlier = await this.conversationService.getTurnRange(
+      toolContext.campaignId,
+      chapter.startTurnNumber,
+      toolContext.turnNumber - 1
+    );
+    const closing = await this.chapterService.writeClosing({
+      language: context.language,
+      chapterNumber: chapter.number,
+      chapterTitle: chapter.title,
+      nextChapterTitle: request.nextChapterTitle,
+      reason: request.reason,
+      notes: context.state.chapterSummary,
+      transcript: [
+        ...earlier,
+        { role: ConversationRoleEnum.USER, content: message },
+        { role: ConversationRoleEnum.ASSISTANT, content: narration },
+      ],
+    });
+    const embedding = await this.chapterService.embed(`${chapter.title ?? ''}\n${closing.summary}`);
+    const related = this.chapterService.collectRelated([
+      ...earlier.flatMap((entry) => entry.events),
+      ...toolContext.events,
+    ]);
+
+    toolContext.addEvent(TurnEventTypeEnum.CHAPTER_ENDED, {
+      chapterNumber: chapter.number,
+      title: chapter.title,
+      recap: closing.recap || null,
+      nextChapterNumber: chapter.number + 1,
+      nextTitle: request.nextChapterTitle,
+    });
+
+    return { chapter, closing, related, embedding, nextTitle: request.nextChapterTitle };
   }
 
   private async narrate(messages: AIAgentMessage[], toolContext: AgentToolContext, language: string): Promise<string> {
@@ -191,6 +273,7 @@ export class TurnOrchestration implements ITurnOrchestration {
         tools: this.agentTools,
         context: toolContext,
         maxRounds: TURN_MAX_ROUNDS,
+        deferTools: true,
       });
       return answer;
     } catch (error) {
@@ -216,9 +299,10 @@ export class TurnOrchestration implements ITurnOrchestration {
   private async buildContext(
     campaignId: number,
     accountId: string,
-    actions: PlayerActionReturn[]
+    actions: PlayerActionReturn[],
+    turnNumber: number
   ): Promise<TurnContext> {
-    const [campaign, state, quests, pendingGrants] = await Promise.all([
+    const [campaign, state, quests, pendingGrants, chapters] = await Promise.all([
       this.campaignContext.load(campaignId, accountId),
       this.gameStateService.get(campaignId),
       this.questService.getByCampaignId(campaignId, [
@@ -227,9 +311,19 @@ export class TurnOrchestration implements ITurnOrchestration {
         QuestStatusEnum.IN_PROGRESS,
       ]),
       this.itemGrantService.getPending(campaignId),
+      this.chapterService.getByCampaignId(campaignId),
     ]);
 
-    return { ...campaign, state, quests, pendingGrants, actions, scene: await this.loadScene(campaignId, state) };
+    return {
+      ...campaign,
+      state,
+      quests,
+      pendingGrants,
+      actions,
+      chapters,
+      turnNumber,
+      scene: await this.loadScene(campaignId, state),
+    };
   }
 
   private async loadScene(campaignId: number, state: PlayGameStateReturn): Promise<TurnContext['scene']> {

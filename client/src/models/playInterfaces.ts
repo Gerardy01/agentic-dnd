@@ -3,12 +3,13 @@ import type {
   ConversationRoleType,
   GameStatusType,
   PlayerActionType,
+  CheckKindType,
   RollModeType,
   SceneTokenType,
   TurnEventType,
 } from '@/utils/enums';
 import type { POIAsciiLegendItem, PoiTileDisplay } from '@/models/worldInterfaces';
-import type { AbilityScores } from '@/models/characterInterfaces';
+import type { AbilityKey, AbilityScores } from '@/models/characterInterfaces';
 import type { ClassFeature, LevelValueProgression, ResourceMaxPerLevel, ResourceRecovery } from '@/models/classInterfaces';
 import type { ArmorProperties, ItemEquipSlot, StatBonus, WeaponProperties } from '@/models/itemInterfaces';
 import type { RaceTrait } from '@/models/raceInterfaces';
@@ -53,6 +54,28 @@ export interface TurnEvent {
   available?: number;
   spellName?: string | null;
   weather?: string | null;
+  /** chapter_ended */
+  chapterNumber?: number;
+  title?: string | null;
+  recap?: string | null;
+  nextChapterNumber?: number;
+  nextTitle?: string;
+  /** place_added: 'area' or 'poi' */
+  kind?: string;
+  areaName?: string;
+}
+
+/** One chapter in the player's journal. The DM's own summary is never sent. */
+export interface ChapterJournalEntry {
+  number: number;
+  title: string | null;
+  recap: string | null;
+  playerDecisions: string[];
+  startTurnNumber: number;
+  endTurnNumber: number | null;
+  isCurrent: boolean;
+  /** The current chapter only: its running notes so far */
+  notes: string | null;
 }
 
 export interface PlayCharacter {
@@ -76,6 +99,8 @@ export interface PlayState {
   location: { poiId: number; poiName: string; areaPath: string[] } | null;
   activeStartProcessId: string | null;
   turnInProgress: boolean;
+  /** What a long turn is busy with, e.g. drawing a new place */
+  turnActivity: { kind: string; name: string } | null;
   currencyName: string;
   character: PlayCharacter;
 }
@@ -148,9 +173,10 @@ export interface PlayMessageData {
   check?: CheckCard | null;
 }
 
-/** An ability or skill check, before and after the dice */
+/** An ability check, skill check or saving throw, before and after the dice */
 export interface CheckCard {
   id: number;
+  kind: CheckKindType;
   skill: string | null;
   ability: keyof AbilityScores;
   reason: string;
@@ -164,7 +190,7 @@ export interface CheckCard {
   roll: { dice: number[]; kept: number; total: number; dc: number; outcome: CheckOutcomeType } | null;
 }
 
-export type RollSource = 'dm' | 'poisoned' | 'frightened' | 'exhaustion' | 'armor';
+export type RollSource = 'dm' | 'poisoned' | 'frightened' | 'exhaustion' | 'armor' | 'restrained';
 
 export interface PlayerAction {
   id: number;
@@ -204,6 +230,11 @@ export interface PlayerQuest {
   description: string | null;
   difficulty: string | null;
   status: string;
+  /** Who asked for it */
+  giverName: string | null;
+  /** Where it leads */
+  locationName: string | null;
+  locationAreaName: string | null;
 }
 
 export interface OpeningSSEEvent {
@@ -233,6 +264,8 @@ export interface CharacterSheetData {
   speed: number;
   balance: number;
   skills: { name: string; proficient: boolean }[];
+  /** From the class; empty for classes made before saving throws existed */
+  savingThrowProficiencies: AbilityKey[];
   languages: string[];
   statModifiers: { id: number; modifier: string; value: number; type: string; source: string; label: string | null; ttl: number | null }[];
   effectModifiers: { id: number; type: string; effect: string; label: string | null; ttl: number | null }[];

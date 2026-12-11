@@ -231,11 +231,14 @@ export enum TurnEventTypeEnum {
   SPELL_SLOTS_RESTORED = 'spell_slots_restored',
   TIME_CHANGED = 'time_changed',
   CHECK_REQUESTED = 'check_requested',
+  CHAPTER_ENDED = 'chapter_ended',
+  PLACE_ADDED = 'place_added',
 }
 
 export enum CheckKindEnum {
   SKILL = 'skill',
   ABILITY = 'ability',
+  SAVE = 'save',
 }
 
 export enum RollModeEnum {
@@ -251,6 +254,7 @@ export enum RollSourceEnum {
   FRIGHTENED = 'frightened',
   EXHAUSTION = 'exhaustion',
   ARMOR = 'armor',
+  RESTRAINED = 'restrained',
 }
 
 export enum CheckOutcomeEnum {

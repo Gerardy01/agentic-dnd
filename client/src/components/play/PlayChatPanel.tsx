@@ -13,6 +13,9 @@ import PlayMessage from '@/components/play/PlayMessage';
 // constants
 import { palette } from '@/constants/theme';
 
+// utils
+import { TurnActivityKindEnum } from '@/utils/enums';
+
 // interfaces
 import type { ChatMessage } from '@/hooks/play/useCampaignPlay';
 import type { CheckCard, PlayerAction, PlayState } from '@/models/playInterfaces';
@@ -21,6 +24,7 @@ const MAX_MESSAGE_LENGTH = 2000;
 
 interface Props {
   chapter: PlayState['chapter'];
+  turnActivity: PlayState['turnActivity'];
   currencyName: string;
   messages: ChatMessage[];
   actions: PlayerAction[];
@@ -40,6 +44,7 @@ interface Props {
 
 export default function PlayChatPanel({
   chapter,
+  turnActivity,
   currencyName,
   messages,
   actions,
@@ -113,7 +118,11 @@ export default function PlayChatPanel({
         {isTurnRunning && (
           <div style={styles.thinking}>
             <Spin size="small" />
-            <span>{t('campaignPlay.chat.thinking')}</span>
+            <span>
+              {turnActivity?.kind === TurnActivityKindEnum.DRAWING_PLACE
+                ? t('campaignPlay.chat.drawingPlace', { name: turnActivity.name })
+                : t('campaignPlay.chat.thinking')}
+            </span>
           </div>
         )}
       </div>

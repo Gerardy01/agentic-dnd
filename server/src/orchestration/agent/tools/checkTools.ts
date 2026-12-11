@@ -17,15 +17,17 @@ export function createCheckTools(): AgentTool[] {
     defineTool({
       name: 'request_check',
       description:
-        'Ask the player to roll a d20 when what they attempt is uncertain and failing would matter. The player rolls after your reply, so narrate only the attempt and stop. At most once per reply.',
+        'Ask the player to roll a d20: a check when what they attempt is uncertain and failing would matter, or a saving throw when something threatens them (a trap, poison, a spell, a fall). The player rolls after your reply, so narrate only the attempt or the threat and stop. At most once per reply.',
       scopes: TURN_ONLY,
       parameters: z.object({
-        kind: z.nativeEnum(CheckKindEnum).describe('"skill" for a skill check, "ability" for a plain ability check'),
+        kind: z
+          .nativeEnum(CheckKindEnum)
+          .describe('"skill" for a skill check, "ability" for a plain ability check, "save" for a saving throw'),
         skill: z.enum(SKILL_NAMES as [string, ...string[]]).optional().describe('Required for a skill check'),
         ability: z
           .enum(ABILITY_KEYS as [AbilityKey, ...AbilityKey[]])
           .optional()
-          .describe('Required for an ability check; a skill check uses the skill\'s own ability'),
+          .describe('Required for an ability check and a saving throw; a skill check uses the skill\'s own ability'),
         dc: z.coerce.number().int().min(1).max(30).describe('Difficulty: 5 very easy, 10 easy, 15 medium, 20 hard, 25 very hard'),
         mode: z
           .nativeEnum(RollModeEnum)
@@ -35,10 +37,13 @@ export function createCheckTools(): AgentTool[] {
       }),
       execute: async ({ kind, skill, ability, dc, mode, reason }, context) => {
         if (context.requestedCheck) throw new NotValid('You already asked for a check. Narrate the attempt and stop.');
+        if (context.chapterEnd) throw new NotValid('You are ending the chapter. Ask for the roll in the next one.');
 
         const isSkill = kind === CheckKindEnum.SKILL;
         const usedAbility = isSkill ? abilityOfSkill(skill ?? '') : (ability ?? null);
         if (!usedAbility) throw new NotValid(isSkill ? 'Name the skill' : 'Name the ability');
+
+        const isSave = kind === CheckKindEnum.SAVE;
 
         context.requestedCheck = {
           kind,
@@ -49,9 +54,10 @@ export function createCheckTools(): AgentTool[] {
           reason,
         };
         // No target number here: events reach the player
-        context.addEvent(TurnEventTypeEnum.CHECK_REQUESTED, { name: isSkill ? skill : usedAbility });
+        context.addEvent(TurnEventTypeEnum.CHECK_REQUESTED, { kind, name: isSkill ? skill : usedAbility });
 
-        return { requested: true, next: 'Narrate only the attempt, without its outcome, and end your reply.' };
+        const narrate = isSave ? 'the threat, without whether they escape it' : 'the attempt, without its outcome';
+        return { requested: true, next: `Narrate only ${narrate}, and end your reply.` };
       },
     }),
   ];

@@ -22,6 +22,7 @@ import { ICampaignContextOrchestration } from '@/orchestration/campaignContextOr
 import { IOpeningOrchestration } from '@/orchestration/openingOrchestration';
 
 // interfaces
+import { ChapterJournalEntryReturn } from '@/interfaces/IChapter';
 import { CheckCardReturn } from '@/interfaces/ICheck';
 import {
   ConversationPageReturn,
@@ -35,6 +36,7 @@ import {
 } from '@/interfaces/IPlay';
 
 // utils
+import { turnActivity } from '@/utils/turnActivity';
 import {
   GameStatusEnum,
   ItemGrantStatusEnum,
@@ -56,6 +58,8 @@ export interface IPlayOrchestration {
     beforeTurn?: number
   ): Promise<ConversationPageReturn>;
   getPendingGrants(campaignId: number, accountId: string): Promise<ItemGrantDetailReturn[]>;
+  /** Every chapter's title and player-facing recap, oldest first */
+  getChapters(campaignId: number, accountId: string): Promise<ChapterJournalEntryReturn[]>;
   getPendingCheck(campaignId: number, accountId: string): Promise<CheckCardReturn | null>;
   rollCheck(campaignId: number, accountId: string, checkId: number): Promise<CheckCardReturn>;
   acceptGrant(campaignId: number, accountId: string, grantId: number): Promise<ItemGrantDetailReturn>;
@@ -107,9 +111,17 @@ export class PlayOrchestration implements IPlayOrchestration {
       location: poi ? { poiId: poi.id, poiName: poi.name, areaPath: poi.areaPath } : null,
       activeStartProcessId: isRunning ? state.startProcessId : null,
       turnInProgress: state.isTurnLocked,
+      turnActivity: turnActivity.get(campaignId),
       currencyName: world?.currencyName ?? '',
       character,
     };
+  }
+
+  async getChapters(campaignId: number, accountId: string): Promise<ChapterJournalEntryReturn[]> {
+    await this.campaignContext.requirePlayable(campaignId, accountId);
+    const state = await this.gameStateService.get(campaignId);
+
+    return await this.chapterService.getJournal(campaignId, state.currentChapterId, state.chapterSummary);
   }
 
   async getScene(campaignId: number, accountId: string): Promise<SceneReturn> {

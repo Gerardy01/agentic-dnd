@@ -9,7 +9,7 @@ import { palette } from '@/constants/theme';
 
 // utils
 import { formatModifier } from '@/utils/characterRules';
-import { CheckOutcomeEnum, RollModeEnum, type CheckOutcomeType } from '@/utils/enums';
+import { CheckKindEnum, CheckOutcomeEnum, RollModeEnum, type CheckOutcomeType } from '@/utils/enums';
 
 // interfaces
 import type { CheckCard } from '@/models/playInterfaces';
@@ -38,6 +38,8 @@ export default function PlayCheckCard({ check, onAct, isRolling = false, isBusy 
   const name = check.skill
     ? t(`createCharacter.skills.${check.skill as SkillName}`, { defaultValue: check.skill })
     : t(`createCharacter.abilities.${check.ability}`);
+  const title =
+    check.kind === CheckKindEnum.SAVE ? t('campaignPlay.check.saveTitle', { name }) : t('campaignPlay.check.title', { name });
   const sources = [...check.advantageSources, ...check.disadvantageSources]
     .map((source) => t(`campaignPlay.check.sources.${source}`))
     .join(', ');
@@ -46,9 +48,9 @@ export default function PlayCheckCard({ check, onAct, isRolling = false, isBusy 
   const keptIndex = roll ? roll.dice.indexOf(roll.kept) : -1;
 
   return (
-    <section style={styles.card} aria-label={t('campaignPlay.check.title', { name })}>
+    <section style={styles.card} aria-label={title}>
       <div style={styles.header}>
-        <span style={styles.title}>{t('campaignPlay.check.title', { name })}</span>
+        <span style={styles.title}>{title}</span>
         {check.mode !== RollModeEnum.NORMAL && (
           <Tag color={check.mode === RollModeEnum.ADVANTAGE ? 'green' : 'red'}>
             {t(`campaignPlay.check.modes.${check.mode}`)} · {sources}

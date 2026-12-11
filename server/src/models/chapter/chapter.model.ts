@@ -9,6 +9,11 @@ class Chapter extends Model {
   declare public chapter_number: number;
   declare public title: string | null;
   declare public narrative_summary: string | null;
+  /** Player-facing: no secrets */
+  declare public recap: string | null;
+  declare public start_turn_number: number;
+  declare public end_turn_number: number | null;
+  declare public closed_at: Date | null;
   declare public player_decisions: string[];
   declare public narrative_summary_embedding: string | null;
   declare public prev_chapter_id: number | null;
@@ -50,6 +55,23 @@ Chapter.init(
     },
     narrative_summary: {
       type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    recap: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    start_turn_number: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+    end_turn_number: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    closed_at: {
+      type: DataTypes.DATE,
       allowNull: true,
     },
     player_decisions: {

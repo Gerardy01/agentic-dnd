@@ -22,6 +22,17 @@ class PlayController {
     }
   }
 
+  static async getChapters(req: Request, res: Response): Promise<Response> {
+    try {
+      const campaignId = parseId(req.params.campaignId, 'campaignId');
+      const data = await playOrchestration.getChapters(campaignId, req.user?.accountId || '');
+
+      return succeed(res, 'Chapters fetched successfully', data);
+    } catch (e) {
+      return respondWithError(res, e);
+    }
+  }
+
   static async start(req: Request, res: Response): Promise<Response> {
     try {
       const campaignId = parseId(req.params.campaignId, 'campaignId');

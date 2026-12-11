@@ -80,7 +80,20 @@ export interface IAIProvider {
     tools: AIToolDefinition[],
     options?: AIToolChatOptions
   ): Promise<AIToolChatResponse>;
+
+  /**
+   * One vector per text, in the same order, EMBEDDING_DIMENSIONS long (the size of the pgvector columns).
+   * Uses OPENAI_EMBEDDING_MODEL when set.
+   */
+  embed(texts: string[]): Promise<number[][]>;
 }
+
+/** Matches the vector(1536) columns of chapters and lore */
+export const EMBEDDING_DIMENSIONS = 1536;
+const DEFAULT_EMBEDDING_MODEL = 'text-embedding-3-small';
+// Far below the model's input limit, and plenty for a chapter summary or a piece of lore
+const MAX_EMBEDDING_INPUT_CHARACTERS = 16000;
+const MAX_EMBEDDING_BATCH = 100;
 
 // ==========================================
 // Implementation
@@ -216,6 +229,28 @@ export class OpenAIProvider implements IAIProvider {
     );
 
     return { content: response.output_text || null, toolCalls, providerItems: response.output };
+  }
+
+  async embed(texts: string[]): Promise<number[][]> {
+    const vectors: number[][] = [];
+
+    for (let start = 0; start < texts.length; start += MAX_EMBEDDING_BATCH) {
+      const batch = texts.slice(start, start + MAX_EMBEDDING_BATCH).map((text) =>
+        // The API rejects empty input
+        text.trim().slice(0, MAX_EMBEDDING_INPUT_CHARACTERS) || '-'
+      );
+      const response = await this.limiter.run(() =>
+        this.client.embeddings.create({
+          model: process.env.OPENAI_EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL,
+          input: batch,
+          dimensions: EMBEDDING_DIMENSIONS,
+        })
+      );
+
+      vectors.push(...[...response.data].sort((left, right) => left.index - right.index).map((entry) => entry.embedding));
+    }
+
+    return vectors;
   }
 
   private toResponseInput(message: AIAgentMessage): OpenAI.Responses.ResponseInputItem[] {

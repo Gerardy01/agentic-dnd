@@ -93,6 +93,12 @@ export default function ClassDetailModal({
                 <HeartOutlined style={{ marginRight: 4 }} />
                 {t('campaignDetail.classes.hitDie')}: d{classData.hitDie}
               </Tag>
+              {classData.savingThrows.length > 0 && (
+                <Tag color="blue" style={styles.headerTag}>
+                  {t('campaignDetail.classes.savingThrows')}:{' '}
+                  {classData.savingThrows.map((ability) => ability.toUpperCase()).join(', ')}
+                </Tag>
+              )}
               {spellcastingProperties && (
                 <Tag color="purple" style={styles.headerTag}>
                   <ExperimentOutlined style={{ marginRight: 4 }} />

@@ -10,6 +10,7 @@ import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import { SpellcasterClassContext } from '@/interfaces/ISpell';
 import { DataNotFound } from '@/utils/exceptions';
+import { ABILITY_KEYS, AbilityKey } from '@/constants/dndRules';
 import {
   CreateClassDTO,
   GenerateClassesDTO,
@@ -72,10 +73,17 @@ const ClassFeatureItemAISchema = z.object({
   type: z.enum(['passive', 'active']),
 });
 
+// Two different abilities, as in "dex" and "int"
+const SavingThrowsAISchema = z
+  .array(z.preprocess((value) => (typeof value === 'string' ? value.trim().toLowerCase() : value), z.enum(ABILITY_KEYS as [AbilityKey, ...AbilityKey[]])))
+  .length(2)
+  .refine(([first, second]) => first !== second, 'The two saving throws must be different abilities');
+
 const ClassDetailAISchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().min(1).max(1500),
   hitDie: z.number().int().positive(),
+  savingThrows: SavingThrowsAISchema,
   spellcastingProperties: SpellcastingPropertiesAISchema.nullable().default(null),
   features: z.array(ClassFeatureItemAISchema).default([]),
 });
@@ -327,6 +335,7 @@ export class ClassService implements IClassService {
         name: detailParsed.name,
         description: detailParsed.description,
         hitDie: detailParsed.hitDie,
+        savingThrows: detailParsed.savingThrows,
         spellcastingProperties: detailParsed.spellcastingProperties,
         features: detailParsed.features,
       },
@@ -358,6 +367,7 @@ export class ClassService implements IClassService {
       hitDie: detailParsed.hitDie,
       features: detailParsed.features,
       spellcastingProperties: detailParsed.spellcastingProperties,
+      savingThrows: detailParsed.savingThrows,
       resources: resourcesParsed.resources.map((r) => ({
         name: r.name,
         description: r.description ?? null,
@@ -417,6 +427,7 @@ export class ClassService implements IClassService {
       hitDie: cls.hit_die,
       features: cls.features,
       spellcastingProperties: cls.spellcasting_properties,
+      savingThrows: cls.saving_throws ?? [],
       resources,
       createdAt: cls.created_at,
     };
@@ -534,6 +545,7 @@ export class ClassService implements IClassService {
       hit_die: data.hitDie,
       features: data.features ?? [],
       spellcasting_properties: data.spellcastingProperties ?? null,
+      saving_throws: data.savingThrows ?? null,
     };
   }
 
@@ -546,6 +558,7 @@ export class ClassService implements IClassService {
       hit_die: number;
       features: ClassDataReturn['features'];
       spellcasting_properties: ClassDataReturn['spellcastingProperties'];
+      saving_throws: AbilityKey[] | null;
       resources?: Array<{
         id: number;
         class_id: number;
@@ -576,6 +589,7 @@ export class ClassService implements IClassService {
       hitDie: plain.hit_die,
       features: plain.features || [],
       spellcastingProperties: plain.spellcasting_properties ?? null,
+      savingThrows: plain.saving_throws ?? [],
       resources,
       createdAt: plain.created_at,
     };

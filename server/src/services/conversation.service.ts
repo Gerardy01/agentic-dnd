@@ -17,6 +17,8 @@ export interface IConversationService {
   getRecent(campaignId: number, limit: number): Promise<ConversationReturn[]>;
   getPage(campaignId: number, limit: number, beforeTurn?: number): Promise<{ messages: ConversationReturn[]; hasMore: boolean }>;
   getNextTurnNumber(campaignId: number): Promise<number>;
+  /** Oldest first, both ends included */
+  getTurnRange(campaignId: number, fromTurn: number, toTurn: number): Promise<ConversationReturn[]>;
   saveExchange(
     campaignId: number,
     turnNumber: number,
@@ -59,6 +61,11 @@ export class ConversationService implements IConversationService {
   async getNextTurnNumber(campaignId: number): Promise<number> {
     const latest = await this.conversationRepository.findMaxTurnNumber(campaignId);
     return (latest ?? 0) + 1;
+  }
+
+  async getTurnRange(campaignId: number, fromTurn: number, toTurn: number): Promise<ConversationReturn[]> {
+    const rows = await this.conversationRepository.findByTurnRange(campaignId, fromTurn, toTurn);
+    return rows.map((row) => this.toReturn(row));
   }
 
   async saveExchange(

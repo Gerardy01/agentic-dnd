@@ -203,6 +203,26 @@ type POIAreaProgress = {
 // How many POIs of one area are expanded concurrently
 const POI_EXPANSION_BATCH_SIZE = 5;
 
+// What drawing one POI's map needs, during generation or when the DM adds a place in play
+type POIDrawingContext = {
+  themePrompt: string;
+  language: string;
+  worldContext: string;
+  asciiSystemPrompt: string;
+  tileDisplaySystemPrompt: string;
+};
+
+export type DrawPOIMapInput = {
+  themePrompt: string;
+  language: string;
+  world: { name: string; description: string | null; currencyName: string };
+  name: string;
+  /** e.g. "tavern", "ruined watchtower" */
+  type: string;
+  description: string;
+  descriptiveOverview: string;
+};
+
 type POIExpansionContext = {
   data: GeneratePOIsDTO;
   campaignId: number;
@@ -258,6 +278,8 @@ export interface IWorldService {
   countAreasAndPOIsByCampaignId(campaignId: number): Promise<{ areas: number; pois: number }>;
   getLore(campaignId: number): Promise<LoreDataReturn[]>;
   createLore(record: CreateLoreRecord, transaction?: Transaction): Promise<void>;
+  /** Draws the grid map and tile display of one new POI (two model calls). Makes no DB writes. */
+  drawPOIMap(input: DrawPOIMapInput): Promise<{ map: string; tileDisplay: PoiTileDisplay }>;
 }
 
 // ==========================================
@@ -1060,11 +1082,18 @@ export class WorldService implements IWorldService {
 
     // -- ASCII call --
     reportProgress(`drawing the map of "${detail.name}"`);
-    const poiMap = await this._generatePOIAscii(ctx, stub.type, detail);
+    const drawing: POIDrawingContext = {
+      themePrompt: ctx.data.themePrompt,
+      language: ctx.data.language,
+      worldContext: ctx.worldContext,
+      asciiSystemPrompt: ctx.asciiSystemPrompt,
+      tileDisplaySystemPrompt: ctx.tileDisplaySystemPrompt,
+    };
+    const poiMap = await this._generatePOIAscii(drawing, stub.type, detail);
 
     // -- Tile display call --
     reportProgress(`painting tiles of "${detail.name}"`);
-    const tileDisplay = await this._generatePOITileDisplay(ctx, stub.type, detail, poiMap, poiNumber);
+    const tileDisplay = await this._generatePOITileDisplay(drawing, stub.type, detail, poiMap, poiNumber);
 
     progress.completed++;
     reportProgress(`finished "${detail.name}"`);
@@ -1087,15 +1116,15 @@ export class WorldService implements IWorldService {
    * Returns the validated { map, legend } serialised for poi.map, plus the parsed grid and legend for the tile display pass.
    */
   private async _generatePOIAscii(
-    ctx: POIExpansionContext,
+    ctx: POIDrawingContext,
     type: string,
-    detail: POIDetailAIResponse
+    detail: Pick<POIDetailAIResponse, 'name' | 'description' | 'descriptiveOverview'>
   ): Promise<POIAsciiResult> {
     const userMessage = [
       this.getLanguageInstruction(),
       '',
-      `Theme: ${ctx.data.themePrompt}`,
-      `Campaign language: ${ctx.data.language}`,
+      `Theme: ${ctx.themePrompt}`,
+      `Campaign language: ${ctx.language}`,
       '',
       'World context:',
       ctx.worldContext,
@@ -1150,14 +1179,14 @@ export class WorldService implements IWorldService {
    * A failed call never loses the map: the display is then built from defaults, without object SVGs.
    */
   private async _generatePOITileDisplay(
-    ctx: POIExpansionContext,
+    ctx: POIDrawingContext,
     type: string,
-    detail: POIDetailAIResponse,
+    detail: Pick<POIDetailAIResponse, 'name' | 'description'>,
     poiMap: POIAsciiResult,
     poiNumber: number
   ): Promise<PoiTileDisplay> {
     const userMessage = [
-      `Theme: ${ctx.data.themePrompt}`,
+      `Theme: ${ctx.themePrompt}`,
       '',
       'World context:',
       ctx.worldContext,
@@ -1403,6 +1432,24 @@ export class WorldService implements IWorldService {
 
   async createLore(record: CreateLoreRecord, transaction?: Transaction): Promise<void> {
     await this.loreRepository.create(record, transaction);
+  }
+
+  async drawPOIMap(input: DrawPOIMapInput): Promise<{ map: string; tileDisplay: PoiTileDisplay }> {
+    const drawing: POIDrawingContext = {
+      themePrompt: input.themePrompt,
+      language: input.language,
+      worldContext: JSON.stringify(input.world, null, 2),
+      asciiSystemPrompt: this.getPOIAsciiPrompt(),
+      tileDisplaySystemPrompt: this.getPOITileDisplayPrompt(),
+    };
+    const detail = { name: input.name, description: input.description, descriptiveOverview: input.descriptiveOverview };
+
+    this.logger.info(`Drawing the map of a new place "${input.name}" (${input.type})...`);
+    const poiMap = await this._generatePOIAscii(drawing, input.type, detail);
+    // A failed tile display falls back to defaults inside; the map itself is never lost
+    const tileDisplay = await this._generatePOITileDisplay(drawing, input.type, detail, poiMap, 0);
+
+    return { map: poiMap.serialized, tileDisplay };
   }
 
   async getWorldByCampaignId(campaignId: number): Promise<WorldDataReturn | null> {

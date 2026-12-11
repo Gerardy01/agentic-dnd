@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // components
+import PlayChapterDivider from '@/components/play/PlayChapterDivider';
 import PlayEventChip from '@/components/play/PlayEventChip';
 
 // constants
@@ -32,31 +33,37 @@ export default function PlayMessage({
 }: Props): React.JSX.Element {
   const { t } = useTranslation();
   const isPlayer = message.role === ConversationRoleEnum.USER;
-  // A requested check has its own card
-  const events = message.events.filter((event) => event.type !== TurnEventTypeEnum.CHECK_REQUESTED);
+  // A requested check has its own card, and a chapter's end its own divider
+  const events = message.events.filter(
+    (event) => event.type !== TurnEventTypeEnum.CHECK_REQUESTED && event.type !== TurnEventTypeEnum.CHAPTER_ENDED
+  );
+  const chapterEnd = message.events.find((event) => event.type === TurnEventTypeEnum.CHAPTER_ENDED);
 
   return (
-    <article style={isPlayer ? styles.player : styles.narrator}>
-      <div style={styles.speaker}>{isPlayer ? t('campaignPlay.chat.you') : t('campaignPlay.chat.dm')}</div>
-      <p style={styles.content}>{message.content}</p>
+    <>
+      <article style={isPlayer ? styles.player : styles.narrator}>
+        <div style={styles.speaker}>{isPlayer ? t('campaignPlay.chat.you') : t('campaignPlay.chat.dm')}</div>
+        <p style={styles.content}>{message.content}</p>
 
-      {events.length > 0 && (
-        <div style={styles.events}>
-          {events.map((event, index) => {
-            const { grantId, questId } = event;
-            let review: (() => void) | undefined;
-            if (event.type === TurnEventTypeEnum.ITEM_GRANT && grantId && pendingGrantIds.includes(grantId)) {
-              review = () => onReviewGrant(grantId);
-            }
-            if (event.type === TurnEventTypeEnum.QUEST_OFFER && questId && offeredQuestIds.includes(questId)) {
-              review = () => onReviewQuest(questId);
-            }
+        {events.length > 0 && (
+          <div style={styles.events}>
+            {events.map((event, index) => {
+              const { grantId, questId } = event;
+              let review: (() => void) | undefined;
+              if (event.type === TurnEventTypeEnum.ITEM_GRANT && grantId && pendingGrantIds.includes(grantId)) {
+                review = () => onReviewGrant(grantId);
+              }
+              if (event.type === TurnEventTypeEnum.QUEST_OFFER && questId && offeredQuestIds.includes(questId)) {
+                review = () => onReviewQuest(questId);
+              }
 
-            return <PlayEventChip key={index} event={event} currencyName={currencyName} onReview={review} />;
-          })}
-        </div>
-      )}
-    </article>
+              return <PlayEventChip key={index} event={event} currencyName={currencyName} onReview={review} />;
+            })}
+          </div>
+        )}
+      </article>
+      {chapterEnd && <PlayChapterDivider event={chapterEnd} />}
+    </>
   );
 }
 

@@ -93,6 +93,22 @@ export default function CharacterSheetTab({ sheet, currencyName }: Props): React
         </div>
       </CharacterSection>
 
+      <CharacterSection title={t('campaignPlay.character.sheet.savingThrows')}>
+        <div style={styles.skills}>
+          {ABILITY_KEYS.map((key) => {
+            const isProficient = sheet.savingThrowProficiencies.includes(key);
+            const bonus = abilityModifier(sheet.stats[key]) + (isProficient ? sheet.proficiencyBonus : 0);
+
+            return (
+              <div key={key} style={{ ...styles.skill, ...(isProficient ? styles.proficient : {}) }}>
+                <span>{t(`createCharacter.abilities.${key}`)}</span>
+                <span>{formatModifier(bonus)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </CharacterSection>
+
       <CharacterSection title={t('campaignPlay.character.sheet.languages')}>
         <div style={styles.text}>{sheet.languages.join(', ') || t('campaignPlay.character.none')}</div>
       </CharacterSection>

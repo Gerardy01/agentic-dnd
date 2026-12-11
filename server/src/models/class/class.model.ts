@@ -1,6 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '@/config/database';
 import Campaign from '@/models/campaign/campaign.model';
+import { AbilityKey } from '@/constants/dndRules';
 import { ClassFeature, SpellcastingProperties } from '@/interfaces/IClass';
 
 class ClassModel extends Model {
@@ -11,6 +12,7 @@ class ClassModel extends Model {
   declare public hit_die: number;
   declare public features: ClassFeature[];
   declare public spellcasting_properties: SpellcastingProperties | null;
+  declare public saving_throws: AbilityKey[] | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -51,6 +53,11 @@ ClassModel.init(
     spellcasting_properties: {
       type: DataTypes.JSONB,
       allowNull: true,
+    },
+    saving_throws: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      defaultValue: null,
     },
   },
   {

@@ -10,6 +10,8 @@ export interface IConversationRepository {
   bulkCreate(records: CreateConversationRecord[], transaction?: Transaction): Promise<void>;
   findLatest(campaignId: number, limit: number, beforeTurn?: number): Promise<Conversation[]>;
   findMaxTurnNumber(campaignId: number): Promise<number | null>;
+  /** Oldest first, both ends included */
+  findByTurnRange(campaignId: number, fromTurn: number, toTurn: number): Promise<Conversation[]>;
 }
 
 export class ConversationRepository implements IConversationRepository {
@@ -34,5 +36,15 @@ export class ConversationRepository implements IConversationRepository {
 
   async findMaxTurnNumber(campaignId: number): Promise<number | null> {
     return await Conversation.max<number | null, Conversation>('turn_number', { where: { campaign_id: campaignId } });
+  }
+
+  async findByTurnRange(campaignId: number, fromTurn: number, toTurn: number): Promise<Conversation[]> {
+    return await Conversation.findAll({
+      where: { campaign_id: campaignId, turn_number: { [Op.between]: [fromTurn, toTurn] } },
+      order: [
+        ['turn_number', 'ASC'],
+        ['id', 'ASC'],
+      ],
+    });
   }
 }

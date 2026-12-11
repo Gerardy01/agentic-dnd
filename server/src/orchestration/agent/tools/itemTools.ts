@@ -171,7 +171,7 @@ export function createItemTools(dependencies: AgentToolDependencies): AgentTool[
           }
         });
 
-        const summary = resolved.map(({ item, count }) => ({ name: item.name, count }));
+        const summary = resolved.map(({ item, count }) => ({ itemId: item.id, name: item.name, count }));
         context.addEvent(TurnEventTypeEnum.ITEMS_RECEIVED, { items: summary });
 
         return { given: summary };
@@ -226,7 +226,7 @@ export function createItemTools(dependencies: AgentToolDependencies): AgentTool[
           cost: price,
         });
 
-        const summary = resolved.map(({ item, count }) => ({ name: item.name, count }));
+        const summary = resolved.map(({ item, count }) => ({ itemId: item.id, name: item.name, count }));
         context.addEvent(TurnEventTypeEnum.ITEM_GRANT, { grantId: grant.id, source, cost: price, items: summary });
 
         return { grantId: grant.id, items: summary, cost: price, status: 'waiting for the player to accept' };

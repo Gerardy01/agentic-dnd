@@ -52,11 +52,11 @@ export const SKILL_NAMES = Object.keys(SKILL_ABILITIES) as SkillName[];
 
 export const STARTING_SKILL_PROFICIENCY_COUNT = 4;
 
-/** Level 1 spell slots per caster type; half and third casters start with cantrips only. */
+/** Level 1 spell slots per caster type: every caster casts from level 1. Keep in step with the server. */
 export const STARTING_SPELL_SLOTS: Record<string, number> = {
   full: 2,
-  half: 0,
-  third: 0,
+  half: 2,
+  third: 2,
   pact_magic: 1,
 };
 

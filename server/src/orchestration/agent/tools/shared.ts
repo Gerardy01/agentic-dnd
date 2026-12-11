@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
 // services
+import { IChapterService } from '@/services/chapter.service';
 import { ICharacterStateService } from '@/services/characterState.service';
 import { IClassService } from '@/services/classService';
 import { IFactionService } from '@/services/factionService';
 import { IGameStateService, PlayGameStateReturn } from '@/services/gameState.service';
 import { IItemGrantService } from '@/services/itemGrant.service';
 import { IItemService } from '@/services/itemService';
+import { ILoreService } from '@/services/lore.service';
 import { IMonsterService } from '@/services/monster.service';
 import { INpcService } from '@/services/npcService';
 import { IQuestService } from '@/services/questService';
@@ -28,12 +30,14 @@ import { findFreeTile, isWalkable, pointKey, tileKindAt } from '@/utils/poiMap';
 import { PoiTileKindEnum } from '@/utils/enums';
 
 export type AgentToolDependencies = {
+  chapterService: IChapterService;
   characterStateService: ICharacterStateService;
   classService: IClassService;
   factionService: IFactionService;
   gameStateService: IGameStateService;
   itemGrantService: IItemGrantService;
   itemService: IItemService;
+  loreService: ILoreService;
   monsterService: IMonsterService;
   npcService: INpcService;
   questService: IQuestService;

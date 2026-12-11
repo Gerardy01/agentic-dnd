@@ -31,6 +31,7 @@ import {
   characterService,
   characterStateService,
   chapterService,
+  loreService,
   conversationService,
   gameStateService,
   itemGrantService,
@@ -118,12 +119,14 @@ export const characterOrchestration = new CharacterOrchestration(
 
 const agentEngine = new AgentEngine(aiProvider);
 const agentTools = createAgentTools({
+  chapterService,
   characterStateService,
   classService,
   factionService,
   gameStateService,
   itemGrantService,
   itemService,
+  loreService,
   monsterService,
   npcService,
   questService,
@@ -168,7 +171,8 @@ export const turnOrchestration = new TurnOrchestration(
   agentEngine,
   agentTools,
   aiProvider,
-  skillCheckService
+  skillCheckService,
+  chapterService
 );
 
 export const playOrchestration = new PlayOrchestration(
@@ -193,7 +197,9 @@ export const playOrchestration = new PlayOrchestration(
 export const questOrchestration = new QuestOrchestration(
   campaignContextOrchestration,
   questService,
-  playerActionService
+  playerActionService,
+  npcService,
+  sceneService
 );
 
 export const characterPanelOrchestration = new CharacterPanelOrchestration(

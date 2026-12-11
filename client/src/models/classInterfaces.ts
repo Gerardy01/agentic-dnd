@@ -1,3 +1,4 @@
+import type { AbilityKey } from '@/models/characterInterfaces';
 import type { SpellDataReturn } from '@/models/spellInterfaces';
 
 export type SpellcastingAbilityType = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -68,6 +69,8 @@ export type ClassDataReturn = {
   hitDie: number;
   features: ClassFeature[];
   spellcastingProperties: SpellcastingProperties | null;
+  /** Saving throw proficiencies; empty for classes made before saving throws existed */
+  savingThrows: AbilityKey[];
   resources: ClassResourceDataReturn[];
   spells: SpellDataReturn[];
   createdAt: string;

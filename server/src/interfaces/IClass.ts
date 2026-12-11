@@ -1,3 +1,4 @@
+import { AbilityKey } from '@/constants/dndRules';
 // ==========================================
 // Sub-Interfaces & Supporting Types
 // ==========================================
@@ -89,6 +90,7 @@ export type CreateClassRecord = {
   hit_die: number;
   features: ClassFeature[];
   spellcasting_properties: SpellcastingProperties | null;
+  saving_throws: AbilityKey[] | null;
 };
 
 export interface ClassSpellLinkDTO {
@@ -111,6 +113,7 @@ export interface CreateClassDTO {
   hitDie: number;
   features?: ClassFeature[];
   spellcastingProperties?: SpellcastingProperties | null;
+  savingThrows?: AbilityKey[] | null;
   resources?: CreateClassResourceDTO[];
 }
 
@@ -146,6 +149,8 @@ export type ClassDataReturn = {
   hitDie: number;
   features: ClassFeature[];
   spellcastingProperties: SpellcastingProperties | null;
+  /** Saving throw proficiencies; empty for classes made before saving throws existed */
+  savingThrows: AbilityKey[];
   resources: ClassResourceDataReturn[];
   createdAt: Date;
 };
@@ -168,6 +173,7 @@ export type ClassDetailAIResponse = {
   description: string;
   hitDie: number;
   spellcastingProperties: SpellcastingProperties | null;
+  savingThrows: AbilityKey[];
 };
 
 export type ClassFeaturesAIResponse = {

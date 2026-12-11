@@ -3,6 +3,7 @@ import { catchFetchError } from '@/utils/utility';
 import { QuestStatusEnum, type EquipmentSlot } from '@/utils/enums';
 import type { FetchResponse, ErrorResponse } from '@/models/globalInterfaces';
 import type {
+  ChapterJournalEntry,
   CharacterPanel,
   CharacterPanelChange,
   CheckCard,
@@ -30,6 +31,10 @@ export class PlayApi {
 
   start(campaignId: number): ApiResult<{ processId: string }> {
     return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/start`));
+  }
+
+  getChapters(campaignId: number): ApiResult<ChapterJournalEntry[]> {
+    return unwrap(axiosPrivate.get(`/play/campaign/${campaignId}/chapters`));
   }
 
   getScene(campaignId: number): ApiResult<PlayScene> {
@@ -79,6 +84,11 @@ export class PlayApi {
   answerGrant(campaignId: number, grantId: number, isAccepted: boolean): ApiResult<ItemGrant> {
     const answer = isAccepted ? 'accept' : 'decline';
     return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/grants/${grantId}/${answer}`));
+  }
+
+  /** Every quest the player has heard of, active ones first */
+  getQuests(campaignId: number): ApiResult<PlayerQuest[]> {
+    return unwrap(axiosPrivate.get(`/quest/campaign/${campaignId}`));
   }
 
   getOfferedQuests(campaignId: number): ApiResult<PlayerQuest[]> {
