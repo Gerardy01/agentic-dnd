@@ -40,6 +40,20 @@ import CharacterCondition from '@/models/characterCondition/characterCondition.m
 import PlayerAction from '@/models/playerAction/playerAction.model';
 import SkillCheck from '@/models/skillCheck/skillCheck.model';
 import Combat from '@/models/combat/combat.model';
+import Blueprint from '@/models/blueprint/blueprint.model';
+import BlueprintWorld from '@/models/blueprint/blueprintWorld.model';
+import BlueprintFaction from '@/models/blueprint/blueprintFaction.model';
+import BlueprintArea from '@/models/blueprint/blueprintArea.model';
+import BlueprintAreaFaction from '@/models/blueprint/blueprintAreaFaction.model';
+import BlueprintPoi from '@/models/blueprint/blueprintPoi.model';
+import BlueprintRace from '@/models/blueprint/blueprintRace.model';
+import BlueprintClass from '@/models/blueprint/blueprintClass.model';
+import BlueprintClassResource from '@/models/blueprint/blueprintClassResource.model';
+import BlueprintSpell from '@/models/blueprint/blueprintSpell.model';
+import BlueprintClassSpell from '@/models/blueprint/blueprintClassSpell.model';
+import BlueprintItem from '@/models/blueprint/blueprintItem.model';
+import BlueprintNpc from '@/models/blueprint/blueprintNpc.model';
+import BlueprintMonster from '@/models/blueprint/blueprintMonster.model';
 
 // ==========================================
 // Relationships / Associations
@@ -205,6 +219,15 @@ Combat.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
 // CampaignGameState <-> Current POI
 CampaignGameState.belongsTo(POI, { foreignKey: 'current_poi_id', as: 'currentPoi' });
 
+// Blueprint <-> its content (Workshop). Only the joins that are read are declared; the migration owns the cascades.
+BlueprintArea.hasMany(BlueprintPoi, { foreignKey: 'area_id', as: 'pois' });
+BlueprintPoi.belongsTo(BlueprintArea, { foreignKey: 'area_id', as: 'area' });
+BlueprintArea.hasMany(BlueprintAreaFaction, { foreignKey: 'area_id', as: 'factionLinks' });
+BlueprintAreaFaction.belongsTo(BlueprintFaction, { foreignKey: 'faction_id', as: 'faction' });
+BlueprintClass.hasMany(BlueprintClassResource, { foreignKey: 'class_id', as: 'resources' });
+BlueprintNpc.belongsTo(BlueprintRace, { foreignKey: 'race_id', as: 'race' });
+BlueprintNpc.belongsTo(BlueprintPoi, { foreignKey: 'poi_id', as: 'poi' });
+
 export {
   sequelize,
   Account,
@@ -247,4 +270,18 @@ export {
   PlayerAction,
   SkillCheck,
   Combat,
+  Blueprint,
+  BlueprintWorld,
+  BlueprintFaction,
+  BlueprintArea,
+  BlueprintAreaFaction,
+  BlueprintPoi,
+  BlueprintRace,
+  BlueprintClass,
+  BlueprintClassResource,
+  BlueprintSpell,
+  BlueprintClassSpell,
+  BlueprintItem,
+  BlueprintNpc,
+  BlueprintMonster,
 };

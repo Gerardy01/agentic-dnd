@@ -152,7 +152,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     try {
       const campaign = await this.campaignService.getById(campaignId, accountId);
       const worlds = await this.worldService.getWorldsByCampaignIds([campaign.id]);
-      successParameter = await this.calculateSuccessParameter(campaignId, worlds[0]);
+      successParameter = await this.calculateSuccessParameter(campaign, worlds[0]);
     } catch (error) {
       this.generationTrackerService.finish(accountId, processId);
       sseManager.closeChannel(processId);
@@ -922,7 +922,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     const world = worlds[0];
 
     // Calculate success parameters
-    const successParameter = await this.calculateSuccessParameter(campaignId, world);
+    const successParameter = await this.calculateSuccessParameter(campaign, world);
     const activeCampaignIds = await this.campaignService.getActiveCampaignIds([campaign.id]);
 
     return {
@@ -942,9 +942,10 @@ export class CampaignOrchestration implements ICampaignOrchestration {
    * Calculate which campaign modules have been successfully generated
    */
   private async calculateSuccessParameter(
-    campaignId: number,
+    campaign: CampaignDataReturn,
     world?: { id: number } | null
   ): Promise<CampaignSuccessParameter> {
+    const campaignId = campaign.id;
     const successParameter: CampaignSuccessParameter = {
       world: false,
       factions: false,
@@ -956,6 +957,11 @@ export class CampaignOrchestration implements ICampaignOrchestration {
       items: false,
       spells: false,
     };
+
+    // A copy of a blueprint is complete: a module its author left empty must not block Start or be generated
+    if (campaign.sourceBlueprintId !== null) {
+      return Object.fromEntries(Object.keys(successParameter).map((key) => [key, true])) as CampaignSuccessParameter;
+    }
 
     // Check world & map
     if (world) {

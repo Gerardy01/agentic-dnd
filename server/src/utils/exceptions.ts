@@ -1,4 +1,5 @@
 import type { ActiveGenerationReturn } from '@/interfaces/ICampaign';
+import type { ReadinessIssue } from '@/interfaces/IWorkshop';
 
 export class ExistData extends Error {
   constructor(message: string) {
@@ -47,6 +48,22 @@ export class Conflict extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'ConflictError';
+  }
+}
+
+/** The body passed its schema but refers to something that is not there, or breaks a rule of one field. */
+export class InvalidFields extends Error {
+  constructor(public readonly errors: { field: string; message: string }[]) {
+    super('bad request');
+    this.name = 'InvalidFieldsError';
+  }
+}
+
+/** A blueprint still has blockers, so no campaign can be made from it. */
+export class BlueprintNotReady extends Error {
+  constructor(public readonly blockers: ReadinessIssue[]) {
+    super('The blueprint is not ready yet');
+    this.name = 'BlueprintNotReadyError';
   }
 }
 

@@ -13,7 +13,7 @@ import {
   ItemDataReturn,
   CreateItemRecord,
 } from '@/interfaces/IItem';
-import { slugify } from '@/utils/slugify';
+import { slugify, uniqueSlug } from '@/utils/slugify';
 
 // ==========================================
 // Zod schemas for AI response validation
@@ -282,7 +282,8 @@ export class ItemService implements IItemService {
   // ------------------------------------------
 
   async create(data: CreateItemDTO, campaignId: number, transaction?: Transaction): Promise<ItemDataReturn> {
-    const item = await this.itemRepository.create(this.toRecord(data, campaignId), transaction);
+    const [unique] = await this.withUniqueSlugs([data], campaignId, transaction);
+    const item = await this.itemRepository.create(this.toRecord(unique, campaignId), transaction);
 
     return this.toReturn(item);
   }
@@ -291,7 +292,7 @@ export class ItemService implements IItemService {
     if (data.length === 0) return [];
 
     const items = await this.itemRepository.bulkCreate(
-      data.map((itemData) => this.toRecord(itemData, campaignId)),
+      (await this.withUniqueSlugs(data, campaignId, transaction)).map((itemData) => this.toRecord(itemData, campaignId)),
       transaction
     );
 
@@ -348,5 +349,21 @@ export class ItemService implements IItemService {
       overrideBonus: item.override_bonus,
       createdAt: item.created_at,
     };
+  }
+
+  /** (campaign_id, slug) is unique: a repeated or empty slug gets a fallback or a numbered suffix. */
+  private async withUniqueSlugs(
+    data: CreateItemDTO[],
+    campaignId: number,
+    transaction?: Transaction
+  ): Promise<CreateItemDTO[]> {
+    const items = await this.itemRepository.findSlugsByCampaignId(campaignId, transaction);
+    const taken = new Set(items.map((item) => item.slug));
+
+    return data.map((item) => {
+      const slug = uniqueSlug(item.slug || slugify(item.name), taken, 'item');
+      taken.add(slug);
+      return { ...item, slug };
+    });
   }
 }

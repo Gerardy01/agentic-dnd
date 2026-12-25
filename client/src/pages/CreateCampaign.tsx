@@ -1,4 +1,4 @@
-import { Alert, Button, Form, Input, Select } from 'antd';
+import { Alert, Button, Form, Input, Segmented, Select } from 'antd';
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -13,12 +13,15 @@ import { useTranslation } from 'react-i18next';
 import useCreateCampaign, {
   CAMPAIGN_PROMPT_MAX_LENGTH,
   CAMPAIGN_SEED_KEYS,
+  CampaignSourceEnum,
+  type CampaignSource,
 } from '@/hooks/campaign/useCreateCampaign';
 
 // components
 import CampaignForgeProgressModal from '@/components/campaign/create/CampaignForgeProgressModal';
 import CampaignForgeManifest from '@/components/campaign/create/CampaignForgeManifest';
 import CampaignForgeSummary from '@/components/campaign/create/CampaignForgeSummary';
+import BlueprintCampaignForm from '@/components/campaign/create/BlueprintCampaignForm';
 
 // constants
 import { CAMPAIGN_LANGUAGE_OPTIONS } from '@/constants/selections';
@@ -47,6 +50,8 @@ export default function CreateCampaign() {
     handleFinishAndProceed,
     handleAddSeed,
     handleCancel,
+    source,
+    setSource,
   } = useCreateCampaign();
 
   const { t } = useTranslation();
@@ -79,6 +84,22 @@ export default function CreateCampaign() {
           {errorMsg && <Alert message={errorMsg} type="error" showIcon style={styles.alert} />}
 
           {!creationResult && (
+            <Segmented<CampaignSource>
+              block
+              value={source}
+              onChange={setSource}
+              disabled={loading}
+              style={styles.sourceSwitch}
+              options={[
+                { value: CampaignSourceEnum.AI, label: t('workshop.fromBlueprint.describe') },
+                { value: CampaignSourceEnum.BLUEPRINT, label: t('workshop.fromBlueprint.use') },
+              ]}
+            />
+          )}
+
+          {!creationResult && source === CampaignSourceEnum.BLUEPRINT && <BlueprintCampaignForm />}
+
+          {!creationResult && source === CampaignSourceEnum.AI && (
             <Form
               form={form}
               layout="vertical"
@@ -219,7 +240,7 @@ export default function CreateCampaign() {
           )}
         </section>
 
-        <CampaignForgeSummary />
+        {source === CampaignSourceEnum.AI && <CampaignForgeSummary />}
       </div>
 
       {/* Shown for the first generation and for continuing it, so progress never sits inside the page */}
@@ -272,6 +293,9 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '17px',
     maxWidth: '760px',
     marginBottom: '32px',
+  },
+  sourceSwitch: {
+    marginBottom: '24px',
   },
   alert: {
     marginBottom: '20px',

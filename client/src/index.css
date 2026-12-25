@@ -234,6 +234,11 @@ h6,
   border-radius: 3px 3px 0 0;
 }
 
+/* Blueprint editor: the tab labels start where the tab content does */
+.workshop-tabs > .ant-tabs-nav {
+  padding: 0 16px;
+}
+
 /* Campaign overview */
 .overview-layout {
   display: grid;

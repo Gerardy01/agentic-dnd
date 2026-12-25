@@ -9,10 +9,10 @@ import { ILoreRepository } from '@/repositories/lore.repository';
 import { IPOINPCRepository } from '@/repositories/poiNpc.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
-import { AreaPosition, Point2D, settleArea, settleChart, settlePoi } from '@/utils/worldChart';
+import { AreaPosition, Point2D, SettledChart, settleArea, settleChart, settlePoi } from '@/utils/worldChart';
 import { sanitizeTileSvg } from '@/utils/svgSanitizer';
 import { DEFAULT_TILE_COLORS, FALLBACK_TILE_KINDS } from '@/constants/poiTiles';
-import { PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
+import { MapDrawStepEnum, PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import {
@@ -165,6 +165,22 @@ export type ChartWorldMapInput = {
   mapOverview: string | null;
 };
 
+/** What the cartographer is told about a world */
+export type ChartPlaces = {
+  mapOverview: string | null;
+  /** Parents before their children */
+  areas: {
+    id: number;
+    parentId: number | null;
+    depth: number;
+    levelType: string;
+    name: string;
+    description: string | null;
+    descriptiveLocation: string | null;
+  }[];
+  pois: { id: number; areaId: number; name: string; descriptiveLocation: string | null }[];
+};
+
 export enum WorldPlaceKindEnum {
   AREA = 'area',
   POI = 'poi',
@@ -248,6 +264,9 @@ export type DrawPOIMapInput = {
   type: string;
   description: string;
   descriptiveOverview: string;
+  /** The player's wishes for the layout */
+  layoutPrompt?: string | null;
+  onProgress?: (step: MapDrawStepEnum) => void;
 };
 
 type POIExpansionContext = {
@@ -317,6 +336,9 @@ export interface IWorldService {
   placeOnWorldMap(mapId: number, kind: WorldPlaceKindEnum, id: number): Promise<void>;
   /** The charted places of the campaign's world map; null when the map was never charted */
   getChart(campaignId: number): Promise<WorldChartReturn | null>;
+  /** Where the given places belong on the world map (one model call). Makes no DB writes. */
+  proposeWorldChart(places: ChartPlaces): Promise<SettledChart>;
+  saveChart(mapId: number, chart: SettledChart, transaction?: Transaction): Promise<void>;
   /** Draws the grid map and tile display of one new POI (two model calls). Makes no DB writes. */
   drawPOIMap(input: DrawPOIMapInput): Promise<{ map: string; tileDisplay: PoiTileDisplay }>;
 }
@@ -1158,7 +1180,8 @@ export class WorldService implements IWorldService {
   private async _generatePOIAscii(
     ctx: POIDrawingContext,
     type: string,
-    detail: Pick<POIDetailAIResponse, 'name' | 'description' | 'descriptiveOverview'>
+    detail: Pick<POIDetailAIResponse, 'name' | 'description' | 'descriptiveOverview'>,
+    layoutPrompt?: string | null
   ): Promise<POIAsciiResult> {
     const userMessage = [
       this.getLanguageInstruction(),
@@ -1177,6 +1200,7 @@ export class WorldService implements IWorldService {
       '',
       'Descriptive Overview:',
       detail.descriptiveOverview,
+      ...(layoutPrompt ? ['', 'Layout instructions:', layoutPrompt] : []),
     ].join('\n');
 
     const parsed = await this.aiProvider.chatJSON(
@@ -1481,32 +1505,41 @@ export class WorldService implements IWorldService {
     const areas = await this.areaRepository.findAllByMapIdWithPois(input.mapId);
     if (areas.length === 0) return null;
 
-    const pois = areas.flatMap((area) => area.pois ?? []);
+    const chart = await this.proposeWorldChart({
+      mapOverview: input.mapOverview,
+      areas: areas.map((area) => ({
+        id: area.id,
+        parentId: area.parent_area_id,
+        depth: area.depth,
+        levelType: area.level_type,
+        name: area.name,
+        description: area.description,
+        descriptiveLocation: area.descriptive_location,
+      })),
+      pois: areas
+        .flatMap((area) => area.pois ?? [])
+        .map((poi) => ({ id: poi.id, areaId: poi.area_id, name: poi.name, descriptiveLocation: poi.descriptive_location })),
+    });
+    await this.saveChart(input.mapId, chart, transaction);
+
+    this.logger.success(`Charted the world map: ${chart.areas.size} areas, ${chart.pois.size} POIs, ${chart.widthKm} km wide`);
+    return { areas: chart.areas.size, pois: chart.pois.size };
+  }
+
+  async proposeWorldChart({ mapOverview, areas, pois }: ChartPlaces): Promise<SettledChart> {
     const userMessage = [
       'Map overview:',
-      input.mapOverview ?? 'None',
+      mapOverview ?? 'None',
       '',
       'Areas:',
       JSON.stringify(
-        areas.map((area) => ({
-          id: area.id,
-          parentId: area.parent_area_id,
-          depth: area.depth,
-          levelType: area.level_type,
-          name: area.name,
-          description: (area.description ?? '').slice(0, 300),
-          descriptiveLocation: area.descriptive_location,
-        })),
+        areas.map((area) => ({ ...area, description: (area.description ?? '').slice(0, 300) })),
         null,
         2
       ),
       '',
       'POIs:',
-      JSON.stringify(
-        pois.map((poi) => ({ id: poi.id, areaId: poi.area_id, name: poi.name, descriptiveLocation: poi.descriptive_location })),
-        null,
-        2
-      ),
+      JSON.stringify(pois, null, 2),
     ].join('\n');
 
     const proposal = await this.aiProvider.chatJSON(
@@ -1517,22 +1550,17 @@ export class WorldService implements IWorldService {
       { validate: (raw) => ChartAISchema.parse(raw) }
     );
 
-    const chart = settleChart(
-      areas.map((area) => ({ id: area.id, parentId: area.parent_area_id, depth: area.depth })),
-      pois.map((poi) => ({ id: poi.id, areaId: poi.area_id })),
-      proposal
-    );
+    return settleChart(areas, pois, proposal);
+  }
 
-    await this.mapRepository.updateWidthKm(input.mapId, chart.widthKm, transaction);
+  async saveChart(mapId: number, chart: SettledChart, transaction?: Transaction): Promise<void> {
+    await this.mapRepository.updateWidthKm(mapId, chart.widthKm, transaction);
     for (const [areaId, position] of chart.areas) {
       await this.areaRepository.updatePosition(areaId, position, transaction);
     }
     for (const [poiId, position] of chart.pois) {
       await this.poiRepository.updatePosition(poiId, position, transaction);
     }
-
-    this.logger.success(`Charted the world map: ${chart.areas.size} areas, ${chart.pois.size} POIs, ${chart.widthKm} km wide`);
-    return { areas: chart.areas.size, pois: chart.pois.size };
   }
 
   async placeOnWorldMap(mapId: number, kind: WorldPlaceKindEnum, id: number): Promise<void> {
@@ -1648,7 +1676,9 @@ export class WorldService implements IWorldService {
     const detail = { name: input.name, description: input.description, descriptiveOverview: input.descriptiveOverview };
 
     this.logger.info(`Drawing the map of a new place "${input.name}" (${input.type})...`);
-    const poiMap = await this._generatePOIAscii(drawing, input.type, detail);
+    input.onProgress?.(MapDrawStepEnum.LAYOUT);
+    const poiMap = await this._generatePOIAscii(drawing, input.type, detail, input.layoutPrompt);
+    input.onProgress?.(MapDrawStepEnum.TILES);
     // A failed tile display falls back to defaults inside; the map itself is never lost
     const tileDisplay = await this._generatePOITileDisplay(drawing, input.type, detail, poiMap, 0);
 

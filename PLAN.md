@@ -969,6 +969,14 @@ Tick them off here as they are built.
 - [ ] A rest cannot be interrupted (ambush, watch); the DM can only narrate it
 - [ ] Temporary effects with a turn duration are not ended by a rest
 
+### Workshop (`WORKSHOP_BE.md`, `WORKSHOP_FE.md`)
+- [x] Backend: blueprints in their own tables, modules, maps, copy to a campaign, monsters (migration 059)
+- [ ] Run `npm run db:migrate` on the real database (059); the new server code needs it for every campaign query
+- [ ] Campaign, faction and similar responses have no `createdAt` (services read `created_at`), so cards show no date
+- [x] Frontend: `/workshop` list and editor, class page, "Use a blueprint" on Create Campaign; checked in a browser 2026-12-25 on a scratch database with the AI stubbed
+- [ ] Workshop FE: coming back to the World & Map tab while a map is still drawing shows no progress bar (the map is saved; reopen the tab after it finishes)
+- [ ] Try with a real model: tilemap with layout instructions, world map, opening and a fight on a copied campaign
+
 ### Tool search (§9c)
 - [ ] Try with a real model; tune `ALWAYS_LOADED` and `SEARCH_HINTS` from the agent logs (which tools get searched every turn → load them always)
 

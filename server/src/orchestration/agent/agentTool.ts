@@ -124,6 +124,9 @@ export function toJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
     case z.ZodFirstPartyTypeKind.ZodNullable:
     case z.ZodFirstPartyTypeKind.ZodDefault:
       return { ...toJsonSchema(definition.innerType), ...description };
+    // preprocess / refine: the model is told about the value the schema ends up checking
+    case z.ZodFirstPartyTypeKind.ZodEffects:
+      return { ...toJsonSchema(definition.schema), ...description };
     case z.ZodFirstPartyTypeKind.ZodString:
       return { type: 'string', ...description };
     case z.ZodFirstPartyTypeKind.ZodNumber: {

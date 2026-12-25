@@ -1,9 +1,10 @@
 import { Response } from 'express';
 import { CampaignProgressUpdate } from '@/interfaces/IProgress';
+import { MapDrawProgress } from '@/interfaces/IWorkshop';
 
-export interface SSEProgressEvent extends CampaignProgressUpdate {
+export type SSEProgressEvent = (CampaignProgressUpdate | MapDrawProgress) & {
   type: 'step';
-}
+};
 
 export interface SSECompleteEvent {
   type: 'complete';
@@ -91,7 +92,7 @@ export class SSEManager {
   /**
    * Emits a milestone step event (e.g. [1/11] ...) to the process channel.
    */
-  emitStep(processId: string, data: Omit<SSEProgressEvent, 'type'>): void {
+  emitStep(processId: string, data: CampaignProgressUpdate | MapDrawProgress): void {
     const event: SSEProgressEvent = {
       type: 'step',
       ...data,

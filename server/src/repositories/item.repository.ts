@@ -11,6 +11,7 @@ export interface IItemRepository {
   bulkCreate(records: CreateItemRecord[], transaction?: Transaction): Promise<Item[]>;
   countByCampaignId(campaignId: number): Promise<number>;
   findAllByCampaignId(campaignId: number): Promise<Item[]>;
+  findSlugsByCampaignId(campaignId: number, transaction?: Transaction): Promise<Item[]>;
 }
 
 export class ItemRepository implements IItemRepository {
@@ -30,6 +31,14 @@ export class ItemRepository implements IItemRepository {
     return await Item.findAll({
       where: { campaign_id: campaignId },
       order: [['created_at', 'ASC']],
+    });
+  }
+
+  async findSlugsByCampaignId(campaignId: number, transaction?: Transaction): Promise<Item[]> {
+    return await Item.findAll({
+      where: { campaign_id: campaignId },
+      attributes: ['slug'],
+      transaction: transaction ?? undefined,
     });
   }
 }

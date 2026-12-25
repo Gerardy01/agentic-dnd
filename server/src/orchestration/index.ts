@@ -16,6 +16,10 @@ import { PlayOrchestration } from '@/orchestration/playOrchestration';
 import { QuestOrchestration } from '@/orchestration/questOrchestration';
 import { CharacterPanelOrchestration } from '@/orchestration/characterPanelOrchestration';
 import { CombatOrchestration } from '@/orchestration/combat/combatOrchestration';
+import { BlueprintOrchestration, BlueprintEntryServices } from '@/orchestration/workshop/blueprintOrchestration';
+import { BlueprintContentOrchestration } from '@/orchestration/workshop/blueprintContentOrchestration';
+import { BlueprintMapOrchestration } from '@/orchestration/workshop/blueprintMapOrchestration';
+import { BlueprintCopyOrchestration } from '@/orchestration/workshop/blueprintCopyOrchestration';
 import { AgentEngine } from '@/orchestration/agent/agentEngine';
 import { createAgentTools } from '@/orchestration/agent/tools';
 import { accountService, authService } from '@/services';
@@ -44,6 +48,16 @@ import {
   sceneService,
   equipmentService,
   spellbookService,
+  mapDrawTrackerService,
+  blueprintService,
+  blueprintPlaceService,
+  blueprintClassService,
+  blueprintFactionService,
+  blueprintRaceService,
+  blueprintSpellService,
+  blueprintItemService,
+  blueprintMonsterService,
+  blueprintNpcService,
 } from '@/services';
 import { aiProvider, bcryptHashProvider } from '@/provider';
 
@@ -234,4 +248,58 @@ export const characterPanelOrchestration = new CharacterPanelOrchestration(
   playerActionService,
   skillCheckService,
   combatService
+);
+
+// ==========================================
+// Workshop
+// ==========================================
+
+const blueprintEntryServices: BlueprintEntryServices = {
+  factions: blueprintFactionService,
+  races: blueprintRaceService,
+  spells: blueprintSpellService,
+  items: blueprintItemService,
+  monsters: blueprintMonsterService,
+  npcs: blueprintNpcService,
+};
+
+export const blueprintOrchestration = new BlueprintOrchestration(
+  blueprintService,
+  blueprintPlaceService,
+  blueprintClassService,
+  blueprintEntryServices,
+  classService
+);
+
+export const blueprintContentOrchestration = new BlueprintContentOrchestration(
+  blueprintService,
+  blueprintPlaceService,
+  blueprintClassService,
+  blueprintEntryServices
+);
+
+export const blueprintMapOrchestration = new BlueprintMapOrchestration(
+  blueprintOrchestration,
+  blueprintService,
+  blueprintPlaceService,
+  blueprintEntryServices,
+  worldService,
+  campaignService,
+  mapDrawTrackerService
+);
+
+export const blueprintCopyOrchestration = new BlueprintCopyOrchestration(
+  blueprintOrchestration,
+  blueprintPlaceService,
+  blueprintClassService,
+  blueprintEntryServices,
+  campaignService,
+  worldService,
+  factionService,
+  raceService,
+  classService,
+  spellService,
+  itemService,
+  npcService,
+  monsterService
 );

@@ -38,6 +38,39 @@ import { ItemGrantRepository } from '@/repositories/itemGrant.repository';
 import { PlayerActionRepository } from '@/repositories/playerAction.repository';
 import { SkillCheckRepository } from '@/repositories/skillCheck.repository';
 import { CombatRepository } from '@/repositories/combat.repository';
+import { BlueprintRepository } from '@/repositories/blueprint.repository';
+import { BlueprintPoiRepository } from '@/repositories/blueprintPoi.repository';
+import { BlueprintRowRepository } from '@/repositories/blueprintRow.repository';
+import { BlueprintChildRepository } from '@/repositories/blueprintChild.repository';
+import {
+  BlueprintArea,
+  BlueprintAreaFaction,
+  BlueprintClass,
+  BlueprintClassResource,
+  BlueprintClassSpell,
+  BlueprintFaction,
+  BlueprintItem,
+  BlueprintMonster,
+  BlueprintNpc,
+  BlueprintPoi,
+  BlueprintRace,
+  BlueprintSpell,
+  BlueprintWorld,
+} from '@/models';
+import type {
+  BlueprintAreaFactionRecord,
+  BlueprintAreaRecord,
+  BlueprintClassRecord,
+  BlueprintClassResourceRecord,
+  BlueprintClassSpellRecord,
+  BlueprintFactionRecord,
+  BlueprintItemRecord,
+  BlueprintMonsterRecord,
+  BlueprintNpcRecord,
+  BlueprintRaceRecord,
+  BlueprintSpellRecord,
+  BlueprintWorldRecord,
+} from '@/interfaces/IWorkshop';
 
 export const accountRepository = new AccountRepository();
 export const otpAuthRepository = new OtpAuthRepository();
@@ -79,3 +112,47 @@ export const itemGrantRepository = new ItemGrantRepository();
 export const playerActionRepository = new PlayerActionRepository();
 export const skillCheckRepository = new SkillCheckRepository();
 export const combatRepository = new CombatRepository();
+
+// Workshop blueprints
+export const blueprintRepository = new BlueprintRepository();
+export const blueprintPoiRepository = new BlueprintPoiRepository();
+export const blueprintWorldRepository = new BlueprintRowRepository<BlueprintWorld, BlueprintWorldRecord>(BlueprintWorld);
+export const blueprintFactionRepository = new BlueprintRowRepository<BlueprintFaction, BlueprintFactionRecord>(BlueprintFaction);
+export const blueprintRaceRepository = new BlueprintRowRepository<BlueprintRace, BlueprintRaceRecord>(BlueprintRace);
+export const blueprintSpellRepository = new BlueprintRowRepository<BlueprintSpell, BlueprintSpellRecord>(BlueprintSpell);
+export const blueprintItemRepository = new BlueprintRowRepository<BlueprintItem, BlueprintItemRecord>(BlueprintItem);
+export const blueprintMonsterRepository = new BlueprintRowRepository<BlueprintMonster, BlueprintMonsterRecord>(BlueprintMonster);
+export const blueprintNpcRepository = new BlueprintRowRepository<BlueprintNpc, BlueprintNpcRecord>(BlueprintNpc, {
+  include: [
+    { model: BlueprintRace, as: 'race', attributes: ['id', 'name'] },
+    { model: BlueprintPoi, as: 'poi', attributes: ['id', 'name'] },
+  ],
+});
+export const blueprintClassRepository = new BlueprintRowRepository<BlueprintClass, BlueprintClassRecord>(BlueprintClass, {
+  include: [{ model: BlueprintClassResource, as: 'resources' }],
+  order: [['id', 'ASC'], [{ model: BlueprintClassResource, as: 'resources' }, 'id', 'ASC']],
+});
+export const blueprintAreaRepository = new BlueprintRowRepository<BlueprintArea, BlueprintAreaRecord>(BlueprintArea, {
+  include: [
+    { model: BlueprintPoi, as: 'pois' },
+    { model: BlueprintAreaFaction, as: 'factionLinks', include: [{ model: BlueprintFaction, as: 'faction' }] },
+  ],
+  order: [
+    ['depth', 'ASC'],
+    ['id', 'ASC'],
+    [{ model: BlueprintPoi, as: 'pois' }, 'id', 'ASC'],
+    [{ model: BlueprintAreaFaction, as: 'factionLinks' }, 'id', 'ASC'],
+  ],
+});
+export const blueprintClassResourceRepository = new BlueprintChildRepository<BlueprintClassResource, BlueprintClassResourceRecord>(
+  BlueprintClassResource,
+  'class_id'
+);
+export const blueprintClassSpellRepository = new BlueprintChildRepository<BlueprintClassSpell, BlueprintClassSpellRecord>(
+  BlueprintClassSpell,
+  'class_id'
+);
+export const blueprintAreaFactionRepository = new BlueprintChildRepository<BlueprintAreaFaction, BlueprintAreaFactionRecord>(
+  BlueprintAreaFaction,
+  'area_id'
+);

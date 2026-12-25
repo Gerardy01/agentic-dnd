@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Form, type FormProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { campaignApi } from '@/api';
@@ -32,8 +32,20 @@ export const CAMPAIGN_SEED_KEYS = [
 
 export type CampaignSeedKey = (typeof CAMPAIGN_SEED_KEYS)[number];
 
+export const CampaignSourceEnum = {
+  AI: 'ai',
+  BLUEPRINT: 'blueprint',
+} as const;
+
+export type CampaignSource = (typeof CampaignSourceEnum)[keyof typeof CampaignSourceEnum];
+
 export default function useCreateCampaign() {
   const navigate = useNavigate();
+  // A blueprint in the URL opens on that side of the switch
+  const [searchParams] = useSearchParams();
+  const [source, setSource] = useState<CampaignSource>(
+    searchParams.get('blueprint') ? CampaignSourceEnum.BLUEPRINT : CampaignSourceEnum.AI
+  );
   const [form] = Form.useForm<CreateCampaignFormValues>();
   const promptValue = Form.useWatch('prompt', form) ?? '';
   const [loading, setLoading] = useState<boolean>(false);
@@ -337,5 +349,7 @@ export default function useCreateCampaign() {
     handleFinishAndProceed,
     handleAddSeed,
     handleCancel,
+    source,
+    setSource,
   };
 }

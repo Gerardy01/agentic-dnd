@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { authenticate, validateRequest } from '@/utils/middleware';
 import { CreateCampaignSchema } from '@/schema/campaignSchema';
 import CampaignController from '@/controller/campaignController';
+import WorkshopController from '@/controller/workshop.controller';
+import { CreateFromBlueprintSchema } from '@/schema/workshopSchema';
 
 const campaignRoutes = Router();
 
@@ -10,6 +12,13 @@ campaignRoutes.post(
   authenticate,
   validateRequest(CreateCampaignSchema),
   CampaignController.createCampaign,
+);
+
+campaignRoutes.post(
+  '/from-blueprint',
+  authenticate,
+  validateRequest(CreateFromBlueprintSchema),
+  WorkshopController.createCampaign,
 );
 
 campaignRoutes.post(

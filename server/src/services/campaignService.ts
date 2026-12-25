@@ -39,6 +39,7 @@ export class CampaignService implements ICampaignService {
         name: data.name,
         theme_prompt: data.themePrompt,
         language: data.language ?? 'en',
+        source_blueprint_id: data.sourceBlueprintId ?? null,
       },
       transaction
     );
@@ -49,6 +50,7 @@ export class CampaignService implements ICampaignService {
       name: campaign.name,
       themePrompt: campaign.theme_prompt,
       language: campaign.language,
+      sourceBlueprintId: campaign.source_blueprint_id,
       createdAt: campaign.created_at,
     };
   }
@@ -97,6 +99,7 @@ export class CampaignService implements ICampaignService {
       name: campaign.name,
       themePrompt: campaign.theme_prompt,
       language: campaign.language,
+      sourceBlueprintId: campaign.source_blueprint_id,
       createdAt: campaign.created_at,
     };
   }
@@ -110,6 +113,7 @@ export class CampaignService implements ICampaignService {
       name: campaign.name,
       themePrompt: campaign.theme_prompt,
       language: campaign.language,
+      sourceBlueprintId: campaign.source_blueprint_id,
       createdAt: campaign.created_at,
     }));
   }

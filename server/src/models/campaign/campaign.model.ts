@@ -8,6 +8,7 @@ class Campaign extends Model {
   declare public name: string;
   declare public theme_prompt: string | null;
   declare public language: string;
+  declare public source_blueprint_id: number | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
   declare public readonly deleted_at: Date | null;
@@ -42,6 +43,10 @@ Campaign.init(
       type: DataTypes.STRING(50),
       allowNull: false,
       defaultValue: 'en',
+    },
+    source_blueprint_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
   },
   {

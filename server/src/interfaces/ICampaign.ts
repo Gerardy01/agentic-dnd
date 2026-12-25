@@ -21,6 +21,7 @@ export interface CreateCampaignDTO {
   name: string;
   themePrompt: string;
   language: string;
+  sourceBlueprintId?: number | null;
 }
 
 export interface CreateCampaignGameStateDTO {
@@ -68,6 +69,8 @@ export type CampaignDataReturn = {
   name: string;
   themePrompt: string | null;
   language: string;
+  /** Set when the campaign was copied from a Workshop blueprint */
+  sourceBlueprintId: number | null;
   createdAt: Date;
   successParameter?: CampaignSuccessParameter;
 };
@@ -119,6 +122,7 @@ export type CreateCampaignRecord = {
   name: string;
   theme_prompt: string;
   language: string;
+  source_blueprint_id?: number | null;
 };
 
 export type CreateCampaignGameStateRecord = {

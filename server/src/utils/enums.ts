@@ -1,3 +1,32 @@
+/** The Workshop editor tab a readiness issue belongs to */
+export enum WorkshopModuleEnum {
+  WORLD = 'world',
+  FACTIONS = 'factions',
+  RACES = 'races',
+  CLASSES = 'classes',
+  ITEMS = 'items',
+  NPCS = 'npcs',
+}
+
+export enum ReadinessCodeEnum {
+  WORLD_MISSING = 'WORLD_MISSING',
+  AREA_MISSING = 'AREA_MISSING',
+  POI_WITH_MAP_MISSING = 'POI_WITH_MAP_MISSING',
+  RACE_MISSING = 'RACE_MISSING',
+  CLASS_MISSING = 'CLASS_MISSING',
+  FACTIONS_EMPTY = 'FACTIONS_EMPTY',
+  NPCS_EMPTY = 'NPCS_EMPTY',
+  ITEMS_EMPTY = 'ITEMS_EMPTY',
+  POI_WITHOUT_MAP = 'POI_WITHOUT_MAP',
+  NOT_ON_WORLD_MAP = 'NOT_ON_WORLD_MAP',
+  CASTER_WITHOUT_SPELLS = 'CASTER_WITHOUT_SPELLS',
+}
+
+export enum MapDrawStepEnum {
+  LAYOUT = 'layout',
+  TILES = 'tiles',
+}
+
 export enum EventTypeEnum {
   OTP_GENERATED = 'otpGenerated',
 }
