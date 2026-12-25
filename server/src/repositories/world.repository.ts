@@ -11,6 +11,7 @@ export interface IWorldRepository {
   findOneByCampaignId(campaignId: number): Promise<World | null>;
   findOneIdByCampaignId(campaignId: number): Promise<World | null>;
   findAllByCampaignIds(campaignIds: number[]): Promise<World[]>;
+  updateById(worldId: number, record: Partial<CreateWorldRecord>, transaction?: Transaction): Promise<void>;
 }
 
 export class WorldRepository implements IWorldRepository {
@@ -34,5 +35,9 @@ export class WorldRepository implements IWorldRepository {
         },
       },
     });
+  }
+
+  async updateById(worldId: number, record: Partial<CreateWorldRecord>, transaction?: Transaction): Promise<void> {
+    await World.update(record, { where: { id: worldId }, transaction: transaction ?? undefined });
   }
 }

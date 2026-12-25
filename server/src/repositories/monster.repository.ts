@@ -10,6 +10,9 @@ export interface IMonsterRepository {
   create(record: CreateMonsterRecord, transaction?: Transaction): Promise<Monster>;
   findAllByCampaignId(campaignId: number): Promise<Monster[]>;
   findOneById(monsterId: number, campaignId: number): Promise<Monster | null>;
+  updateById(monsterId: number, record: Partial<CreateMonsterRecord>, transaction?: Transaction): Promise<void>;
+  deleteById(monsterId: number, transaction?: Transaction): Promise<void>;
+  countByCampaignId(campaignId: number): Promise<number>;
 }
 
 export class MonsterRepository implements IMonsterRepository {
@@ -23,5 +26,17 @@ export class MonsterRepository implements IMonsterRepository {
 
   async findOneById(monsterId: number, campaignId: number): Promise<Monster | null> {
     return await Monster.findOne({ where: { id: monsterId, campaign_id: campaignId } });
+  }
+
+  async updateById(monsterId: number, record: Partial<CreateMonsterRecord>, transaction?: Transaction): Promise<void> {
+    await Monster.update(record, { where: { id: monsterId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteById(monsterId: number, transaction?: Transaction): Promise<void> {
+    await Monster.destroy({ where: { id: monsterId }, transaction: transaction ?? undefined });
+  }
+
+  async countByCampaignId(campaignId: number): Promise<number> {
+    return await Monster.count({ where: { campaign_id: campaignId } });
   }
 }

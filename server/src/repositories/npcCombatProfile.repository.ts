@@ -11,6 +11,7 @@ export interface INpcCombatProfileRepository {
   bulkCreate(records: CreateNpcCombatProfileRecord[], transaction?: Transaction): Promise<NPCCombatProfile[]>;
   findOneByNpcId(npcId: number, transaction?: Transaction): Promise<NPCCombatProfile | null>;
   updateHp(profileId: number, hp: number, transaction?: Transaction): Promise<void>;
+  deleteByNpcId(npcId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class NpcCombatProfileRepository implements INpcCombatProfileRepository {
@@ -28,5 +29,9 @@ export class NpcCombatProfileRepository implements INpcCombatProfileRepository {
 
   async updateHp(profileId: number, hp: number, transaction?: Transaction): Promise<void> {
     await NPCCombatProfile.update({ hp }, { where: { id: profileId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteByNpcId(npcId: number, transaction?: Transaction): Promise<void> {
+    await NPCCombatProfile.destroy({ where: { npc_id: npcId }, transaction: transaction ?? undefined });
   }
 }

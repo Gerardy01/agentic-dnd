@@ -12,6 +12,7 @@ import spellRoutes from '@/routes/v1/spellRoutes';
 import characterRoutes from '@/routes/v1/characterRoutes';
 import playRoutes from '@/routes/v1/playRoutes';
 import questRoutes from '@/routes/v1/questRoutes';
+import workshopRoutes from '@/routes/v1/workshopRoutes';
 
 const v1Api = Router();
 
@@ -28,5 +29,6 @@ v1Api.use('/spell', spellRoutes);
 v1Api.use('/character', characterRoutes);
 v1Api.use('/play', playRoutes);
 v1Api.use('/quest', questRoutes);
+v1Api.use('/workshop', workshopRoutes);
 
 export default v1Api;

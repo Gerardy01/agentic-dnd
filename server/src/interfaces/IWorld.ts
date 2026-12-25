@@ -37,6 +37,7 @@ export interface CreateAreaDTO {
 export interface CreatePOIDTO {
   areaId: number;
   name: string;
+  type?: string | null;
   description?: string | null;
   descriptiveOverview?: string | null;
   descriptiveLocation?: string | null;
@@ -247,6 +248,8 @@ export type POIDataReturn = {
   id: number;
   areaId: number;
   name: string;
+  /** Null for places made before the Workshop */
+  type: string | null;
   description: string | null;
   descriptiveOverview: string | null;
   descriptiveLocation: string | null;
@@ -265,8 +268,10 @@ export type LoreDataReturn = {
   createdAt: Date;
 };
 
+export type POIWithLoreReturn = POIDataReturn & { lore: LoreDataReturn | null };
+
 export type AreaWithDetailsReturn = AreaDataReturn & {
-  pois: POIDataReturn[];
+  pois: POIWithLoreReturn[];
   lore: LoreDataReturn | null;
 };
 
@@ -305,6 +310,7 @@ export type CreateAreaRecord = {
 export type CreatePOIRecord = {
   area_id: number;
   name: string;
+  type?: string | null;
   description: string | null;
   descriptive_overview: string | null;
   descriptive_location: string | null;

@@ -8,7 +8,7 @@ import { IMonsterRepository } from '@/repositories/monster.repository';
 import { IMonsterInstanceRepository } from '@/repositories/monsterInstance.repository';
 
 // interfaces
-import { CreateMonsterDTO, MonsterDataReturn, MonsterInstanceReturn } from '@/interfaces/IMonster';
+import { CreateMonsterDTO, CreateMonsterRecord, MonsterDataReturn, MonsterInstanceReturn } from '@/interfaces/IMonster';
 
 // utils
 import { MonsterStatusEnum } from '@/utils/enums';
@@ -21,6 +21,10 @@ export interface IMonsterService {
   createInstance(monster: MonsterDataReturn, transaction?: Transaction): Promise<MonsterInstanceReturn>;
   getInstance(instanceId: number, campaignId: number): Promise<MonsterInstanceReturn>;
   updateInstance(instanceId: number, changes: { hp?: number; status?: string }, transaction?: Transaction): Promise<void>;
+  /** Overwrites the whole row. @throws DataNotFound */
+  replace(monsterId: number, campaignId: number, data: CreateMonsterDTO, transaction?: Transaction): Promise<MonsterDataReturn>;
+  delete(monsterId: number, campaignId: number, transaction?: Transaction): Promise<void>;
+  countByCampaignId(campaignId: number): Promise<number>;
 }
 
 export class MonsterService implements IMonsterService {
@@ -45,25 +49,7 @@ export class MonsterService implements IMonsterService {
 
   async create(data: CreateMonsterDTO, campaignId: number, transaction?: Transaction): Promise<MonsterDataReturn> {
     const monster = await this.monsterRepository.create(
-      {
-        campaign_id: campaignId,
-        name: data.name,
-        description: data.description ?? null,
-        appearance: data.appearance ?? null,
-        languages: [],
-        alignment: data.alignment ?? null,
-        size: data.size ?? null,
-        type: data.type ?? null,
-        min_hp: Math.min(data.minHp, data.maxHp),
-        max_hp: Math.max(data.minHp, data.maxHp),
-        ac: data.ac,
-        cr: data.cr,
-        stat: data.stat,
-        speed: data.speed ?? null,
-        senses: null,
-        additional_properties: data.additionalProperties ?? null,
-        actions: data.actions,
-      },
+      this.toRecord(data, campaignId),
       transaction
     );
 
@@ -118,6 +104,28 @@ export class MonsterService implements IMonsterService {
     await this.monsterInstanceRepository.updateById(instanceId, changes, transaction);
   }
 
+  private toRecord(data: CreateMonsterDTO, campaignId: number): CreateMonsterRecord {
+    return {
+      campaign_id: campaignId,
+      name: data.name,
+      description: data.description ?? null,
+      appearance: data.appearance ?? null,
+      languages: [],
+      alignment: data.alignment ?? null,
+      size: data.size ?? null,
+      type: data.type ?? null,
+      min_hp: Math.min(data.minHp, data.maxHp),
+      max_hp: Math.max(data.minHp, data.maxHp),
+      ac: data.ac,
+      cr: data.cr,
+      stat: data.stat,
+      speed: data.speed ?? null,
+      senses: null,
+      additional_properties: data.additionalProperties ?? null,
+      actions: data.actions,
+    };
+  }
+
   private toReturn(monster: Monster): MonsterDataReturn {
     return {
       id: monster.id,
@@ -125,6 +133,7 @@ export class MonsterService implements IMonsterService {
       name: monster.name,
       description: monster.description,
       appearance: monster.appearance,
+      alignment: monster.alignment,
       size: monster.size,
       type: monster.type,
       minHp: monster.min_hp,
@@ -135,5 +144,31 @@ export class MonsterService implements IMonsterService {
       speed: monster.speed,
       actions: monster.actions,
     };
+  }
+
+  async replace(monsterId: number, campaignId: number, data: CreateMonsterDTO, transaction?: Transaction): Promise<MonsterDataReturn> {
+    const row = await this.requireMonster(monsterId, campaignId);
+    await this.monsterRepository.updateById(monsterId, this.toRecord(data, campaignId), transaction);
+    await row.reload({ transaction });
+
+    return this.toReturn(row);
+  }
+
+  async delete(monsterId: number, campaignId: number, transaction?: Transaction): Promise<void> {
+    await this.requireMonster(monsterId, campaignId);
+    await this.monsterRepository.deleteById(monsterId, transaction);
+  }
+
+  private async requireMonster(monsterId: number, campaignId: number): Promise<Monster> {
+    const row = await this.monsterRepository.findOneById(monsterId, campaignId);
+    if (!row) {
+      throw new DataNotFound('Monster not found');
+    }
+
+    return row;
+  }
+
+  async countByCampaignId(campaignId: number): Promise<number> {
+    return await this.monsterRepository.countByCampaignId(campaignId);
   }
 }

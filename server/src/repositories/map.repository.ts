@@ -12,6 +12,7 @@ export interface IMapRepository {
   findOneIdByWorldId(worldId: number): Promise<Map | null>;
   findOneById(mapId: number): Promise<Map | null>;
   updateWidthKm(mapId: number, widthKm: number, transaction?: Transaction): Promise<void>;
+  updateById(mapId: number, record: Partial<CreateMapRecord>, transaction?: Transaction): Promise<void>;
 }
 
 export class MapRepository implements IMapRepository {
@@ -33,5 +34,9 @@ export class MapRepository implements IMapRepository {
 
   async findOneById(mapId: number): Promise<Map | null> {
     return await Map.findByPk(mapId);
+  }
+
+  async updateById(mapId: number, record: Partial<CreateMapRecord>, transaction?: Transaction): Promise<void> {
+    await Map.update(record, { where: { id: mapId }, transaction: transaction ?? undefined });
   }
 }

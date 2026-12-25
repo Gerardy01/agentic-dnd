@@ -2,7 +2,8 @@ import { Transaction } from 'sequelize';
 import { ICampaignRepository } from '@/repositories/campaign.repository';
 import { ICampaignGameStateRepository } from '@/repositories/campaignGameState.repository';
 import { DataNotFound } from '@/utils/exceptions';
-import { CampaignModeEnum } from '@/utils/enums';
+import { CampaignKindEnum, CampaignModeEnum } from '@/utils/enums';
+import type { Campaign } from '@/models';
 import { ICryptProvider } from '@/provider/cryptProvider';
 import {
   CreateCampaignDTO,
@@ -19,6 +20,10 @@ export interface ICampaignService {
   getActiveCampaignIds(campaignIds: number[]): Promise<Set<number>>;
   deleteCampaign(campaignId: number, accountId: string): Promise<void>;
   generateProcessId(): string;
+  getBlueprint(blueprintId: number, accountId: string): Promise<CampaignDataReturn>;
+  getBlueprints(accountId: string): Promise<CampaignDataReturn[]>;
+  updateBlueprint(blueprintId: number, accountId: string, data: CreateCampaignDTO): Promise<CampaignDataReturn>;
+  deleteBlueprint(blueprintId: number, accountId: string): Promise<void>;
 }
 
 export class CampaignService implements ICampaignService {
@@ -39,18 +44,13 @@ export class CampaignService implements ICampaignService {
         name: data.name,
         theme_prompt: data.themePrompt,
         language: data.language ?? 'en',
+        kind: data.kind ?? CampaignKindEnum.CAMPAIGN,
+        source_blueprint_id: data.sourceBlueprintId ?? null,
       },
       transaction
     );
 
-    return {
-      id: campaign.id,
-      accountId: campaign.account_id,
-      name: campaign.name,
-      themePrompt: campaign.theme_prompt,
-      language: campaign.language,
-      createdAt: campaign.created_at,
-    };
+    return this.toReturn(campaign);
   }
 
   async createGameState(data: CreateCampaignGameStateDTO, transaction?: Transaction): Promise<CampaignGameStateDataReturn> {
@@ -91,27 +91,13 @@ export class CampaignService implements ICampaignService {
       throw new DataNotFound('Campaign not found');
     }
 
-    return {
-      id: campaign.id,
-      accountId: campaign.account_id,
-      name: campaign.name,
-      themePrompt: campaign.theme_prompt,
-      language: campaign.language,
-      createdAt: campaign.created_at,
-    };
+    return this.toReturn(campaign);
   }
 
   async getCampaigns(accountId: string): Promise<CampaignDataReturn[]> {
     const campaigns = await this.campaignRepository.findAllByAccountId(accountId);
 
-    return campaigns.map((campaign) => ({
-      id: campaign.id,
-      accountId: campaign.account_id,
-      name: campaign.name,
-      themePrompt: campaign.theme_prompt,
-      language: campaign.language,
-      createdAt: campaign.created_at,
-    }));
+    return campaigns.map((campaign) => this.toReturn(campaign));
   }
 
   /**
@@ -147,6 +133,50 @@ export class CampaignService implements ICampaignService {
 
     await this.campaignRepository.delete(campaign);
   }
+
+  async getBlueprint(blueprintId: number, accountId: string): Promise<CampaignDataReturn> {
+    return this.toReturn(await this.requireBlueprint(blueprintId, accountId));
+  }
+
+  async getBlueprints(accountId: string): Promise<CampaignDataReturn[]> {
+    const blueprints = await this.campaignRepository.findAllBlueprintsByAccountId(accountId);
+
+    return blueprints.map((blueprint) => this.toReturn(blueprint));
+  }
+
+  async updateBlueprint(blueprintId: number, accountId: string, data: CreateCampaignDTO): Promise<CampaignDataReturn> {
+    await this.requireBlueprint(blueprintId, accountId);
+    await this.campaignRepository.updateById(blueprintId, {
+      name: data.name,
+      theme_prompt: data.themePrompt,
+      language: data.language,
+    });
+
+    return await this.getBlueprint(blueprintId, accountId);
+  }
+
+  async deleteBlueprint(blueprintId: number, accountId: string): Promise<void> {
+    await this.campaignRepository.delete(await this.requireBlueprint(blueprintId, accountId));
+  }
+
+  private async requireBlueprint(blueprintId: number, accountId: string): Promise<Campaign> {
+    const blueprint = await this.campaignRepository.findOneBlueprintById(blueprintId, accountId);
+    if (!blueprint) {
+      throw new DataNotFound('Blueprint not found');
+    }
+
+    return blueprint;
+  }
+
+  private toReturn(campaign: Campaign): CampaignDataReturn {
+    return {
+      id: campaign.id,
+      accountId: campaign.account_id,
+      name: campaign.name,
+      themePrompt: campaign.theme_prompt,
+      language: campaign.language,
+      sourceBlueprintId: campaign.source_blueprint_id,
+      createdAt: campaign.created_at,
+    };
+  }
 }
-
-

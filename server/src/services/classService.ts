@@ -160,6 +160,11 @@ export interface IClassService {
   getById(classId: number, campaignId: number, transaction?: Transaction): Promise<ClassDataReturn>;
   countByCampaignId(campaignId: number): Promise<number>;
   getSpellcasterClasses(classes: ClassDataReturn[]): SpellcasterClassContext[];
+  /** Overwrites the class and its resources. Run it in a transaction. @throws DataNotFound */
+  replace(classId: number, campaignId: number, data: CreateClassDTO, transaction?: Transaction): Promise<ClassDataReturn>;
+  delete(classId: number, campaignId: number, transaction?: Transaction): Promise<void>;
+  /** Makes the class's spell list exactly `spellIds`. Run it in a transaction. */
+  setSpellLinks(classId: number, spellIds: number[], transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -610,5 +615,34 @@ export class ClassService implements IClassService {
       resources,
       createdAt: plain.created_at,
     };
+  }
+
+  async replace(classId: number, campaignId: number, data: CreateClassDTO, transaction?: Transaction): Promise<ClassDataReturn> {
+    await this.getById(classId, campaignId, transaction);
+    await this.classRepository.updateById(classId, this.toRecord(data, campaignId), transaction);
+    await this.classResourceRepository.deleteByClassId(classId, transaction);
+    await this.classResourceRepository.bulkCreate(
+      (data.resources ?? []).map((resource) => ({
+        class_id: classId,
+        name: resource.name,
+        description: resource.description ?? null,
+        max_per_level: resource.maxPerLevel,
+        resource_recovery: resource.resourceRecovery ?? null,
+        usage: resource.usage ?? null,
+      })),
+      transaction
+    );
+
+    return await this.getById(classId, campaignId, transaction);
+  }
+
+  async delete(classId: number, campaignId: number, transaction?: Transaction): Promise<void> {
+    await this.getById(classId, campaignId, transaction);
+    await this.classRepository.deleteById(classId, transaction);
+  }
+
+  async setSpellLinks(classId: number, spellIds: number[], transaction?: Transaction): Promise<void> {
+    await this.classSpellRepository.deleteByClassId(classId, transaction);
+    await this.linkSpellsToClasses(spellIds.map((spellId) => ({ classId, spellId })), transaction);
   }
 }

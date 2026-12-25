@@ -10,6 +10,7 @@ export interface IClassSpellRepository {
   create(record: CreateClassSpellRecord, transaction?: Transaction): Promise<ClassSpell>;
   bulkCreateIgnoringDuplicates(records: CreateClassSpellRecord[], transaction?: Transaction): Promise<void>;
   findAllByClassIds(classIds: number[]): Promise<ClassSpell[]>;
+  deleteByClassId(classId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class ClassSpellRepository implements IClassSpellRepository {
@@ -23,5 +24,9 @@ export class ClassSpellRepository implements IClassSpellRepository {
 
   async findAllByClassIds(classIds: number[]): Promise<ClassSpell[]> {
     return await ClassSpell.findAll({ where: { class_id: classIds } });
+  }
+
+  async deleteByClassId(classId: number, transaction?: Transaction): Promise<void> {
+    await ClassSpell.destroy({ where: { class_id: classId }, transaction: transaction ?? undefined });
   }
 }

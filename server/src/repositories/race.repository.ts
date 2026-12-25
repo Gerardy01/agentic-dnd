@@ -12,6 +12,8 @@ export interface IRaceRepository {
   countByCampaignId(campaignId: number): Promise<number>;
   findAllByCampaignId(campaignId: number): Promise<Race[]>;
   findOneById(raceId: number, campaignId: number, transaction?: Transaction): Promise<Race | null>;
+  updateById(raceId: number, record: Partial<CreateRaceRecord>, transaction?: Transaction): Promise<void>;
+  deleteById(raceId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class RaceRepository implements IRaceRepository {
@@ -30,7 +32,7 @@ export class RaceRepository implements IRaceRepository {
   async findAllByCampaignId(campaignId: number): Promise<Race[]> {
     return await Race.findAll({
       where: { campaign_id: campaignId },
-      order: [['created_at', 'ASC']],
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
     });
   }
 
@@ -39,5 +41,13 @@ export class RaceRepository implements IRaceRepository {
       where: { id: raceId, campaign_id: campaignId },
       transaction: transaction ?? undefined,
     });
+  }
+
+  async updateById(raceId: number, record: Partial<CreateRaceRecord>, transaction?: Transaction): Promise<void> {
+    await Race.update(record, { where: { id: raceId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteById(raceId: number, transaction?: Transaction): Promise<void> {
+    await Race.destroy({ where: { id: raceId }, transaction: transaction ?? undefined });
   }
 }

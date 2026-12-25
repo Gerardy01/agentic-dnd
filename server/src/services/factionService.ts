@@ -47,6 +47,9 @@ export interface IFactionService {
     changes: { reputation?: string; influence?: number },
     transaction?: Transaction
   ): Promise<void>;
+  /** Overwrites the whole row. @throws DataNotFound */
+  replace(factionId: number, campaignId: number, data: CreateFactionDTO, transaction?: Transaction): Promise<FactionDataReturn>;
+  delete(factionId: number, campaignId: number, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -209,5 +212,27 @@ export class FactionService implements IFactionService {
       influence: faction.influence,
       createdAt: faction.created_at,
     };
+  }
+
+  async replace(factionId: number, campaignId: number, data: CreateFactionDTO, transaction?: Transaction): Promise<FactionDataReturn> {
+    const row = await this.requireFaction(factionId, campaignId);
+    await this.factionRepository.updateById(factionId, this.toRecord(data, campaignId), transaction);
+    await row.reload({ transaction });
+
+    return this.toReturn(row);
+  }
+
+  async delete(factionId: number, campaignId: number, transaction?: Transaction): Promise<void> {
+    await this.requireFaction(factionId, campaignId);
+    await this.factionRepository.deleteById(factionId, transaction);
+  }
+
+  private async requireFaction(factionId: number, campaignId: number): Promise<Faction> {
+    const row = await this.factionRepository.findOneById(factionId, campaignId);
+    if (!row) {
+      throw new DataNotFound('Faction not found');
+    }
+
+    return row;
   }
 }

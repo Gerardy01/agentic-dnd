@@ -7,6 +7,7 @@ class POI extends Model {
   declare public id: number;
   declare public area_id: number;
   declare public name: string;
+  declare public type: string | null;
   declare public description: string | null;
   declare public descriptive_overview: string | null;
   declare public descriptive_location: string | null;
@@ -38,6 +39,10 @@ POI.init(
     name: {
       type: DataTypes.STRING(255),
       allowNull: false,
+    },
+    type: {
+      type: DataTypes.STRING(50),
+      allowNull: true,
     },
     description: {
       type: DataTypes.TEXT,

@@ -1,3 +1,4 @@
+import { DataNotFound } from '@/utils/exceptions';
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Item } from '@/models';
@@ -13,7 +14,7 @@ import {
   ItemDataReturn,
   CreateItemRecord,
 } from '@/interfaces/IItem';
-import { slugify } from '@/utils/slugify';
+import { slugify, uniqueSlug } from '@/utils/slugify';
 
 // ==========================================
 // Zod schemas for AI response validation
@@ -92,6 +93,9 @@ export interface IItemService {
   createBulk(data: CreateItemDTO[], campaignId: number, transaction?: Transaction): Promise<ItemDataReturn[]>;
   getByCampaignId(campaignId: number): Promise<ItemDataReturn[]>;
   countByCampaignId(campaignId: number): Promise<number>;
+  /** Overwrites the whole row. @throws DataNotFound */
+  replace(itemId: number, campaignId: number, data: CreateItemDTO, transaction?: Transaction): Promise<ItemDataReturn>;
+  delete(itemId: number, campaignId: number, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -282,7 +286,8 @@ export class ItemService implements IItemService {
   // ------------------------------------------
 
   async create(data: CreateItemDTO, campaignId: number, transaction?: Transaction): Promise<ItemDataReturn> {
-    const item = await this.itemRepository.create(this.toRecord(data, campaignId), transaction);
+    const [unique] = await this.withUniqueSlugs([data], campaignId, transaction);
+    const item = await this.itemRepository.create(this.toRecord(unique, campaignId), transaction);
 
     return this.toReturn(item);
   }
@@ -291,7 +296,7 @@ export class ItemService implements IItemService {
     if (data.length === 0) return [];
 
     const items = await this.itemRepository.bulkCreate(
-      data.map((itemData) => this.toRecord(itemData, campaignId)),
+      (await this.withUniqueSlugs(data, campaignId, transaction)).map((itemData) => this.toRecord(itemData, campaignId)),
       transaction
     );
 
@@ -348,5 +353,49 @@ export class ItemService implements IItemService {
       overrideBonus: item.override_bonus,
       createdAt: item.created_at,
     };
+  }
+
+  async replace(itemId: number, campaignId: number, data: CreateItemDTO, transaction?: Transaction): Promise<ItemDataReturn> {
+    const row = await this.requireItem(itemId, campaignId);
+    const slug = uniqueSlug(slugify(data.name), await this.takenSlugs(campaignId, itemId, transaction), 'item');
+    await this.itemRepository.updateById(itemId, this.toRecord({ ...data, slug }, campaignId), transaction);
+    await row.reload({ transaction });
+
+    return this.toReturn(row);
+  }
+
+  async delete(itemId: number, campaignId: number, transaction?: Transaction): Promise<void> {
+    await this.requireItem(itemId, campaignId);
+    await this.itemRepository.deleteById(itemId, transaction);
+  }
+
+  private async requireItem(itemId: number, campaignId: number): Promise<Item> {
+    const row = await this.itemRepository.findOneById(itemId, campaignId);
+    if (!row) {
+      throw new DataNotFound('Item not found');
+    }
+
+    return row;
+  }
+
+  private async takenSlugs(campaignId: number, exceptItemId?: number, transaction?: Transaction): Promise<Set<string>> {
+    const items = await this.itemRepository.findSlugsByCampaignId(campaignId, transaction);
+
+    return new Set(items.filter((item) => item.id !== exceptItemId).map((item) => item.slug));
+  }
+
+  /** (campaign_id, slug) is unique: a repeated or empty slug gets a fallback or a numbered suffix. */
+  private async withUniqueSlugs(
+    data: CreateItemDTO[],
+    campaignId: number,
+    transaction?: Transaction
+  ): Promise<CreateItemDTO[]> {
+    const taken = await this.takenSlugs(campaignId, undefined, transaction);
+
+    return data.map((item) => {
+      const slug = uniqueSlug(item.slug || slugify(item.name), taken, 'item');
+      taken.add(slug);
+      return { ...item, slug };
+    });
   }
 }

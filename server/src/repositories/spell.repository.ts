@@ -12,6 +12,9 @@ export interface ISpellRepository {
   countByCampaignId(campaignId: number): Promise<number>;
   findAllByCampaignId(campaignId: number): Promise<Spell[]>;
   findAllByIds(spellIds: number[]): Promise<Spell[]>;
+  findOneById(spellId: number, campaignId: number): Promise<Spell | null>;
+  updateById(spellId: number, record: Partial<CreateSpellRecord>, transaction?: Transaction): Promise<void>;
+  deleteById(spellId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class SpellRepository implements ISpellRepository {
@@ -30,7 +33,7 @@ export class SpellRepository implements ISpellRepository {
   async findAllByCampaignId(campaignId: number): Promise<Spell[]> {
     return await Spell.findAll({
       where: { campaign_id: campaignId },
-      order: [['created_at', 'ASC']],
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
     });
   }
 
@@ -39,5 +42,17 @@ export class SpellRepository implements ISpellRepository {
       where: { id: spellIds },
       order: [['level', 'ASC'], ['name', 'ASC']],
     });
+  }
+
+  async findOneById(spellId: number, campaignId: number): Promise<Spell | null> {
+    return await Spell.findOne({ where: { id: spellId, campaign_id: campaignId } });
+  }
+
+  async updateById(spellId: number, record: Partial<CreateSpellRecord>, transaction?: Transaction): Promise<void> {
+    await Spell.update(record, { where: { id: spellId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteById(spellId: number, transaction?: Transaction): Promise<void> {
+    await Spell.destroy({ where: { id: spellId }, transaction: transaction ?? undefined });
   }
 }

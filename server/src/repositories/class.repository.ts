@@ -14,6 +14,8 @@ export interface IClassRepository {
   findAllByIdsWithResources(classIds: number[], transaction?: Transaction): Promise<Class[]>;
   findOneByIdWithResources(classId: number, campaignId: number, transaction?: Transaction): Promise<Class | null>;
   findOneById(classId: number, transaction?: Transaction): Promise<Class | null>;
+  updateById(classId: number, record: Partial<CreateClassRecord>, transaction?: Transaction): Promise<void>;
+  deleteById(classId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class ClassRepository implements IClassRepository {
@@ -38,7 +40,7 @@ export class ClassRepository implements IClassRepository {
           as: 'resources',
         },
       ],
-      order: [['created_at', 'ASC']],
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
     });
   }
 
@@ -47,7 +49,7 @@ export class ClassRepository implements IClassRepository {
       where: { id: classIds },
       include: [{ model: ClassResource, as: 'resources' }],
       transaction: transaction ?? undefined,
-      order: [['created_at', 'ASC']],
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
     });
   }
 
@@ -61,5 +63,13 @@ export class ClassRepository implements IClassRepository {
 
   async findOneById(classId: number, transaction?: Transaction): Promise<Class | null> {
     return await Class.findByPk(classId, { transaction: transaction ?? undefined });
+  }
+
+  async updateById(classId: number, record: Partial<CreateClassRecord>, transaction?: Transaction): Promise<void> {
+    await Class.update(record, { where: { id: classId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteById(classId: number, transaction?: Transaction): Promise<void> {
+    await Class.destroy({ where: { id: classId }, transaction: transaction ?? undefined });
   }
 }

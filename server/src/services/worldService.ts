@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { DataNotFound } from '@/utils/exceptions';
 import { Transaction } from 'sequelize';
-import { Area, POI } from '@/models';
+import { Area, POI, type Lore } from '@/models';
 import { IWorldRepository } from '@/repositories/world.repository';
 import { IMapRepository } from '@/repositories/map.repository';
 import { IAreaRepository } from '@/repositories/area.repository';
@@ -12,7 +13,7 @@ import { loadPrompt } from '@/utils/promptLoader';
 import { AreaPosition, Point2D, settleArea, settleChart, settlePoi } from '@/utils/worldChart';
 import { sanitizeTileSvg } from '@/utils/svgSanitizer';
 import { DEFAULT_TILE_COLORS, FALLBACK_TILE_KINDS } from '@/constants/poiTiles';
-import { PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
+import { LoreSourceTypeEnum, MapDrawStepEnum, PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import {
@@ -40,6 +41,7 @@ import {
   AreaWithDetailsReturn,
   CreateLoreRecord,
   CreateAreaRecord,
+  CreatePOIRecord,
   WorldChartReturn,
 } from '@/interfaces/IWorld';
 
@@ -248,6 +250,9 @@ export type DrawPOIMapInput = {
   type: string;
   description: string;
   descriptiveOverview: string;
+  /** The player's wishes for the layout */
+  layoutPrompt?: string | null;
+  onProgress?: (step: MapDrawStepEnum) => void;
 };
 
 type POIExpansionContext = {
@@ -319,6 +324,30 @@ export interface IWorldService {
   getChart(campaignId: number): Promise<WorldChartReturn | null>;
   /** Draws the grid map and tile display of one new POI (two model calls). Makes no DB writes. */
   drawPOIMap(input: DrawPOIMapInput): Promise<{ map: string; tileDisplay: PoiTileDisplay }>;
+
+  // Editing by hand (Workshop)
+  updateWorld(worldId: number, data: CreateWorldDTO, transaction?: Transaction): Promise<void>;
+  updateMapOverview(mapId: number, descriptiveOverview: string | null, transaction?: Transaction): Promise<void>;
+  updateArea(areaId: number, record: Partial<CreateAreaRecord>, transaction?: Transaction): Promise<void>;
+  updatePOI(poiId: number, record: Partial<CreatePOIRecord>, transaction?: Transaction): Promise<void>;
+  deleteAreas(areaIds: number[], transaction?: Transaction): Promise<void>;
+  deletePOIs(poiIds: number[], transaction?: Transaction): Promise<void>;
+  /** A POI of this map. @throws DataNotFound */
+  getPOIInMap(poiId: number, mapId: number): Promise<POIDataReturn>;
+  /** Makes `lore` the only lore of the area or POI; null removes it. Run it in a transaction. */
+  saveLore(
+    campaignId: number,
+    sourceType: LoreSourceTypeEnum,
+    sourceId: number,
+    lore: { title: string; content: string } | null,
+    transaction?: Transaction
+  ): Promise<void>;
+  deleteLore(campaignId: number, sourceType: LoreSourceTypeEnum, sourceIds: number[], transaction?: Transaction): Promise<void>;
+  getNpcPlacements(poiId: number): Promise<{ linkId: number; npcId: number; position: string | null }[]>;
+  updateNpcPlacement(linkId: number, position: string, transaction?: Transaction): Promise<void>;
+  removeNpcPlacement(npcId: number, transaction?: Transaction): Promise<void>;
+  /** Writes already known world positions, as when a charted map is copied */
+  applyChart(mapId: number, chart: WorldChartReturn, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -820,6 +849,7 @@ export class WorldService implements IWorldService {
       {
         area_id: data.areaId,
         name: data.name,
+        type: data.type?.slice(0, 50) ?? null,
         description: data.description ?? null,
         descriptive_overview: data.descriptiveOverview ?? null,
         descriptive_location: data.descriptiveLocation ?? null,
@@ -839,6 +869,7 @@ export class WorldService implements IWorldService {
       data.map(d => ({
         area_id: d.areaId,
         name: d.name,
+        type: d.type?.slice(0, 50) ?? null,
         description: d.description ?? null,
         descriptive_overview: d.descriptiveOverview ?? null,
         descriptive_location: d.descriptiveLocation ?? null,
@@ -1141,6 +1172,7 @@ export class WorldService implements IWorldService {
 
     return {
       areaId: area.id,
+      type: stub.type,
       name: detail.name,
       description: detail.description,
       descriptiveOverview: detail.descriptiveOverview,
@@ -1158,7 +1190,8 @@ export class WorldService implements IWorldService {
   private async _generatePOIAscii(
     ctx: POIDrawingContext,
     type: string,
-    detail: Pick<POIDetailAIResponse, 'name' | 'description' | 'descriptiveOverview'>
+    detail: Pick<POIDetailAIResponse, 'name' | 'description' | 'descriptiveOverview'>,
+    layoutPrompt?: string | null
   ): Promise<POIAsciiResult> {
     const userMessage = [
       this.getLanguageInstruction(),
@@ -1177,6 +1210,7 @@ export class WorldService implements IWorldService {
       '',
       'Descriptive Overview:',
       detail.descriptiveOverview,
+      ...(layoutPrompt ? ['', 'Layout instructions:', layoutPrompt] : []),
     ].join('\n');
 
     const parsed = await this.aiProvider.chatJSON(
@@ -1376,22 +1410,20 @@ export class WorldService implements IWorldService {
       ? await this.loreRepository.findAllByCampaignIdAndSource(campaignId, 'area', areaIds)
       : [];
 
-    const loreMap = new globalThis.Map<number, LoreDataReturn>();
-    for (const lore of lores) {
-      loreMap.set(lore.source_id, {
-        id: lore.id,
-        campaignId: lore.campaign_id,
-        sourceId: lore.source_id,
-        sourceType: lore.source_type,
-        title: lore.title,
-        content: lore.content,
-        createdAt: lore.created_at,
-      });
-    }
+    const poiIds = areas.flatMap((area) => (area.pois ?? []).map((poi) => poi.id));
+    const poiLores = poiIds.length > 0
+      ? await this.loreRepository.findAllByCampaignIdAndSource(campaignId, 'poi', poiIds)
+      : [];
+
+    const loreMap = new globalThis.Map(lores.map((lore) => [lore.source_id, this.loreToReturn(lore)]));
+    const poiLoreMap = new globalThis.Map(poiLores.map((lore) => [lore.source_id, this.loreToReturn(lore)]));
 
     return areas.map((area) => {
       const baseArea = this.areaToReturn(area);
-      const areaPois = (area.pois ?? []).map((poi) => this.poiToReturn(poi));
+      const areaPois = (area.pois ?? []).map((poi) => ({
+        ...this.poiToReturn(poi),
+        lore: poiLoreMap.get(poi.id) ?? null,
+      }));
       const areaLore = loreMap.get(area.id) ?? null;
 
       return {
@@ -1400,6 +1432,18 @@ export class WorldService implements IWorldService {
         lore: areaLore,
       };
     });
+  }
+
+  private loreToReturn(lore: Lore): LoreDataReturn {
+    return {
+      id: lore.id,
+      campaignId: lore.campaign_id,
+      sourceId: lore.source_id,
+      sourceType: lore.source_type,
+      title: lore.title,
+      content: lore.content,
+      createdAt: lore.created_at,
+    };
   }
 
   private areaToReturn(area: Area): AreaDataReturn {
@@ -1424,6 +1468,7 @@ export class WorldService implements IWorldService {
       id: poi.id,
       areaId: poi.area_id,
       name: poi.name,
+      type: poi.type,
       description: poi.description,
       descriptiveOverview: poi.descriptive_overview,
       descriptiveLocation: poi.descriptive_location,
@@ -1459,15 +1504,7 @@ export class WorldService implements IWorldService {
   async getLore(campaignId: number): Promise<LoreDataReturn[]> {
     const lore = await this.loreRepository.findAllByCampaignId(campaignId);
 
-    return lore.map((entry) => ({
-      id: entry.id,
-      campaignId: entry.campaign_id,
-      sourceId: entry.source_id,
-      sourceType: entry.source_type,
-      title: entry.title,
-      content: entry.content,
-      createdAt: entry.created_at,
-    }));
+    return lore.map((entry) => this.loreToReturn(entry));
   }
 
   async createLore(record: CreateLoreRecord, transaction?: Transaction): Promise<void> {
@@ -1648,7 +1685,9 @@ export class WorldService implements IWorldService {
     const detail = { name: input.name, description: input.description, descriptiveOverview: input.descriptiveOverview };
 
     this.logger.info(`Drawing the map of a new place "${input.name}" (${input.type})...`);
-    const poiMap = await this._generatePOIAscii(drawing, input.type, detail);
+    input.onProgress?.(MapDrawStepEnum.LAYOUT);
+    const poiMap = await this._generatePOIAscii(drawing, input.type, detail, input.layoutPrompt);
+    input.onProgress?.(MapDrawStepEnum.TILES);
     // A failed tile display falls back to defaults inside; the map itself is never lost
     const tileDisplay = await this._generatePOITileDisplay(drawing, input.type, detail, poiMap, 0);
 
@@ -1703,5 +1742,92 @@ export class WorldService implements IWorldService {
     if (areaIds.length === 0) return [];
     const pois = await this.poiRepository.findAllByAreaIds(areaIds);
     return pois.map((p) => this.poiToReturn(p));
+  }
+
+  async updateWorld(worldId: number, data: CreateWorldDTO, transaction?: Transaction): Promise<void> {
+    await this.worldRepository.updateById(
+      worldId,
+      { name: data.name, description: data.description ?? null, currency_name: data.currencyName ?? 'Gold' },
+      transaction
+    );
+  }
+
+  async updateMapOverview(mapId: number, descriptiveOverview: string | null, transaction?: Transaction): Promise<void> {
+    await this.mapRepository.updateById(mapId, { descriptive_overview: descriptiveOverview }, transaction);
+  }
+
+  async updateArea(areaId: number, record: Partial<CreateAreaRecord>, transaction?: Transaction): Promise<void> {
+    await this.areaRepository.updateById(areaId, record, transaction);
+  }
+
+  async updatePOI(poiId: number, record: Partial<CreatePOIRecord>, transaction?: Transaction): Promise<void> {
+    await this.poiRepository.updateById(poiId, record, transaction);
+  }
+
+  async deleteAreas(areaIds: number[], transaction?: Transaction): Promise<void> {
+    await this.areaRepository.deleteByIds(areaIds, transaction);
+  }
+
+  async deletePOIs(poiIds: number[], transaction?: Transaction): Promise<void> {
+    await this.poiRepository.deleteByIds(poiIds, transaction);
+  }
+
+  async getPOIInMap(poiId: number, mapId: number): Promise<POIDataReturn> {
+    const poi = await this.poiRepository.findOneByIdAndMapId(poiId, mapId);
+    if (!poi) {
+      throw new DataNotFound('POI not found');
+    }
+
+    return this.poiToReturn(poi);
+  }
+
+  async saveLore(
+    campaignId: number,
+    sourceType: LoreSourceTypeEnum,
+    sourceId: number,
+    lore: { title: string; content: string } | null,
+    transaction?: Transaction
+  ): Promise<void> {
+    await this.loreRepository.deleteBySources(campaignId, sourceType, [sourceId], transaction);
+    if (!lore) return;
+
+    await this.loreRepository.create(
+      { campaign_id: campaignId, source_id: sourceId, source_type: sourceType, ...lore },
+      transaction
+    );
+  }
+
+  async deleteLore(
+    campaignId: number,
+    sourceType: LoreSourceTypeEnum,
+    sourceIds: number[],
+    transaction?: Transaction
+  ): Promise<void> {
+    if (sourceIds.length === 0) return;
+    await this.loreRepository.deleteBySources(campaignId, sourceType, sourceIds, transaction);
+  }
+
+  async getNpcPlacements(poiId: number): Promise<{ linkId: number; npcId: number; position: string | null }[]> {
+    const links = await this.poiNpcRepository.findAllByPoiIdWithNpc(poiId);
+
+    return links.map((link) => ({ linkId: link.id, npcId: link.npc_id, position: link.position }));
+  }
+
+  async updateNpcPlacement(linkId: number, position: string, transaction?: Transaction): Promise<void> {
+    await this.poiNpcRepository.updatePosition(linkId, position, transaction);
+  }
+
+  async removeNpcPlacement(npcId: number, transaction?: Transaction): Promise<void> {
+    await this.poiNpcRepository.deleteByNpcId(npcId, transaction);
+  }
+
+  async applyChart(mapId: number, chart: WorldChartReturn, transaction?: Transaction): Promise<void> {
+    await this.mapRepository.updateWidthKm(mapId, chart.widthKm, transaction);
+    for (const area of chart.areas) {
+      await this.areaRepository.updatePosition(area.id, area, transaction);
+    }
+    for (const poi of chart.pois) {
+      await this.poiRepository.updatePosition(poi.id, poi, transaction);
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '@/config/database';
 import Account from '@/models/account/account.model';
+import { CampaignKindEnum } from '@/utils/enums';
 
 class Campaign extends Model {
   declare public id: number;
@@ -8,6 +9,8 @@ class Campaign extends Model {
   declare public name: string;
   declare public theme_prompt: string | null;
   declare public language: string;
+  declare public kind: string;
+  declare public source_blueprint_id: number | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
   declare public readonly deleted_at: Date | null;
@@ -42,6 +45,15 @@ Campaign.init(
       type: DataTypes.STRING(50),
       allowNull: false,
       defaultValue: 'en',
+    },
+    kind: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: CampaignKindEnum.CAMPAIGN,
+    },
+    source_blueprint_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
   },
   {

@@ -9,6 +9,7 @@ import { CreateClassResourceRecord } from '@/interfaces/IClass';
 export interface IClassResourceRepository {
   create(record: CreateClassResourceRecord, transaction?: Transaction): Promise<ClassResource>;
   bulkCreate(records: CreateClassResourceRecord[], transaction?: Transaction): Promise<void>;
+  deleteByClassId(classId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class ClassResourceRepository implements IClassResourceRepository {
@@ -18,5 +19,9 @@ export class ClassResourceRepository implements IClassResourceRepository {
 
   async bulkCreate(records: CreateClassResourceRecord[], transaction?: Transaction): Promise<void> {
     await ClassResource.bulkCreate(records, { transaction: transaction ?? undefined });
+  }
+
+  async deleteByClassId(classId: number, transaction?: Transaction): Promise<void> {
+    await ClassResource.destroy({ where: { class_id: classId }, transaction: transaction ?? undefined });
   }
 }

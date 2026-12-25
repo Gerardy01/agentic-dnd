@@ -25,6 +25,7 @@ import { ItemGrantService } from '@/services/itemGrant.service';
 import { PlayerActionService } from '@/services/playerAction.service';
 import { SkillCheckService } from '@/services/skillCheck.service';
 import { CombatService } from '@/services/combat.service';
+import { MapDrawTrackerService } from '@/services/mapDrawTracker.service';
 
 import {
   bcryptHashProvider,
@@ -140,6 +141,8 @@ export const itemGrantService = new ItemGrantService(itemGrantRepository);
 export const playerActionService = new PlayerActionService(playerActionRepository);
 export const skillCheckService = new SkillCheckService(skillCheckRepository);
 export const combatService = new CombatService(combatRepository);
+
+export const mapDrawTrackerService = new MapDrawTrackerService();
 
 export { LoggerService, ILoggerService } from '@/services/loggerService';
 

@@ -13,6 +13,8 @@ export interface IAreaRepository {
   findAllIdsByMapId(mapId: number): Promise<Area[]>;
   findAllByMapIdWithPois(mapId: number): Promise<Area[]>;
   updatePosition(areaId: number, position: { x: number; y: number; radius: number }, transaction?: Transaction): Promise<void>;
+  updateById(areaId: number, record: Partial<CreateAreaRecord>, transaction?: Transaction): Promise<void>;
+  deleteByIds(areaIds: number[], transaction?: Transaction): Promise<void>;
 }
 
 export class AreaRepository implements IAreaRepository {
@@ -47,6 +49,7 @@ export class AreaRepository implements IAreaRepository {
       order: [
         ['depth', 'ASC'],
         ['id', 'ASC'],
+        [{ model: POI, as: 'pois' }, 'id', 'ASC'],
       ],
     });
   }
@@ -60,5 +63,13 @@ export class AreaRepository implements IAreaRepository {
       { world_x: position.x, world_y: position.y, world_radius: position.radius },
       { where: { id: areaId }, transaction: transaction ?? undefined }
     );
+  }
+
+  async updateById(areaId: number, record: Partial<CreateAreaRecord>, transaction?: Transaction): Promise<void> {
+    await Area.update(record, { where: { id: areaId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteByIds(areaIds: number[], transaction?: Transaction): Promise<void> {
+    await Area.destroy({ where: { id: areaIds }, transaction: transaction ?? undefined });
   }
 }

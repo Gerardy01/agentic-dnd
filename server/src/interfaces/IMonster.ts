@@ -57,6 +57,7 @@ export type MonsterDataReturn = {
   name: string;
   description: string | null;
   appearance: string | null;
+  alignment: string | null;
   size: string | null;
   type: string | null;
   minHp: number;

@@ -66,6 +66,9 @@ export interface IRaceService {
   getByCampaignId(campaignId: number): Promise<RaceDataReturn[]>;
   getById(raceId: number, campaignId: number, transaction?: Transaction): Promise<RaceDataReturn>;
   countByCampaignId(campaignId: number): Promise<number>;
+  /** Overwrites the whole row. @throws DataNotFound */
+  replace(raceId: number, campaignId: number, data: CreateRaceDTO, transaction?: Transaction): Promise<RaceDataReturn>;
+  delete(raceId: number, campaignId: number, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -288,5 +291,27 @@ export class RaceService implements IRaceService {
       traits: race.traits,
       createdAt: race.createdAt,
     };
+  }
+
+  async replace(raceId: number, campaignId: number, data: CreateRaceDTO, transaction?: Transaction): Promise<RaceDataReturn> {
+    const row = await this.requireRace(raceId, campaignId);
+    await this.raceRepository.updateById(raceId, this.toRecord(data, campaignId), transaction);
+    await row.reload({ transaction });
+
+    return this.toReturn(row);
+  }
+
+  async delete(raceId: number, campaignId: number, transaction?: Transaction): Promise<void> {
+    await this.requireRace(raceId, campaignId);
+    await this.raceRepository.deleteById(raceId, transaction);
+  }
+
+  private async requireRace(raceId: number, campaignId: number): Promise<Race> {
+    const row = await this.raceRepository.findOneById(raceId, campaignId);
+    if (!row) {
+      throw new DataNotFound('Race not found');
+    }
+
+    return row;
   }
 }

@@ -22,6 +22,7 @@ export interface ILoreRepository {
   updateEmbedding(loreId: number, embedding: number[]): Promise<void>;
   /** Closest in meaning first */
   findClosest(campaignId: number, embedding: number[], limit: number): Promise<Lore[]>;
+  deleteBySources(campaignId: number, sourceType: string, sourceIds: number[], transaction?: Transaction): Promise<void>;
 }
 
 export class LoreRepository implements ILoreRepository {
@@ -72,5 +73,17 @@ export class LoreRepository implements ILoreRepository {
         LIMIT :limit`,
       { replacements: { campaignId, embedding: toVectorLiteral(embedding), limit }, model: Lore, mapToModel: true }
     );
+  }
+
+  async deleteBySources(
+    campaignId: number,
+    sourceType: string,
+    sourceIds: number[],
+    transaction?: Transaction
+  ): Promise<void> {
+    await Lore.destroy({
+      where: { campaign_id: campaignId, source_type: sourceType, source_id: { [Op.in]: sourceIds } },
+      transaction: transaction ?? undefined,
+    });
   }
 }

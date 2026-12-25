@@ -13,6 +13,7 @@ export interface IFactionRepository {
   findAllByCampaignId(campaignId: number): Promise<Faction[]>;
   findOneById(factionId: number, campaignId: number): Promise<Faction | null>;
   updateById(factionId: number, record: Partial<CreateFactionRecord>, transaction?: Transaction): Promise<void>;
+  deleteById(factionId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class FactionRepository implements IFactionRepository {
@@ -31,7 +32,7 @@ export class FactionRepository implements IFactionRepository {
   async findAllByCampaignId(campaignId: number): Promise<Faction[]> {
     return await Faction.findAll({
       where: { campaign_id: campaignId },
-      order: [['created_at', 'ASC']],
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
     });
   }
 
@@ -41,5 +42,9 @@ export class FactionRepository implements IFactionRepository {
 
   async updateById(factionId: number, record: Partial<CreateFactionRecord>, transaction?: Transaction): Promise<void> {
     await Faction.update(record, { where: { id: factionId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteById(factionId: number, transaction?: Transaction): Promise<void> {
+    await Faction.destroy({ where: { id: factionId }, transaction: transaction ?? undefined });
   }
 }

@@ -16,6 +16,10 @@ import { PlayOrchestration } from '@/orchestration/playOrchestration';
 import { QuestOrchestration } from '@/orchestration/questOrchestration';
 import { CharacterPanelOrchestration } from '@/orchestration/characterPanelOrchestration';
 import { CombatOrchestration } from '@/orchestration/combat/combatOrchestration';
+import { BlueprintOrchestration } from '@/orchestration/workshop/blueprintOrchestration';
+import { BlueprintContentOrchestration } from '@/orchestration/workshop/blueprintContentOrchestration';
+import { BlueprintMapOrchestration } from '@/orchestration/workshop/blueprintMapOrchestration';
+import { BlueprintCopyOrchestration } from '@/orchestration/workshop/blueprintCopyOrchestration';
 import { AgentEngine } from '@/orchestration/agent/agentEngine';
 import { createAgentTools } from '@/orchestration/agent/tools';
 import { accountService, authService } from '@/services';
@@ -44,6 +48,7 @@ import {
   sceneService,
   equipmentService,
   spellbookService,
+  mapDrawTrackerService,
 } from '@/services';
 import { aiProvider, bcryptHashProvider } from '@/provider';
 
@@ -234,4 +239,51 @@ export const characterPanelOrchestration = new CharacterPanelOrchestration(
   playerActionService,
   skillCheckService,
   combatService
+);
+
+// ==========================================
+// Workshop
+// ==========================================
+
+export const blueprintOrchestration = new BlueprintOrchestration(
+  campaignService,
+  worldService,
+  factionService,
+  raceService,
+  classService,
+  spellService,
+  itemService,
+  npcService,
+  monsterService
+);
+
+export const blueprintContentOrchestration = new BlueprintContentOrchestration(
+  campaignService,
+  worldService,
+  factionService,
+  raceService,
+  classService,
+  spellService,
+  itemService,
+  npcService,
+  monsterService
+);
+
+export const blueprintMapOrchestration = new BlueprintMapOrchestration(
+  campaignService,
+  worldService,
+  mapDrawTrackerService
+);
+
+export const blueprintCopyOrchestration = new BlueprintCopyOrchestration(
+  blueprintOrchestration,
+  campaignService,
+  worldService,
+  factionService,
+  raceService,
+  classService,
+  spellService,
+  itemService,
+  npcService,
+  monsterService
 );

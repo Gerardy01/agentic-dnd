@@ -152,6 +152,7 @@ export function createPlaceTools(dependencies: AgentToolDependencies): AgentTool
               {
                 areaId,
                 name,
+                type,
                 description,
                 descriptiveOverview: overview ?? null,
                 descriptiveLocation: location,

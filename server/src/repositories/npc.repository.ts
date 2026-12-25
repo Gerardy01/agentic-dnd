@@ -12,7 +12,8 @@ export interface INpcRepository {
   countByCampaignId(campaignId: number): Promise<number>;
   findAllByCampaignIdWithDetails(campaignId: number): Promise<NPC[]>;
   findOneById(npcId: number, campaignId: number, transaction?: Transaction): Promise<NPC | null>;
-  updateById(npcId: number, record: UpdateNpcRecord, transaction?: Transaction): Promise<void>;
+  updateById(npcId: number, record: UpdateNpcRecord | Partial<CreateNpcRecord>, transaction?: Transaction): Promise<void>;
+  deleteById(npcId: number, transaction?: Transaction): Promise<void>;
 }
 
 export class NpcRepository implements INpcRepository {
@@ -40,7 +41,7 @@ export class NpcRepository implements INpcRepository {
           include: [{ model: POI, as: 'poi', attributes: ['id', 'name'] }],
         },
       ],
-      order: [['created_at', 'ASC']],
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
     });
   }
 
@@ -51,7 +52,11 @@ export class NpcRepository implements INpcRepository {
     });
   }
 
-  async updateById(npcId: number, record: UpdateNpcRecord, transaction?: Transaction): Promise<void> {
+  async updateById(npcId: number, record: UpdateNpcRecord | Partial<CreateNpcRecord>, transaction?: Transaction): Promise<void> {
     await NPC.update(record, { where: { id: npcId }, transaction: transaction ?? undefined });
+  }
+
+  async deleteById(npcId: number, transaction?: Transaction): Promise<void> {
+    await NPC.destroy({ where: { id: npcId }, transaction: transaction ?? undefined });
   }
 }

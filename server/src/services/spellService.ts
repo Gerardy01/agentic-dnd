@@ -1,3 +1,4 @@
+import { DataNotFound } from '@/utils/exceptions';
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Spell } from '@/models';
@@ -110,6 +111,9 @@ export interface ISpellService {
   getByCampaignId(campaignId: number): Promise<SpellDataReturn[]>;
   getByIds(spellIds: number[]): Promise<SpellDataReturn[]>;
   countByCampaignId(campaignId: number): Promise<number>;
+  /** Overwrites the whole row. @throws DataNotFound */
+  replace(spellId: number, campaignId: number, data: CreateSpellDTO, transaction?: Transaction): Promise<SpellDataReturn>;
+  delete(spellId: number, campaignId: number, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -465,5 +469,27 @@ export class SpellService implements ISpellService {
       combat: spell.combat,
       createdAt: spell.created_at,
     };
+  }
+
+  async replace(spellId: number, campaignId: number, data: CreateSpellDTO, transaction?: Transaction): Promise<SpellDataReturn> {
+    const row = await this.requireSpell(spellId, campaignId);
+    await this.spellRepository.updateById(spellId, this.toRecord(data, campaignId), transaction);
+    await row.reload({ transaction });
+
+    return this.toReturn(row);
+  }
+
+  async delete(spellId: number, campaignId: number, transaction?: Transaction): Promise<void> {
+    await this.requireSpell(spellId, campaignId);
+    await this.spellRepository.deleteById(spellId, transaction);
+  }
+
+  private async requireSpell(spellId: number, campaignId: number): Promise<Spell> {
+    const row = await this.spellRepository.findOneById(spellId, campaignId);
+    if (!row) {
+      throw new DataNotFound('Spell not found');
+    }
+
+    return row;
   }
 }

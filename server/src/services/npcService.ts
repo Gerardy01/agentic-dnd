@@ -209,6 +209,10 @@ export interface INpcService {
     maxCr: number,
     transaction?: Transaction
   ): Promise<NpcCombatProfileDataReturn>;
+  /** Overwrites what the Workshop edits; memory and relationships are kept. @throws DataNotFound */
+  replace(npcId: number, campaignId: number, data: CreateNpcDTO, transaction?: Transaction): Promise<void>;
+  delete(npcId: number, campaignId: number, transaction?: Transaction): Promise<void>;
+  deleteCombatProfile(npcId: number, transaction?: Transaction): Promise<void>;
 }
 
 // ==========================================
@@ -751,5 +755,31 @@ export class NpcService implements INpcService {
           : null,
       };
     });
+  }
+
+  async replace(npcId: number, campaignId: number, data: CreateNpcDTO, transaction?: Transaction): Promise<void> {
+    await this.requireNpc(npcId, campaignId, transaction);
+    await this.npcRepository.updateById(
+      npcId,
+      {
+        race_id: data.raceId ?? null,
+        name: data.name,
+        alignment: data.alignment ?? null,
+        appearance: data.appearance ?? null,
+        personality: data.personality ?? null,
+        backstory: data.backstory ?? null,
+        mannerism: data.mannerism ?? null,
+      },
+      transaction
+    );
+  }
+
+  async delete(npcId: number, campaignId: number, transaction?: Transaction): Promise<void> {
+    await this.requireNpc(npcId, campaignId, transaction);
+    await this.npcRepository.deleteById(npcId, transaction);
+  }
+
+  async deleteCombatProfile(npcId: number, transaction?: Transaction): Promise<void> {
+    await this.npcCombatProfileRepository.deleteByNpcId(npcId, transaction);
   }
 }
