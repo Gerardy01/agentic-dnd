@@ -227,6 +227,10 @@ export function describePlayerAction({ type, payload }: PlayerActionReturn): str
       return `- prepared the spell ${payload.subject}`;
     case PlayerActionTypeEnum.UNPREPARE_SPELL:
       return `- stopped preparing the spell ${payload.subject}`;
+    case PlayerActionTypeEnum.SHORT_REST:
+      return `- took a short rest (about an hour) and recovered: ${payload.recovered}. The game already applied it.`;
+    case PlayerActionTypeEnum.LONG_REST:
+      return `- took a long rest (about eight hours) and recovered: ${payload.recovered}. The game already applied it.`;
   }
 }
 

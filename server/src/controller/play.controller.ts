@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { characterPanelOrchestration, playOrchestration, openingOrchestration, turnOrchestration } from '@/orchestration';
-import { EquipDTO, PrepareSpellDTO, TurnDTO } from '@/interfaces/IPlay';
+import { EquipDTO, PrepareSpellDTO, RestDTO, TurnDTO } from '@/interfaces/IPlay';
 import { respondWithError } from '@/utils/httpErrors';
 import { parseId } from '@/utils/requestParams';
 
@@ -224,6 +224,18 @@ class PlayController {
       );
 
       return succeed(res, body.isPrepared ? 'Spell prepared' : 'Spell unprepared', data);
+    } catch (e) {
+      return respondWithError(res, e);
+    }
+  }
+
+  static async rest(req: Request, res: Response): Promise<Response> {
+    try {
+      const campaignId = parseId(req.params.campaignId, 'campaignId');
+      const body: RestDTO = req.body;
+      const data = await characterPanelOrchestration.rest(campaignId, req.user?.accountId || '', body.type, body.hitDice ?? 0);
+
+      return succeed(res, 'You rested', data);
     } catch (e) {
       return respondWithError(res, e);
     }

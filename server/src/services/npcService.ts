@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { CreatureActionAISchema } from '@/schema/creatureActionSchema';
+import { ceilingAt } from '@/utils/combatRules';
 import { Transaction } from 'sequelize';
 import { NPC, NPCCombatProfile, Race, POINPC, POI } from '@/models';
 import { INpcRepository } from '@/repositories/npc.repository';
@@ -70,10 +72,7 @@ const NpcStatAISchema = z.object({
   cha: z.number().int(),
 });
 
-const NpcActionAISchema = z.object({
-  name: z.string().min(1),
-  description: z.string().min(1),
-});
+const NpcActionAISchema = CreatureActionAISchema;
 
 const NpcCombatProfileAISchema = z.object({
   ac: z.number().int(),
@@ -199,6 +198,17 @@ export interface INpcService {
     transaction?: Transaction
   ): Promise<{ hp: number; maxHp: number }>;
   setStatus(npcId: number, campaignId: number, status: string, transaction?: Transaction): Promise<void>;
+  getCombatProfile(npcId: number, transaction?: Transaction): Promise<NpcCombatProfileDataReturn | null>;
+  /**
+   * Gives an NPC that never had one a combat profile that fits its lore, at most `maxCr`.
+   * HP, AC, attack bonuses and save DCs are clamped to that challenge.
+   */
+  generateCombatProfile(
+    npc: NpcDataReturn,
+    setting: { themePrompt: string; language: string },
+    maxCr: number,
+    transaction?: Transaction
+  ): Promise<NpcCombatProfileDataReturn>;
 }
 
 // ==========================================
@@ -499,6 +509,70 @@ export class NpcService implements INpcService {
     );
 
     return npcs.map((n) => this.toReturn(n));
+  }
+
+  async getCombatProfile(npcId: number, transaction?: Transaction): Promise<NpcCombatProfileDataReturn | null> {
+    const profile = await this.npcCombatProfileRepository.findOneByNpcId(npcId, transaction);
+    return profile ? this.toCombatProfileReturn(profile) : null;
+  }
+
+  async generateCombatProfile(
+    npc: NpcDataReturn,
+    setting: { themePrompt: string; language: string },
+    maxCr: number,
+    transaction?: Transaction
+  ): Promise<NpcCombatProfileDataReturn> {
+    const userMessage = [
+      this.getLanguageInstruction(),
+      '',
+      `Theme: ${setting.themePrompt}`,
+      `Campaign language: ${setting.language}`,
+      `Maximum challenge rating: ${maxCr}`,
+      '',
+      'NPC Detail:',
+      JSON.stringify(
+        {
+          name: npc.name,
+          alignment: npc.alignment,
+          appearance: npc.appearance,
+          personality: npc.personality,
+          backstory: npc.backstory,
+          mannerism: npc.mannerism,
+        },
+        null,
+        2
+      ),
+    ].join('\n');
+
+    const generated = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getNpcCombatProfilePrompt() },
+        { role: 'user', content: userMessage },
+      ],
+      { validate: (raw) => NpcCombatProfileAISchema.parse(raw) }
+    );
+
+    const cr = Math.min(maxCr, Math.max(0, generated.crEquivalent ?? maxCr));
+    const ceiling = ceilingAt(cr);
+    const maxHp = Math.max(1, Math.min(ceiling.maxHp, generated.maxHp));
+
+    return await this.createCombatProfile(
+      {
+        npcId: npc.id,
+        ac: Math.max(8, Math.min(ceiling.maxAc, generated.ac)),
+        maxHp,
+        hp: maxHp,
+        stat: generated.stat,
+        speed: Math.max(5, generated.speed),
+        crEquivalent: cr,
+        actions: generated.actions.map((action) => ({
+          ...action,
+          attackBonus: action.attackBonus === null ? null : Math.min(ceiling.maxAttackBonus, action.attackBonus),
+          saveDc: action.saveDc === null ? null : Math.min(ceiling.maxSaveDc, action.saveDc),
+        })),
+      },
+      transaction
+    );
   }
 
   async createCombatProfile(

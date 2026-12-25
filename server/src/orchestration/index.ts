@@ -15,6 +15,7 @@ import { TurnOrchestration } from '@/orchestration/turnOrchestration';
 import { PlayOrchestration } from '@/orchestration/playOrchestration';
 import { QuestOrchestration } from '@/orchestration/questOrchestration';
 import { CharacterPanelOrchestration } from '@/orchestration/characterPanelOrchestration';
+import { CombatOrchestration } from '@/orchestration/combat/combatOrchestration';
 import { AgentEngine } from '@/orchestration/agent/agentEngine';
 import { createAgentTools } from '@/orchestration/agent/tools';
 import { accountService, authService } from '@/services';
@@ -38,6 +39,7 @@ import {
   monsterService,
   playerActionService,
   skillCheckService,
+  combatService,
   questService,
   sceneService,
   equipmentService,
@@ -159,6 +161,22 @@ export const openingOrchestration = new OpeningOrchestration(
   agentTools
 );
 
+export const combatOrchestration = new CombatOrchestration(
+  campaignContextOrchestration,
+  campaignService,
+  combatService,
+  gameStateService,
+  sceneService,
+  characterStateService,
+  equipmentService,
+  spellbookService,
+  classService,
+  npcService,
+  monsterService,
+  skillCheckService,
+  aiProvider
+);
+
 export const turnOrchestration = new TurnOrchestration(
   campaignContextOrchestration,
   gameStateService,
@@ -173,7 +191,9 @@ export const turnOrchestration = new TurnOrchestration(
   agentTools,
   aiProvider,
   skillCheckService,
-  chapterService
+  chapterService,
+  combatService,
+  combatOrchestration
 );
 
 export const playOrchestration = new PlayOrchestration(
@@ -211,5 +231,7 @@ export const characterPanelOrchestration = new CharacterPanelOrchestration(
   spellbookService,
   classService,
   raceService,
-  playerActionService
+  playerActionService,
+  skillCheckService,
+  combatService
 );

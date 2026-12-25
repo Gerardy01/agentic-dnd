@@ -1,4 +1,4 @@
-import { EquipmentSlotEnum } from '@/utils/enums';
+import { EquipmentSlotEnum, RestTypeEnum } from '@/utils/enums';
 import { z } from 'zod';
 
 export const TurnSchema = z.object({
@@ -11,4 +11,9 @@ export const EquipSchema = z.object({
 
 export const PrepareSpellSchema = z.object({
   isPrepared: z.boolean(),
+});
+
+export const RestSchema = z.object({
+  type: z.nativeEnum(RestTypeEnum),
+  hitDice: z.coerce.number().int().min(0).max(20).default(0),
 });

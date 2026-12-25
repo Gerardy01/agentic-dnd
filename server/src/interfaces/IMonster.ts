@@ -64,6 +64,7 @@ export type MonsterDataReturn = {
   ac: number;
   cr: number;
   stat: AbilityScores;
+  speed: MonsterSpeed | null;
   actions: CreatureAction[];
 };
 

@@ -43,6 +43,14 @@ JSON object with:
 - `savingThrowStat`: The ability the target saves with: `"str"` | `"dex"` | `"con"` | `"int"` | `"wis"` | `"cha"`.
 - `onSuccessDamagePercentage`: Percentage of the damage the target still takes when the save succeeds (number, 0 to 100). Use `50` for "half damage on success" and `0` for "no effect on success".
 - `onFailDamagePercentage`: Percentage of the damage the target takes when the save fails (number, 0 to 100, normally `100`).
+- `damages`: Array of damage strings dealt on a failed save, formatted like `"3d6 fire"`. Use an empty array if the save causes no damage.
+
+### combat
+How the spell is used in a fight. Always required. JSON object with:
+- `castingTime`: `"action"` | `"bonus_action"` | `"reaction"` | `"longer"` (anything taking a minute or more, such as rituals).
+- `target`: `"self"` (only the caster) | `"creature"` (one creature, the caster may be allowed) | `"area"` (a cone, line, sphere or several creatures).
+- `healing`: Healing dice as a string, for example `"1d8"` or `"2d4"`, when the spell restores hit points (the caster's spellcasting modifier is added on top). Otherwise `null`.
+- `reactionTrigger`: For a reaction spell, the event that lets it be cast, for example `"when you are hit by an attack"`. Otherwise `null`.
 
 ## Rules
 1. Return exactly one detail object for every target spell brief, no more and no fewer, even if the batch has only one spell.
@@ -60,6 +68,8 @@ JSON object with:
 The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
 - `school`: `"abjuration"` | `"conjuration"` | `"divination"` | `"enchantment"` | `"evocation"` | `"illusion"` | `"necromancy"` | `"transmutation"`
 - `savingThrowStat`: `"str"` | `"dex"` | `"con"` | `"int"` | `"wis"` | `"cha"`
+- `combat.castingTime`: `"action"` | `"bonus_action"` | `"reaction"` | `"longer"`
+- `combat.target`: `"self"` | `"creature"` | `"area"`
 
 ## Output Format
 Return ONLY valid JSON matching this exact structure:
@@ -73,7 +83,8 @@ Return ONLY valid JSON matching this exact structure:
       "range": "120 feet",
       "school": "evocation",
       "attackProperties": { "requiresRangedAttackRoll": true, "damages": ["2d6 fire"] },
-      "spellSaveProperties": null
+      "spellSaveProperties": null,
+      "combat": { "castingTime": "action", "target": "creature", "healing": null, "reactionTrigger": null }
     }
   ]
 }

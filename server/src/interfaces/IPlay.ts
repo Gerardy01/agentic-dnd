@@ -1,10 +1,10 @@
 import { AbilityKey } from '@/constants/dndRules';
 import { CheckCardReturn } from '@/interfaces/ICheck';
-import { ClassFeature, LevelValueProgression, ResourceMaxPerLevel, ResourceRecovery } from '@/interfaces/IClass';
+import { ClassFeature, LevelValueProgression, ResourceRecovery } from '@/interfaces/IClass';
 import { RaceTrait } from '@/interfaces/IRace';
 import { ArmorProperties, StatBonus, WeaponProperties } from '@/interfaces/IItem';
 import { SpellSlot } from '@/interfaces/ICharacter';
-import { SpellAttackProperties, SpellSaveProperties, SpellSchool } from '@/interfaces/ISpell';
+import { SpellAttackProperties, SpellCombatProperties, SpellSaveProperties, SpellSchool } from '@/interfaces/ISpell';
 import { TurnActivity } from '@/utils/turnActivity';
 import {
   ConditionEnum,
@@ -16,6 +16,7 @@ import {
   ItemGrantStatusEnum,
   ItemSourceEnum,
   PlayerActionTypeEnum,
+  RestTypeEnum,
   SceneTokenTypeEnum,
   StatKeyEnum,
   StatModifierTypeEnum,
@@ -51,6 +52,8 @@ export interface PlayerActionPayload {
   inventoryId?: number;
   spellId?: number;
   slot?: string;
+  /** What a rest gave back, as the DM is told: "HP 12 to 30, Ki Points 2/2" */
+  recovered?: string;
   /** Items taken off to make room */
   replaced?: string[];
 }
@@ -64,7 +67,17 @@ export interface ConversationMetadata {
   events: TurnEvent[];
   /** Set on the player's side of a turn that reports a roll */
   check?: CheckCardReturn;
+  /** Set on the player's side of the turn that reports a finished fight */
+  combat?: CombatReportReturn;
 }
+
+/** A finished fight, as the chat shows it */
+export type CombatReportReturn = {
+  combatId: number;
+  outcome: string;
+  rounds: number;
+  lines: string[];
+};
 
 export interface SceneNpcDetail {
   mannerism: string | null;
@@ -155,6 +168,12 @@ export interface PrepareSpellDTO {
   isPrepared: boolean;
 }
 
+export interface RestDTO {
+  type: RestTypeEnum;
+  /** Hit dice spent to heal; short rests only */
+  hitDice?: number;
+}
+
 export interface TurnDTO {
   message: string;
 }
@@ -233,6 +252,7 @@ export type CharacterSheetReturn = {
   effectModifiers: EffectModifierReturn[];
   conditions: ConditionReturn[];
   resources: ResourceReturn[];
+  hitDiceUsed: number;
   inventory: InventoryEntryReturn[];
   appearance: string | null;
   personality: string | null;
@@ -281,6 +301,7 @@ export type SpellbookSpellReturn = {
   isPrepared: boolean;
   attackProperties: SpellAttackProperties | null;
   saveProperties: SpellSaveProperties | null;
+  combat: SpellCombatProperties | null;
 };
 
 export type SpellbookDataReturn = {
@@ -299,14 +320,6 @@ export type CharacterProgressionReturn = {
   classFeatures: (ClassFeature & { isUnlocked: boolean })[];
   raceName: string | null;
   raceTraits: RaceTrait[];
-  resources: {
-    name: string;
-    description: string | null;
-    current: number | null;
-    max: number | null;
-    maxPerLevel: ResourceMaxPerLevel[];
-    recovery: ResourceRecovery | null;
-  }[];
   spellcasting: {
     ability: string;
     preparationType: string;
@@ -314,6 +327,35 @@ export type CharacterProgressionReturn = {
     cantripsKnown: LevelValueProgression[];
     spellsKnown: LevelValueProgression[] | null;
   } | null;
+};
+
+/** A class resource the character has now */
+export type CharacterResourceEntryReturn = {
+  name: string;
+  description: string | null;
+  current: number;
+  max: number;
+  recovery: ResourceRecovery | null;
+};
+
+/** Class resources and everything else a rest gives back */
+export type CharacterResourcesReturn = {
+  hitDie: number | null;
+  hitDiceTotal: number;
+  hitDiceRemaining: number;
+  /** The character has spell slots; pact magic slots also return on a short rest */
+  hasSpellSlots: boolean;
+  slotsReturnOnShortRest: boolean;
+  entries: CharacterResourceEntryReturn[];
+};
+
+export type RestReturn = {
+  type: RestTypeEnum;
+  hp: { before: number; after: number; max: number };
+  hitDice: { spent: number; rolls: number[]; healed: number; recovered: number; remaining: number; total: number };
+  spellSlotsRestored: boolean;
+  resources: { name: string; before: number; after: number; max: number }[];
+  exhaustion: { from: number; to: number } | null;
 };
 
 export type CharacterSpellbookReturn = SpellbookDataReturn & {
@@ -329,12 +371,15 @@ export type CharacterPanelReturn = {
   sheet: CharacterSheetReturn & { raceName: string | null; className: string | null; proficiencyBonus: number };
   items: EquipmentItemReturn[];
   progression: CharacterProgressionReturn;
+  resources: CharacterResourcesReturn;
   spellbook: CharacterSpellbookReturn | null;
 };
 
 export type CharacterPanelChangeReturn = {
   panel: CharacterPanelReturn;
   action: PlayerActionReturn;
+  /** Set when the change was a rest */
+  rest?: RestReturn;
 };
 
 export type ConversationReturn = {
@@ -344,6 +389,7 @@ export type ConversationReturn = {
   turnNumber: number;
   events: TurnEvent[];
   check: CheckCardReturn | null;
+  combat: CombatReportReturn | null;
   createdAt: Date;
 };
 

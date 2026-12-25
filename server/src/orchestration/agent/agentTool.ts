@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 // interfaces
 import { RequestedCheck } from '@/interfaces/ICheck';
+import { StartCombatDTO } from '@/interfaces/ICombat';
 import { TurnEvent } from '@/interfaces/IPlay';
 
 // utils
@@ -46,6 +47,8 @@ export class AgentToolContext {
   /** Saved with the turn, so a check never exists without the words that asked for it */
   requestedCheck: RequestedCheck | null = null;
   chapterEnd: ChapterEndRequest | null = null;
+  /** A fight the DM started; it begins once the reply is saved */
+  requestedCombat: StartCombatDTO | null = null;
   /** Set by the turn before the agent runs */
   setting: CampaignSetting | null = null;
   /**

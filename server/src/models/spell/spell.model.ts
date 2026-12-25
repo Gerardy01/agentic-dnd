@@ -1,7 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '@/config/database';
 import Campaign from '@/models/campaign/campaign.model';
-import { SpellAttackProperties, SpellSaveProperties, SpellSchool } from '@/interfaces/ISpell';
+import { SpellAttackProperties, SpellCombatProperties, SpellSaveProperties, SpellSchool } from '@/interfaces/ISpell';
 
 class Spell extends Model {
   declare public id: number;
@@ -13,6 +13,7 @@ class Spell extends Model {
   declare public school: SpellSchool | null;
   declare public attack_properties: SpellAttackProperties | null;
   declare public spell_save_properties: SpellSaveProperties | null;
+  declare public combat: SpellCombatProperties | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -56,6 +57,10 @@ Spell.init(
       allowNull: true,
     },
     attack_properties: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+    },
+    combat: {
       type: DataTypes.JSONB,
       allowNull: true,
     },

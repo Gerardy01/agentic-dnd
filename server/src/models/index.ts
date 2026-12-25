@@ -39,6 +39,7 @@ import ItemGrant from '@/models/itemGrant/itemGrant.model';
 import CharacterCondition from '@/models/characterCondition/characterCondition.model';
 import PlayerAction from '@/models/playerAction/playerAction.model';
 import SkillCheck from '@/models/skillCheck/skillCheck.model';
+import Combat from '@/models/combat/combat.model';
 
 // ==========================================
 // Relationships / Associations
@@ -198,6 +199,8 @@ PlayerAction.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
 
 Campaign.hasMany(SkillCheck, { foreignKey: 'campaign_id', as: 'skillChecks', onDelete: 'CASCADE' });
 SkillCheck.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
+Campaign.hasMany(Combat, { foreignKey: 'campaign_id', as: 'combats', onDelete: 'CASCADE' });
+Combat.belongsTo(Campaign, { foreignKey: 'campaign_id', as: 'campaign' });
 
 // CampaignGameState <-> Current POI
 CampaignGameState.belongsTo(POI, { foreignKey: 'current_poi_id', as: 'currentPoi' });
@@ -243,4 +246,5 @@ export {
   CharacterCondition,
   PlayerAction,
   SkillCheck,
+  Combat,
 };

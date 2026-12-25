@@ -1,4 +1,4 @@
-import { Drawer, Tag } from 'antd';
+import { Button, Drawer, Tag } from 'antd';
 
 // hooks
 import { useTranslation } from 'react-i18next';
@@ -22,12 +22,19 @@ interface Props {
   /** Empty once what was selected has left the scene */
   tokens: SceneToken[];
   currencyName: string;
+  /** A turn or another fight is running: no new fight can start */
+  isLocked: boolean;
+  isStartingCombat: boolean;
   onClose: () => void;
+  onAttack: (token: SceneToken) => void;
 }
 
 interface TokenProfileProps {
   token: SceneToken;
   currencyName: string;
+  isLocked: boolean;
+  isStartingCombat: boolean;
+  onAttack: (token: SceneToken) => void;
   /** The drawer title already names a single token */
   showName: boolean;
 }
@@ -42,7 +49,7 @@ function TextSection({ title, text }: { title: string; text: string | null | und
   );
 }
 
-function TokenProfile({ token, currencyName, showName }: TokenProfileProps): React.JSX.Element {
+function TokenProfile({ token, currencyName, showName, isLocked, isStartingCombat, onAttack }: TokenProfileProps): React.JSX.Element {
   const { t } = useTranslation();
   const { item, npc } = token;
 
@@ -66,6 +73,12 @@ function TokenProfile({ token, currencyName, showName }: TokenProfileProps): Rea
         ))}
         {token.isUnconscious && <Tag color="red">{t('campaignPlay.tokenDetails.unconscious')}</Tag>}
       </div>
+
+      {(token.type === SceneTokenTypeEnum.NPC || token.type === SceneTokenTypeEnum.MONSTER) && !token.isUnconscious && (
+        <Button danger disabled={isLocked} loading={isStartingCombat} onClick={() => onAttack(token)} style={styles.attack}>
+          {t('campaignPlay.combat.attack')}
+        </Button>
+      )}
 
       {token.type === SceneTokenTypeEnum.NPC && (
         <CharacterSection title={t('campaignPlay.tokenPanel.relationship')}>
@@ -116,7 +129,15 @@ function TokenProfile({ token, currencyName, showName }: TokenProfileProps): Rea
 }
 
 /** What the character can tell about the people, creatures and items picked on the map. */
-export default function SceneTokenDrawer({ isOpen, tokens, currencyName, onClose }: Props): React.JSX.Element {
+export default function SceneTokenDrawer({
+  isOpen,
+  tokens,
+  currencyName,
+  isLocked,
+  isStartingCombat,
+  onClose,
+  onAttack,
+}: Props): React.JSX.Element {
   const { t } = useTranslation();
 
   return (
@@ -133,6 +154,9 @@ export default function SceneTokenDrawer({ isOpen, tokens, currencyName, onClose
           token={token}
           currencyName={currencyName}
           showName={tokens.length > 1}
+          isLocked={isLocked}
+          isStartingCombat={isStartingCombat}
+          onAttack={onAttack}
         />
       ))}
     </Drawer>
@@ -158,6 +182,9 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   trait: {
     textTransform: 'capitalize',
+  },
+  attack: {
+    marginBottom: '16px',
   },
   state: {
     color: palette.inkMuted,

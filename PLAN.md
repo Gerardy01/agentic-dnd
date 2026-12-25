@@ -807,6 +807,109 @@ before the conversation, and leaves the opening untouched. Tool definitions per 
 
 ---
 
+## 9e. Resources tab and rests (built 2026-12-23)
+
+### Decisions (self, from the request)
+- The player rests with a **Short rest / Long rest** button in the **Sheet** tab, under the vitals (a rest gives back HP, hit
+  dice, spell slots and resources, so it is not a resources thing). The **Resources** tab only shows the class resources the
+  character has now with their recovery rules; no locked resources, no per-level table; the tab is hidden for classes without any. It is not a
+  DM tool: the rules apply at once, like equipping, and a player action ("took a long rest ... recovered: ...") tells
+  the DM next turn. `DM_TURN.md` says: never restore anything for a rest, move the clock about 1 h / 8 h, narrate briefly.
+- Refused while a roll is pending or a turn is running (same lock as equipping).
+- **Short rest:** resources by their `short` recovery, pact magic slots, and any number of hit dice the player chooses to
+  spend (server rolls the die + Constitution modifier per die, minimum 0 each).
+- **Long rest:** full HP, half the hit dice back (at least 1), every spell slot, resources by their `long` recovery,
+  one level of exhaustion off. Hit dice cannot be spent on a long rest.
+- Recovery: `percentage` rounds up (so any recovery above 0 gives at least 1), `flat` is a count, both capped at max.
+  A resource whose class has no recovery rule returns fully on a long rest only.
+- Hit dice: one per level; only `characters.hit_dice_used` is stored (**migration 057**, default 0, so existing
+  characters start with all of them).
+- `restore_resource` / `restore_spell_slots` stay for story events (a potion, an artifact); their descriptions say never to use them for resting.
+
+### Built
+- Server: `POST /play/campaign/:id/rest { type, hitDice }` -> `CharacterPanelOrchestration.rest`; rules in `utils/restRules.ts`;
+  `CharacterStateService.recoverResources / spendHitDice / recoverHitDice / reduceExhaustion`; the panel now returns
+  `resources` (hit dice, slot behaviour, class resources with recovery) instead of `progression.resources`; owned resources listed first.
+- Client: `CharacterRestSection` + `useCharacterRestSection` (hit dice, Rest buttons, confirm modal that previews what comes back,
+  last-rest result), shown in `CharacterSheetTab`; `CharacterResourcesTab` (pool bar, description, recovery tags); the Progression tab no longer lists resources.
+
+### Verified
+- Migration 057 on a copy. Scripted on a copy (level 4, pact caster): short rest with a hit die (roll + CON, slot back),
+  long rest (HP, 2 hit dice, resource, exhaustion 2 -> 1 -> 0 -> nothing), refusals (hit dice on a long rest, more dice than left).
+- Headless Chrome: new tab, short rest modal, result alert and the chat line render; no console errors.
+
+---
+
+## 11. Combat mode (first pass, designed 2026-12-23)
+
+### Decisions (user, 2026-12-23)
+1. Enemies are played by a **small AI call per enemy turn** that picks from that creature's action list; the engine
+   rolls everything. Rule-based fallback (move to the nearest foe, best attack) if the call fails.
+2. **No narrative during combat**: one short line per action in a combat log. The DM narrates once, when combat is over.
+3. Combat starts from the **player** (Attack on a token's hover card) or from the **DM** (`start_combat` tool). It ends
+   when one side is down or flees.
+4. **First pass only**: single-target attacks, saves, healing, movement, Dash/Dodge/Disengage, flee. Later: opportunity
+   attacks, reactions in play, concentration, area spells, death saves, conditions in combat.
+5. **New campaigns only**: no defaults or fallbacks for content generated before the new fields.
+
+### Data (migration 058)
+- `spells`: `casting_time` (action | bonus_action | reaction | longer), `target` (self | creature | area), `healing`
+  (dice, e.g. "1d8"; the spellcasting modifier is added), `reaction_trigger`; `spell_save_properties.damages` (JSONB).
+- Class features (JSONB): `activation` (passive | action | bonus_action | reaction | free), `resourceName`,
+  `resourceCost`, `trigger`.
+- Creature actions (monsters, NPC combat profiles; JSONB): `cost`, `kind` (attack | save | heal | multiattack | effect),
+  `attackBonus`, `damage` ("1d6+2 piercing"), `reachFeet`, `rangeFeet`, `saveAbility`, `saveDc`, `healing`, `attacks`
+  (multiattack: names of the attacks it makes).
+- `combats`: campaign, POI, status (active | ended), outcome, round, turn index, combatants (JSONB: key, kind, ref id,
+  name, initiative, side, status), the current turn's economy (JSONB), log (JSONB), who started it, resolved turn number.
+  HP stays where it lives (character, NPC combat profile, monster instance); positions stay on the POI.
+
+### Rules
+- Grid: 1 tile = 5 ft, 8 directions, a diagonal costs 5 ft. Movement is a shortest path over walkable, free tiles.
+- Initiative: d20 + DEX modifier; ties by DEX score, then random. Surprised side skips round 1.
+- Player actions are built every turn from equipped weapons (finesse = best of STR/DEX, ranged = DEX, light weapon in the
+  off hand = bonus-action attack), prepared spells (casting time, slot), active class features (activation, resource),
+  and standard actions (Dash, Dodge, Disengage). Each entry: cost, resolution, what it consumes, range, availability.
+- Attack: d20 + bonus vs AC; a natural 20 doubles the dice. Save: d20 + save modifier vs DC; damage by the spell's
+  fail/success percentages. Healing: dice + modifier. Effect: spends the cost and is logged; nothing is computed.
+- An NPC without a combat profile gets one at combat start from its lore, with a challenge-rating ceiling worked out in
+  code (party level); HP, AC, attack bonus and save DC are clamped to that ceiling.
+- Ends: all enemies down or fled (victory), the player at 0 HP (defeat), the player flees (only with no enemy next to
+  them). Then the DM gets a turn with the combat summary, like a rolled check.
+
+### Phases
+- [x] C1 Data + generation (migration 058, prompts, schemas, `create_monster` / `create_spell` tools). Class resources
+      carry `usage.usedBy` (feature names), because features are generated before resources.
+- [x] C2 Engine: `utils/dice.ts`, `utils/combatRules.ts`, `utils/combatActions.ts` (one action list),
+      `services/combat.service.ts`, `orchestration/combat/combatOrchestration.ts` + `enemyBrain.ts`,
+      `POST/GET /play/campaign/:id/combat[/start|act|move|end-turn|advance|flee|resolve]`, `start_combat` DM tool
+      (checks the enemies stand in the place), `TurnOrchestration.resolveCombat` (aftermath turn with a battle report),
+      chat and rests refused during a fight.
+- [x] C3 Battle UI: `CombatScreen` + `useCombatScreen` (full screen, turn order with HP, map with move tiles and
+      target rings, Action / Bonus action / Reaction tabs, aiming, End turn, Flee, log, result card), `PlayCombatReport`
+      in the chat, **Attack** in the token panel (the hover tooltip cannot hold a button; it says "click to attack").
+
+### Verified (2026-12-23)
+- Scripted on a copy with a fake model: initiative, enemy turns (AI and fallback), weapon / spell attack, healing
+  spell with a slot, feature with a resource, movement, crits, the player going down (defeat), mode back to narrative,
+  chat refused during the fight, an NPC profile generated at start and clamped (asked CR 9 / 300 HP, got CR 1 / 45 HP).
+- Headless Chrome: battle screen, aiming, enemy turn on its own, move tiles, result card, battle report in the chat.
+- **Not tried with a real model**: enemy decisions, `start_combat` timing, the aftermath narration. Older content has
+  none of the new fields (by decision), so a real test needs a newly generated campaign.
+
+- Floating text (2026-12-24): each log entry carries `effects` (target, kind, amount); the battle map draws them
+  rising over the token ("-3", "-9!" for a crit, "+4", "Miss", "Saved", "Down!", "Dodge", "Dash", "Fled", or the
+  action's name), in order, 0.7 s apart when several arrive together (the enemies' turns). History is not replayed on load.
+
+### Later passes
+- [ ] Reactions in play (opportunity attacks, Shield-like spells): listed today, not usable
+- [ ] Concentration, area spells on the grid, conditions in combat, death saves, upcasting
+- [ ] Thrown weapons at range (thrown is melee today), two-weapon fighting rules beyond the light off-hand attack
+- [ ] Feature actions only spend their cost and resource; their effects are not computed
+- [ ] Allies / companions on the player's side
+
+---
+
 ## 10. Pending tasks
 
 Tick them off here as they are built.
@@ -858,9 +961,17 @@ Tick them off here as they are built.
 - [ ] Levelling up: nothing raises a character's level yet, so slots, spell limits, proficiency and features stay at
       their level 1 values (needs XP or milestones, HP gain, new slots/spells, feature unlocks)
 
+### Rests (§9e)
+- [x] Resources tab, short and long rest, hit dice (migration 057)
+- [ ] Run `npm run db:migrate` on the real database (057)
+- [ ] Try with a real model: that it moves the clock after a rest and does not call the restore tools
+- [ ] Hit dice have no way to be gained at level up (levelling is not built); race resources are never created
+- [ ] A rest cannot be interrupted (ambush, watch); the DM can only narrate it
+- [ ] Temporary effects with a turn duration are not ended by a rest
+
 ### Tool search (§9c)
 - [ ] Try with a real model; tune `ALWAYS_LOADED` and `SEARCH_HINTS` from the agent logs (which tools get searched every turn → load them always)
 
 ### Not planned yet
-- [ ] Combat mode (narrative mode only today), including monster movement
+- [x] Combat mode, first pass (§11)
 

@@ -3,14 +3,16 @@ import type {
   ConversationRoleType,
   GameStatusType,
   PlayerActionType,
+  RestType,
   CheckKindType,
   RollModeType,
   SceneTokenType,
   TurnEventType,
 } from '@/utils/enums';
 import type { POIAsciiLegendItem, PoiTileDisplay, WorldChart } from '@/models/worldInterfaces';
+import type { CombatReport } from '@/models/combatInterfaces';
 import type { AbilityKey, AbilityScores } from '@/models/characterInterfaces';
-import type { ClassFeature, LevelValueProgression, ResourceMaxPerLevel, ResourceRecovery } from '@/models/classInterfaces';
+import type { ClassFeature, LevelValueProgression, ResourceRecovery } from '@/models/classInterfaces';
 import type { ArmorProperties, ItemEquipSlot, StatBonus, WeaponProperties } from '@/models/itemInterfaces';
 import type { RaceTrait } from '@/models/raceInterfaces';
 import type { SpellAttackProperties, SpellSaveProperties, SpellSchool } from '@/models/spellInterfaces';
@@ -182,6 +184,8 @@ export interface PlayMessageData {
   events: TurnEvent[];
   /** Set on the player's side of a turn that reports a roll */
   check?: CheckCard | null;
+  /** Set on the player's side of the turn that reports a finished fight */
+  combat?: CombatReport | null;
 }
 
 /** An ability check, skill check or saving throw, before and after the dice */
@@ -210,6 +214,7 @@ export interface PlayerAction {
     subject?: string;
     slot?: string;
     replaced?: string[];
+    recovered?: string;
   };
   turnNumber: number | null;
 }
@@ -318,14 +323,6 @@ export interface CharacterProgression {
   classFeatures: (ClassFeature & { isUnlocked: boolean })[];
   raceName: string | null;
   raceTraits: RaceTrait[];
-  resources: {
-    name: string;
-    description: string | null;
-    current: number | null;
-    max: number | null;
-    maxPerLevel: ResourceMaxPerLevel[];
-    recovery: ResourceRecovery | null;
-  }[];
   spellcasting: {
     ability: string;
     preparationType: string;
@@ -333,6 +330,34 @@ export interface CharacterProgression {
     cantripsKnown: LevelValueProgression[];
     spellsKnown: LevelValueProgression[] | null;
   } | null;
+}
+
+/** A class resource the character has now */
+export interface CharacterResourceEntry {
+  name: string;
+  description: string | null;
+  current: number;
+  max: number;
+  recovery: ResourceRecovery | null;
+}
+
+/** Class resources and everything else a rest gives back */
+export interface CharacterResources {
+  hitDie: number | null;
+  hitDiceTotal: number;
+  hitDiceRemaining: number;
+  hasSpellSlots: boolean;
+  slotsReturnOnShortRest: boolean;
+  entries: CharacterResourceEntry[];
+}
+
+export interface RestResult {
+  type: RestType;
+  hp: { before: number; after: number; max: number };
+  hitDice: { spent: number; rolls: number[]; healed: number; recovered: number; remaining: number; total: number };
+  spellSlotsRestored: boolean;
+  resources: { name: string; before: number; after: number; max: number }[];
+  exhaustion: { from: number; to: number } | null;
 }
 
 export interface SpellbookSpell {
@@ -363,10 +388,12 @@ export interface CharacterPanel {
   sheet: CharacterSheetData;
   items: EquipmentItem[];
   progression: CharacterProgression;
+  resources: CharacterResources;
   spellbook: CharacterSpellbook | null;
 }
 
 export interface CharacterPanelChange {
   panel: CharacterPanel;
   action: PlayerAction;
+  rest?: RestResult;
 }

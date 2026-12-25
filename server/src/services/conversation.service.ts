@@ -8,7 +8,7 @@ import { IConversationRepository } from '@/repositories/conversation.repository'
 
 // interfaces
 import { CheckCardReturn } from '@/interfaces/ICheck';
-import { ConversationReturn, TurnEvent } from '@/interfaces/IPlay';
+import { CombatReportReturn, ConversationReturn, TurnEvent } from '@/interfaces/IPlay';
 
 // utils
 import { ConversationRoleEnum } from '@/utils/enums';
@@ -26,7 +26,8 @@ export interface IConversationService {
     narration: string,
     events: TurnEvent[],
     transaction?: Transaction,
-    check?: CheckCardReturn
+    check?: CheckCardReturn,
+    combat?: CombatReportReturn
   ): Promise<void>;
 }
 
@@ -75,7 +76,8 @@ export class ConversationService implements IConversationService {
     narration: string,
     events: TurnEvent[],
     transaction?: Transaction,
-    check?: CheckCardReturn
+    check?: CheckCardReturn,
+    combat?: CombatReportReturn
   ): Promise<void> {
     const userRecords = playerMessage
       ? [
@@ -84,7 +86,7 @@ export class ConversationService implements IConversationService {
             role: ConversationRoleEnum.USER,
             content: playerMessage,
             turn_number: turnNumber,
-            metadata: check ? { events: [], check } : null,
+            metadata: check || combat ? { events: [], ...(check ? { check } : {}), ...(combat ? { combat } : {}) } : null,
           },
         ]
       : [];
@@ -112,6 +114,7 @@ export class ConversationService implements IConversationService {
       turnNumber: row.turn_number,
       events: row.metadata?.events ?? [],
       check: row.metadata?.check ?? null,
+      combat: row.metadata?.combat ?? null,
       createdAt: row.get('createdAt') as Date,
     };
   }

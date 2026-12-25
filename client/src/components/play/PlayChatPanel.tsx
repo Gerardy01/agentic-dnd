@@ -8,6 +8,7 @@ import usePlayChatPanel from '@/hooks/play/usePlayChatPanel';
 // components
 import PlayActionLine from '@/components/play/PlayActionLine';
 import PlayCheckCard from '@/components/play/PlayCheckCard';
+import PlayCombatReport from '@/components/play/combat/PlayCombatReport';
 import PlayMessage from '@/components/play/PlayMessage';
 
 // constants
@@ -97,6 +98,8 @@ export default function PlayChatPanel({
           if (entry.action) return <PlayActionLine key={entry.key} action={entry.action} />;
           // A turn that reports a roll shows the dice, not the text sent to the DM
           if (entry.message.check) return <PlayCheckCard key={entry.key} check={entry.message.check} />;
+          // A finished fight shows its report, not the summary sent to the DM
+          if (entry.message.combat) return <PlayCombatReport key={entry.key} report={entry.message.combat} />;
 
           return (
             <PlayMessage

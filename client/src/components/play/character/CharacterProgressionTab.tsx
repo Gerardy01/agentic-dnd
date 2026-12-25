@@ -56,31 +56,6 @@ export default function CharacterProgressionTab({ progression }: Props): React.J
         ))}
       </CharacterSection>
 
-      {progression.resources.length > 0 && (
-        <CharacterSection title={t('campaignPlay.character.progression.resources')}>
-          {progression.resources.map((resource) => (
-            <div key={resource.name} style={styles.feature}>
-              <div style={styles.featureHeader}>
-                <span style={styles.featureName}>{resource.name}</span>
-                {resource.current !== null && (
-                  <span style={styles.subtle}>
-                    {t('campaignPlay.character.progression.resourceNow', { current: resource.current, max: resource.max })}
-                  </span>
-                )}
-              </div>
-              {resource.description && <div style={styles.text}>{resource.description}</div>}
-              <div style={styles.levels}>
-                {resource.maxPerLevel.map((entry) => (
-                  <Tag key={entry.level} color={entry.level <= progression.level ? 'gold' : undefined}>
-                    {t('campaignPlay.character.progression.atLevel', { level: entry.level, value: entry.value })}
-                  </Tag>
-                ))}
-              </div>
-            </div>
-          ))}
-        </CharacterSection>
-      )}
-
       {spellcasting && (
         <CharacterSection title={t('campaignPlay.character.progression.spellcasting')}>
           <div style={styles.subtle}>

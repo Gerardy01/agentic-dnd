@@ -38,6 +38,8 @@ export default function POIMapCanvas({
   onHoverSymbol,
   onPreviewsReady,
   tokens,
+  marks,
+  floaters,
   renderHoverDetail,
   isTileClickable,
   onClickTile,
@@ -61,6 +63,8 @@ export default function POIMapCanvas({
     toggleFullscreen,
   } = usePOIMapCanvas(grid, tileDisplay, legend, highlightSymbol, onHoverSymbol, onPreviewsReady, {
     tokens,
+    marks,
+    floaters,
     isTileClickable,
     onClickTile,
     showGrid,

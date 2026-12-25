@@ -8,7 +8,7 @@ import { GameStatePositionItem, UpdateCampaignGameStateRecord } from '@/interfac
 import { Point } from '@/interfaces/IPlay';
 
 // utils
-import { GameStatusEnum } from '@/utils/enums';
+import { CampaignModeEnum, GameStatusEnum } from '@/utils/enums';
 import { DataNotFound } from '@/utils/exceptions';
 
 // A turn never takes this long; an older lock was left behind by a crashed server
@@ -37,6 +37,7 @@ export type UpdateGameStateDTO = {
   chapterSummary?: string;
   currentChapterId?: number;
   status?: GameStatusEnum;
+  mode?: CampaignModeEnum;
 };
 
 export interface IGameStateService {
@@ -82,6 +83,7 @@ export class GameStateService implements IGameStateService {
     if (data.chapterSummary !== undefined) record.chapter_summary = data.chapterSummary;
     if (data.currentChapterId !== undefined) record.current_chapter_id = data.currentChapterId;
     if (data.status !== undefined) record.status = data.status;
+    if (data.mode !== undefined) record.mode = data.mode;
 
     await this.campaignGameStateRepository.updateByCampaignId(campaignId, record, transaction);
   }

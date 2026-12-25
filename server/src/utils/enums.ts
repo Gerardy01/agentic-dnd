@@ -154,6 +154,129 @@ export enum PlayerActionTypeEnum {
   UNEQUIP_ITEM = 'unequip_item',
   PREPARE_SPELL = 'prepare_spell',
   UNPREPARE_SPELL = 'unprepare_spell',
+  SHORT_REST = 'short_rest',
+  LONG_REST = 'long_rest',
+}
+
+/** What using something costs on a combat turn */
+export enum ActionCostEnum {
+  ACTION = 'action',
+  BONUS_ACTION = 'bonus_action',
+  REACTION = 'reaction',
+  FREE = 'free',
+}
+
+/** A spell's casting time; `longer` cannot be cast in combat */
+export enum CastingTimeEnum {
+  ACTION = 'action',
+  BONUS_ACTION = 'bonus_action',
+  REACTION = 'reaction',
+  LONGER = 'longer',
+}
+
+export enum SpellTargetEnum {
+  SELF = 'self',
+  CREATURE = 'creature',
+  AREA = 'area',
+}
+
+/** When a class feature is used; passive features never show as actions */
+export enum FeatureActivationEnum {
+  PASSIVE = 'passive',
+  ACTION = 'action',
+  BONUS_ACTION = 'bonus_action',
+  REACTION = 'reaction',
+  FREE = 'free',
+}
+
+/** How a creature action resolves */
+export enum CreatureActionKindEnum {
+  ATTACK = 'attack',
+  SAVE = 'save',
+  HEAL = 'heal',
+  MULTIATTACK = 'multiattack',
+  EFFECT = 'effect',
+}
+
+/** A creature action's cost; passive traits are listed but never taken */
+export enum CreatureActionCostEnum {
+  ACTION = 'action',
+  BONUS_ACTION = 'bonus_action',
+  REACTION = 'reaction',
+  PASSIVE = 'passive',
+}
+
+export enum CombatStatusEnum {
+  ACTIVE = 'active',
+  ENDED = 'ended',
+}
+
+export enum CombatOutcomeEnum {
+  VICTORY = 'victory',
+  DEFEAT = 'defeat',
+  FLED = 'fled',
+}
+
+export enum CombatStarterEnum {
+  PLAYER = 'player',
+  DM = 'dm',
+}
+
+export enum CombatantKindEnum {
+  PLAYER = 'player',
+  NPC = 'npc',
+  MONSTER = 'monster',
+}
+
+export enum CombatSideEnum {
+  PLAYER = 'player',
+  ENEMY = 'enemy',
+}
+
+export enum CombatantStatusEnum {
+  ACTIVE = 'active',
+  DOWN = 'down',
+  FLED = 'fled',
+}
+
+export enum CombatActionSourceEnum {
+  WEAPON = 'weapon',
+  SPELL = 'spell',
+  FEATURE = 'feature',
+  STANDARD = 'standard',
+}
+
+/** How a combat action is settled */
+export enum CombatResolutionEnum {
+  ATTACK = 'attack',
+  SAVE = 'save',
+  HEAL = 'heal',
+  EFFECT = 'effect',
+  DASH = 'dash',
+  DODGE = 'dodge',
+  DISENGAGE = 'disengage',
+}
+
+/** What a combat log line did to a creature, shown above its token */
+export enum CombatEffectKindEnum {
+  DAMAGE = 'damage',
+  CRITICAL = 'critical',
+  MISS = 'miss',
+  HEAL = 'heal',
+  SAVED = 'saved',
+  RESISTED = 'resisted',
+  DOWN = 'down',
+  DODGE = 'dodge',
+  DASH = 'dash',
+  DISENGAGE = 'disengage',
+  FLED = 'fled',
+  SURPRISED = 'surprised',
+  EFFECT = 'effect',
+}
+
+export enum RestTypeEnum {
+  SHORT = 'short',
+  LONG = 'long',
 }
 
 /** `item.equip_slot`: where an item can go, as the item generator writes it */
@@ -231,6 +354,7 @@ export enum TurnEventTypeEnum {
   SPELL_SLOTS_RESTORED = 'spell_slots_restored',
   TIME_CHANGED = 'time_changed',
   CHECK_REQUESTED = 'check_requested',
+  COMBAT_STARTED = 'combat_started',
   CHAPTER_ENDED = 'chapter_ended',
   PLACE_ADDED = 'place_added',
 }

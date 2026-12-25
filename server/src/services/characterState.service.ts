@@ -18,6 +18,7 @@ import { ABILITY_KEYS } from '@/constants/dndRules';
 
 // interfaces
 import { AbilityScores } from '@/interfaces/ICommon';
+import { ResourceRecovery } from '@/interfaces/IClass';
 import {
   CharacterSheetReturn,
   ConditionReturn,
@@ -26,6 +27,7 @@ import {
   CreateStatModifierDTO,
   EffectModifierReturn,
   InventoryEntryReturn,
+  RestReturn,
   StatModifierReturn,
 } from '@/interfaces/IPlay';
 
@@ -35,17 +37,23 @@ import {
   EffectModifierTypeEnum,
   EquipmentSlotEnum,
   ModifierSourceEnum,
+  RestTypeEnum,
   StatKeyEnum,
   StatModifierTypeEnum,
 } from '@/utils/enums';
 import { equipmentSourceSlug } from '@/utils/equipment';
 import { DataNotFound, NotValid } from '@/utils/exceptions';
+import { hitDiceRecoveredOnLongRest, recoveredAmount, rollHitDie } from '@/utils/restRules';
 
 export type ExpiredEffects = {
   statModifiers: StatModifierReturn[];
   effectModifiers: EffectModifierReturn[];
   conditions: ConditionReturn[];
 };
+
+export type ResourceRecoveryRule = { name: string; recovery: ResourceRecovery | null };
+
+export type HitDiceSpent = { rolls: number[]; healed: number };
 
 export interface ICharacterStateService {
   getSheet(characterId: number, transaction?: Transaction): Promise<CharacterSheetReturn>;
@@ -61,6 +69,19 @@ export interface ICharacterStateService {
   removeItem(characterId: number, itemId: number, count: number, transaction?: Transaction): Promise<InventoryEntryReturn>;
   changeResource(characterId: number, resourceName: string, delta: number, transaction?: Transaction): Promise<{ name: string; current: number; max: number }>;
   tickDurations(characterId: number, createdBefore: Date, transaction?: Transaction): Promise<ExpiredEffects>;
+  /** Gives back what a rest returns of each resource; a resource without a rule returns in full on a long rest only. */
+  recoverResources(
+    characterId: number,
+    rest: RestTypeEnum,
+    rules: ResourceRecoveryRule[],
+    transaction?: Transaction
+  ): Promise<RestReturn['resources']>;
+  /** Rolls and spends hit dice, healing the character by each roll plus the Constitution modifier. */
+  spendHitDice(characterId: number, count: number, hitDie: number, transaction?: Transaction): Promise<HitDiceSpent>;
+  /** Half the hit dice return after a long rest; returns how many came back. */
+  recoverHitDice(characterId: number, transaction?: Transaction): Promise<number>;
+  /** A long rest lifts one level of exhaustion; null when there was none. */
+  reduceExhaustion(characterId: number, transaction?: Transaction): Promise<{ from: number; to: number } | null>;
 }
 
 const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
@@ -129,6 +150,7 @@ export class CharacterStateService implements ICharacterStateService {
         max: resource.max,
         current: resource.current_value,
       })),
+      hitDiceUsed: character.hit_dice_used,
       inventory: inventoryRows.map((row) => this.toInventoryEntry(row)),
       appearance: character.appearance,
       personality: character.personality,
@@ -302,6 +324,83 @@ export class CharacterStateService implements ICharacterStateService {
     await this.characterResourceRepository.updateCurrentValue(resource.id, clamped, transaction);
 
     return { name: resource.name, current: clamped, max: resource.max };
+  }
+
+  async recoverResources(
+    characterId: number,
+    rest: RestTypeEnum,
+    rules: ResourceRecoveryRule[],
+    transaction?: Transaction
+  ): Promise<RestReturn['resources']> {
+    const resources = await this.characterResourceRepository.findAllByCharacterId(characterId);
+    const restored: RestReturn['resources'] = [];
+
+    for (const resource of resources) {
+      const recovery = rules.find((rule) => this.isSameText(rule.name, resource.name))?.recovery ?? null;
+      const detail = recovery ? (rest === RestTypeEnum.LONG ? recovery.long : recovery.short) : null;
+      const amount = detail ? recoveredAmount(detail, resource.max) : rest === RestTypeEnum.LONG ? resource.max : 0;
+
+      const after = Math.min(resource.max, resource.current_value + amount);
+      if (after === resource.current_value) continue;
+
+      await this.characterResourceRepository.updateCurrentValue(resource.id, after, transaction);
+      restored.push({ name: resource.name, before: resource.current_value, after, max: resource.max });
+    }
+
+    return restored;
+  }
+
+  async spendHitDice(characterId: number, count: number, hitDie: number, transaction?: Transaction): Promise<HitDiceSpent> {
+    if (count === 0) return { rolls: [], healed: 0 };
+
+    const character = await this.requireCharacter(characterId, transaction);
+    const remaining = character.level - character.hit_dice_used;
+    if (count > remaining) {
+      throw new NotValid(remaining > 0 ? `Only ${remaining} hit dice left` : 'No hit dice left to spend');
+    }
+
+    const stats = this.deriveStats(character, await this.getStatModifiers(characterId), null).stats;
+    const rolls = Array.from({ length: count }, () => rollHitDie(hitDie));
+    const healed = rolls.reduce((total, roll) => total + Math.max(0, roll + abilityModifier(stats.con)), 0);
+
+    await this.characterRepository.updateById(characterId, { hit_dice_used: character.hit_dice_used + count }, transaction);
+    await this.changeHp(characterId, healed, transaction);
+
+    return { rolls, healed };
+  }
+
+  async recoverHitDice(characterId: number, transaction?: Transaction): Promise<number> {
+    const character = await this.requireCharacter(characterId, transaction);
+    const recovered = Math.min(character.hit_dice_used, hitDiceRecoveredOnLongRest(character.level));
+    if (recovered === 0) return 0;
+
+    await this.characterRepository.updateById(characterId, { hit_dice_used: character.hit_dice_used - recovered }, transaction);
+    return recovered;
+  }
+
+  async reduceExhaustion(characterId: number, transaction?: Transaction): Promise<{ from: number; to: number } | null> {
+    const exhaustion = (await this.getConditions(characterId)).find((condition) => condition.condition === ConditionEnum.EXHAUSTION);
+    if (!exhaustion) return null;
+
+    const from = exhaustion.level ?? 1;
+    await this.characterConditionRepository.deleteByIds([exhaustion.id], transaction);
+
+    if (from > 1) {
+      await this.characterConditionRepository.create(
+        {
+          character_id: characterId,
+          condition: ConditionEnum.EXHAUSTION,
+          label: exhaustion.label,
+          description: exhaustion.description,
+          level: from - 1,
+          source: ModifierSourceEnum.EFFECT,
+          ttl: exhaustion.ttl,
+        },
+        transaction
+      );
+    }
+
+    return { from, to: from - 1 };
   }
 
   /**

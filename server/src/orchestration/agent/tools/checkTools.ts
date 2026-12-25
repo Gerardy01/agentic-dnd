@@ -37,6 +37,7 @@ export function createCheckTools(): AgentTool[] {
       }),
       execute: async ({ kind, skill, ability, dc, mode, reason }, context) => {
         if (context.requestedCheck) throw new NotValid('You already asked for a check. Narrate the attempt and stop.');
+        if (context.requestedCombat) throw new NotValid('A fight is starting. The game rolls everything in it.');
         if (context.chapterEnd) throw new NotValid('You are ending the chapter. Ask for the roll in the next one.');
 
         const isSkill = kind === CheckKindEnum.SKILL;

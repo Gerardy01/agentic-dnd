@@ -642,3 +642,38 @@ h6,
     display: none;
   }
 }
+
+/* Combat: the map takes the screen, the actions and the log sit beside it */
+.combat-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 14px;
+}
+
+.combat-map {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.combat-side {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.combat-action:not(:disabled):hover {
+  border-color: var(--color-bronze);
+}
+
+@media (max-width: 900px) {
+  .combat-screen {
+    overflow-y: auto;
+  }
+
+  .combat-body {
+    grid-template-columns: 1fr;
+  }
+}

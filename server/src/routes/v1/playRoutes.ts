@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { authenticate, validateRequest } from '@/utils/middleware';
-import { EquipSchema, PrepareSpellSchema, TurnSchema } from '@/schema/playSchema';
+import { EquipSchema, PrepareSpellSchema, RestSchema, TurnSchema } from '@/schema/playSchema';
 import PlayController from '@/controller/play.controller';
+import CombatController from '@/controller/combat.controller';
+import { CombatActSchema, CombatMoveSchema, StartCombatSchema } from '@/schema/combatSchema';
 
 const playRoutes = Router();
 
@@ -32,5 +34,16 @@ playRoutes.post(
   validateRequest(PrepareSpellSchema),
   PlayController.prepareSpell
 );
+playRoutes.post('/campaign/:campaignId/rest', authenticate, validateRequest(RestSchema), PlayController.rest);
+
+// Combat (PLAN.md §11)
+playRoutes.get('/campaign/:campaignId/combat', authenticate, CombatController.getCombat);
+playRoutes.post('/campaign/:campaignId/combat/start', authenticate, validateRequest(StartCombatSchema), CombatController.start);
+playRoutes.post('/campaign/:campaignId/combat/act', authenticate, validateRequest(CombatActSchema), CombatController.act);
+playRoutes.post('/campaign/:campaignId/combat/move', authenticate, validateRequest(CombatMoveSchema), CombatController.move);
+playRoutes.post('/campaign/:campaignId/combat/end-turn', authenticate, CombatController.endTurn);
+playRoutes.post('/campaign/:campaignId/combat/advance', authenticate, CombatController.advance);
+playRoutes.post('/campaign/:campaignId/combat/flee', authenticate, CombatController.flee);
+playRoutes.post('/campaign/:campaignId/combat/resolve', authenticate, CombatController.resolve);
 
 export default playRoutes;

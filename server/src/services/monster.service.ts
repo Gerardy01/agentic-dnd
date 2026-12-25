@@ -132,6 +132,7 @@ export class MonsterService implements IMonsterService {
       ac: monster.ac,
       cr: Number(monster.cr),
       stat: monster.stat,
+      speed: monster.speed,
       actions: monster.actions,
     };
   }

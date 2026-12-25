@@ -64,6 +64,9 @@ export default function PlayTokenDetails({ tokens, character }: Props): React.JS
           {(token.appearance ?? token.item?.description) && (
             <div style={styles.appearance}>{token.appearance ?? token.item?.description}</div>
           )}
+          {(token.type === SceneTokenTypeEnum.NPC || token.type === SceneTokenTypeEnum.MONSTER) && !token.isUnconscious && (
+            <div style={styles.appearance}>{t('campaignPlay.combat.attackHint')}</div>
+          )}
         </div>
       ))}
     </>

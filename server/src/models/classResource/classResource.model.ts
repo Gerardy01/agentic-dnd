@@ -1,7 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '@/config/database';
 import ClassModel from '@/models/class/class.model';
-import { ResourceMaxPerLevel, ResourceRecovery } from '@/interfaces/IClass';
+import { ClassResourceUsage, ResourceMaxPerLevel, ResourceRecovery } from '@/interfaces/IClass';
 
 class ClassResource extends Model {
   declare public id: number;
@@ -10,6 +10,7 @@ class ClassResource extends Model {
   declare public description: string | null;
   declare public max_per_level: ResourceMaxPerLevel[];
   declare public resource_recovery: ResourceRecovery | null;
+  declare public usage: ClassResourceUsage | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -42,6 +43,10 @@ ClassResource.init(
     max_per_level: {
       type: DataTypes.JSONB,
       allowNull: false,
+    },
+    usage: {
+      type: DataTypes.JSONB,
+      allowNull: true,
     },
     resource_recovery: {
       type: DataTypes.JSONB,

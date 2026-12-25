@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CreatureActionAISchema } from '@/schema/creatureActionSchema';
 
 // config
 import sequelize from '@/config/database';
@@ -67,12 +68,9 @@ export function createMonsterTools(dependencies: AgentToolDependencies): AgentTo
         wis: abilityScore,
         cha: abilityScore,
         walkSpeed: z.coerce.number().int().min(0).optional().describe('Feet per round'),
-        actions: z.array(
-          z.object({
-            name: textParam('Action name'),
-            description: textParam('Attack bonus, damage and effect'),
-          })
-        ),
+        actions: z
+          .array(CreatureActionAISchema)
+          .describe('Its stat block actions, with the combat fields filled so the game can resolve them'),
       }),
       execute: async ({ str, dex, con, int, wis, cha, walkSpeed, ...details }, context) => {
         const monsters = await monsterService.getByCampaignId(context.campaignId);

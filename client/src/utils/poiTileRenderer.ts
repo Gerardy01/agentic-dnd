@@ -755,6 +755,68 @@ export interface PoiToken {
   y: number;
   /** One or two letters shown inside the token */
   label: string;
+  /** Combat: whose turn it is, a creature that can be aimed at, or one out of the fight */
+  ring?: 'active' | 'target' | 'down';
+}
+
+/** A tile tinted on top of the map, e.g. where the player can still move in a fight */
+export interface PoiMark {
+  x: number;
+  y: number;
+  kind: 'move' | 'range';
+}
+
+/** Text that rises from a token and fades, e.g. "-3" when it is hit */
+export interface PoiFloater {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  /** performance.now() time it appears; it waits until then */
+  startsAt: number;
+  isBig?: boolean;
+}
+
+export const FLOATER_DURATION_MS = 1600;
+
+export function drawPoiFloaters(ctx: CanvasRenderingContext2D, floaters: PoiFloater[], tileSize: number, now: number): void {
+  for (const floater of floaters) {
+    const progress = (now - floater.startsAt) / FLOATER_DURATION_MS;
+    if (progress < 0 || progress > 1) continue;
+
+    // Pops in, rises about a tile, fades over the last part
+    const scale = progress < 0.12 ? 0.6 + (progress / 0.12) * 0.5 : 1.1 - Math.min(0.1, (progress - 0.12) * 0.4);
+    const size = tileSize * (floater.isBig ? 0.78 : 0.6) * scale;
+    const x = (floater.x + 0.5) * tileSize;
+    const y = (floater.y + 0.1) * tileSize - progress * tileSize * 0.9;
+
+    ctx.save();
+    ctx.globalAlpha = progress > 0.6 ? 1 - (progress - 0.6) / 0.4 : 1;
+    ctx.font = `800 ${Math.round(size)}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(2, size * 0.16);
+    ctx.strokeStyle = 'rgba(20, 12, 8, 0.9)';
+    ctx.strokeText(floater.text, x, y);
+    ctx.fillStyle = floater.color;
+    ctx.fillText(floater.text, x, y);
+    ctx.restore();
+  }
+}
+
+export function drawPoiMarks(ctx: CanvasRenderingContext2D, marks: PoiMark[], tileSize: number): void {
+  ctx.save();
+  ctx.lineWidth = Math.max(1, tileSize * 0.04);
+  for (const mark of marks) {
+    const isMove = mark.kind === 'move';
+    ctx.fillStyle = isMove ? 'rgba(120, 190, 255, 0.28)' : 'rgba(176, 72, 66, 0.25)';
+    ctx.strokeStyle = isMove ? 'rgba(160, 210, 255, 0.75)' : 'rgba(220, 110, 100, 0.8)';
+    const inset = tileSize * 0.08;
+    ctx.fillRect(mark.x * tileSize + inset, mark.y * tileSize + inset, tileSize - inset * 2, tileSize - inset * 2);
+    ctx.strokeRect(mark.x * tileSize + inset, mark.y * tileSize + inset, tileSize - inset * 2, tileSize - inset * 2);
+  }
+  ctx.restore();
 }
 
 const TOKEN_COLORS: Record<SceneTokenType, string> = {
@@ -805,9 +867,21 @@ export function drawPoiTokens(
     }
 
     const radius = tileSize * 0.38;
+    if (token.ring === 'down') ctx.globalAlpha = 0.4;
     ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    if (token.ring === 'active' || token.ring === 'target') {
+      ctx.save();
+      ctx.lineWidth = Math.max(2, tileSize * 0.08);
+      ctx.strokeStyle = token.ring === 'active' ? '#f2d27a' : '#ff6b5e';
+      ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 4);
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, radius + tileSize * 0.12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     const isPlayer = token.type === SceneTokenTypeEnum.PLAYER;
     ctx.lineWidth = Math.max(1.5, tileSize * 0.07);

@@ -1,3 +1,4 @@
+import { FeatureActivationEnum } from '@/utils/enums';
 import { AbilityKey } from '@/constants/dndRules';
 // ==========================================
 // Sub-Interfaces & Supporting Types
@@ -47,6 +48,16 @@ export interface ClassFeature {
   description: string;
   level: number;
   type: 'passive' | 'active';
+  /** How it is used in combat; missing on classes made before combat mode (2026-12-23) */
+  activation?: FeatureActivationEnum;
+  /** For a reaction: what sets it off */
+  trigger?: string | null;
+}
+
+/** Which features spend a class resource, and how many uses each time */
+export interface ClassResourceUsage {
+  usedBy: string[];
+  costPerUse: number;
 }
 
 export interface ResourceRecoveryDetail {
@@ -73,6 +84,7 @@ export interface CreateClassResourceDTO {
   description?: string | null;
   maxPerLevel: ResourceMaxPerLevel[];
   resourceRecovery?: ResourceRecovery | null;
+  usage?: ClassResourceUsage | null;
 }
 
 export type CreateClassResourceRecord = {
@@ -81,6 +93,7 @@ export type CreateClassResourceRecord = {
   description: string | null;
   max_per_level: ResourceMaxPerLevel[];
   resource_recovery: ResourceRecovery | null;
+  usage: ClassResourceUsage | null;
 };
 
 export type CreateClassRecord = {
@@ -138,6 +151,7 @@ export type ClassResourceDataReturn = {
   description: string | null;
   maxPerLevel: ResourceMaxPerLevel[];
   resourceRecovery: ResourceRecovery | null;
+  usage: ClassResourceUsage | null;
   createdAt: Date;
 };
 

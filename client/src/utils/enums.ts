@@ -91,7 +91,16 @@ export const PlayerActionTypeEnum = {
   UNEQUIP_ITEM: 'unequip_item',
   PREPARE_SPELL: 'prepare_spell',
   UNPREPARE_SPELL: 'unprepare_spell',
+  SHORT_REST: 'short_rest',
+  LONG_REST: 'long_rest',
 } as const;
+
+export const RestTypeEnum = {
+  SHORT: 'short',
+  LONG: 'long',
+} as const;
+
+export type RestType = (typeof RestTypeEnum)[keyof typeof RestTypeEnum];
 
 /** Where an equipped item is worn (the item equip slots, `hand` resolved to a side), in display order */
 export const EquipmentSlotEnum = {
@@ -141,6 +150,7 @@ export const TurnEventTypeEnum = {
   SPELL_SLOTS_RESTORED: 'spell_slots_restored',
   TIME_CHANGED: 'time_changed',
   CHECK_REQUESTED: 'check_requested',
+  COMBAT_STARTED: 'combat_started',
   CHAPTER_ENDED: 'chapter_ended',
   PLACE_ADDED: 'place_added',
 } as const;
@@ -196,3 +206,58 @@ export type QuestStatus = (typeof QuestStatusEnum)[keyof typeof QuestStatusEnum]
 export const TurnActivityKindEnum = {
   DRAWING_PLACE: 'drawing_place',
 } as const;
+
+// ------------------------------------------
+// Combat (PLAN.md §11)
+// ------------------------------------------
+
+export const CombatStatusEnum = {
+  ACTIVE: 'active',
+  ENDED: 'ended',
+} as const;
+export type CombatStatusType = (typeof CombatStatusEnum)[keyof typeof CombatStatusEnum];
+
+export const CombatOutcomeEnum = {
+  VICTORY: 'victory',
+  DEFEAT: 'defeat',
+  FLED: 'fled',
+} as const;
+export type CombatOutcomeType = (typeof CombatOutcomeEnum)[keyof typeof CombatOutcomeEnum];
+
+export const ActionCostEnum = {
+  ACTION: 'action',
+  BONUS_ACTION: 'bonus_action',
+  REACTION: 'reaction',
+  FREE: 'free',
+} as const;
+export type ActionCostType = (typeof ActionCostEnum)[keyof typeof ActionCostEnum];
+
+export const CombatantKindEnum = {
+  PLAYER: 'player',
+  NPC: 'npc',
+  MONSTER: 'monster',
+} as const;
+export type CombatantKindType = (typeof CombatantKindEnum)[keyof typeof CombatantKindEnum];
+
+export const CombatSideEnum = {
+  PLAYER: 'player',
+  ENEMY: 'enemy',
+} as const;
+export type CombatSideType = (typeof CombatSideEnum)[keyof typeof CombatSideEnum];
+
+export const CombatEffectKindEnum = {
+  DAMAGE: 'damage',
+  CRITICAL: 'critical',
+  MISS: 'miss',
+  HEAL: 'heal',
+  SAVED: 'saved',
+  RESISTED: 'resisted',
+  DOWN: 'down',
+  DODGE: 'dodge',
+  DASH: 'dash',
+  DISENGAGE: 'disengage',
+  FLED: 'fled',
+  SURPRISED: 'surprised',
+  EFFECT: 'effect',
+} as const;
+export type CombatEffectKindType = (typeof CombatEffectKindEnum)[keyof typeof CombatEffectKindEnum];

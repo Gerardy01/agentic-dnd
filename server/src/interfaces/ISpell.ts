@@ -1,4 +1,5 @@
 import { ClassDataReturn, SpellcastingAbilityType, SpellcastingProperties } from '@/interfaces/IClass';
+import { CastingTimeEnum, SpellTargetEnum } from '@/utils/enums';
 
 // ==========================================
 // Sub-types
@@ -26,6 +27,18 @@ export interface SpellSaveProperties {
   savingThrowStat: SavingThrowStat;
   onSuccessDamagePercentage: number;
   onFailDamagePercentage: number;
+  /** Damage on a failed save, e.g. ["3d6 fire"]; spells made before combat mode have none */
+  damages?: string[];
+}
+
+/** How a spell works in combat. Null for spells made before combat mode (2026-12-23). */
+export interface SpellCombatProperties {
+  castingTime: CastingTimeEnum;
+  target: SpellTargetEnum;
+  /** Healing dice, e.g. "1d8"; the caster's spellcasting modifier is added */
+  healing: string | null;
+  /** For a reaction: what sets it off */
+  reactionTrigger: string | null;
 }
 
 // ==========================================
@@ -41,6 +54,7 @@ export interface CreateSpellDTO {
   school?: SpellSchool | null;
   attackProperties?: SpellAttackProperties | null;
   spellSaveProperties?: SpellSaveProperties | null;
+  combat?: SpellCombatProperties | null;
 }
 
 export interface SpellcasterClassContext {
@@ -92,6 +106,7 @@ export type CreateSpellRecord = {
   school: SpellSchool | null;
   attack_properties: SpellAttackProperties | null;
   spell_save_properties: SpellSaveProperties | null;
+  combat: SpellCombatProperties | null;
 };
 
 // ==========================================
@@ -108,6 +123,7 @@ export type SpellDataReturn = {
   school: SpellSchool | null;
   attackProperties: SpellAttackProperties | null;
   spellSaveProperties: SpellSaveProperties | null;
+  combat: SpellCombatProperties | null;
   createdAt: Date;
 };
 

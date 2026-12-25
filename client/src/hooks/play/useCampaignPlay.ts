@@ -15,9 +15,14 @@ import {
   GameStatusEnum,
   PlayerActionTypeEnum,
   type PlayerActionType,
+  CombatantKindEnum,
+  CombatStatusEnum,
+  SceneTokenTypeEnum,
+  TurnEventTypeEnum,
 } from '@/utils/enums';
 
 // interfaces
+import type { CombatView } from '@/models/combatInterfaces';
 import type { CampaignListReturn } from '@/models/campaignInterfaces';
 import type { ErrorResponse } from '@/models/globalInterfaces';
 import type {
@@ -83,6 +88,12 @@ interface UseCampaignPlayReturn {
   selectedTokens: SceneToken[];
   handleSelectTokens: (tokens: SceneToken[]) => void;
   handleCloseTokenPanel: () => void;
+  /** The fight going on, or the one waiting for the DM's aftermath */
+  combat: CombatView | null;
+  isStartingCombat: boolean;
+  handleAttackToken: (token: SceneToken) => Promise<void>;
+  handleCombatChange: (view: CombatView) => void;
+  handleCombatFinished: () => Promise<void>;
 }
 
 // Scrolling can ask for the same page again before the first answer is on screen
@@ -127,6 +138,8 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
   const [quests, setQuests] = useState<PlayerQuest[]>([]);
   const [dismissedGrantIds, setDismissedGrantIds] = useState<number[]>([]);
   const [dismissedQuestIds, setDismissedQuestIds] = useState<number[]>([]);
+  const [combat, setCombat] = useState<CombatView | null>(null);
+  const [isStartingCombat, setIsStartingCombat] = useState<boolean>(false);
 
   const errorText = (error: ErrorResponse): string => {
     const message = error.response?.data?.userMessage;
@@ -176,9 +189,14 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     setHasOlderMessages(page.hasMore);
   }, [campaignId]);
 
+  const refreshCombat = useCallback(async (): Promise<void> => {
+    const [error, data] = await playApi.getCombat(campaignId);
+    if (!error) setCombat(data);
+  }, [campaignId]);
+
   const loadStory = useCallback(async (): Promise<void> => {
-    await Promise.all([refreshScene(), refreshConversation(), refreshOffers()]);
-  }, [refreshScene, refreshConversation, refreshOffers]);
+    await Promise.all([refreshScene(), refreshConversation(), refreshOffers(), refreshCombat()]);
+  }, [refreshScene, refreshConversation, refreshOffers, refreshCombat]);
 
   // Opening play directly without a character sends the player to character creation
   useEffect(() => {
@@ -281,7 +299,13 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
       previous.map((action) => (action.turnNumber === null ? { ...action, turnNumber: result.turnNumber } : action))
     );
 
-    await Promise.all([refreshState(), refreshOffers(), result.sceneChanged ? refreshScene() : null]);
+    const hasCombatStarted = result.events.some((event) => event.type === TurnEventTypeEnum.COMBAT_STARTED);
+    await Promise.all([
+      refreshState(),
+      refreshOffers(),
+      result.sceneChanged ? refreshScene() : null,
+      hasCombatStarted ? refreshCombat() : null,
+    ]);
   };
 
   const handleSendMessage = async (message: string): Promise<boolean> => {
@@ -496,6 +520,42 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     setIsTokenPanelOpen(false);
   };
 
+  /** Attack from a token's panel: the fight begins with that creature and every monster in the place */
+  const handleAttackToken = async (token: SceneToken): Promise<void> => {
+    if (isStartingCombat || isTurnRunning) return;
+
+    setIsStartingCombat(true);
+    try {
+      const kind = token.type === SceneTokenTypeEnum.NPC ? CombatantKindEnum.NPC : CombatantKindEnum.MONSTER;
+      const [error, view] = await playApi.startCombat(campaignId, kind, token.id);
+      if (error) {
+        errorNotification(t('campaignPlay.combat.errorTitle'), errorText(error));
+        return;
+      }
+
+      setIsTokenPanelOpen(false);
+      setCombat(view);
+      await refreshState();
+    } finally {
+      setIsStartingCombat(false);
+    }
+  };
+
+  /** Each move in the fight; once it ends, HP and the map are fresh again */
+  const handleCombatChange = (view: CombatView): void => {
+    setCombat(view);
+    if (view.status === CombatStatusEnum.ENDED) {
+      refreshState();
+      refreshScene();
+    }
+  };
+
+  /** The DM told the aftermath: back to the story with the report and the answer in the chat */
+  const handleCombatFinished = async (): Promise<void> => {
+    setCombat(null);
+    await Promise.all([refreshState(), refreshConversation(), refreshScene(), refreshOffers()]);
+  };
+
   /** Equipment and spells changed in the character menu: show it in the chat and refresh HP/AC */
   const handleCharacterChanged = (action: PlayerAction): void => {
     setActions((previous) => [...previous, action]);
@@ -548,5 +608,10 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     selectedTokens: scene?.tokens.filter((token) => selectedTokenKeys.includes(tokenKey(token))) ?? [],
     handleSelectTokens,
     handleCloseTokenPanel,
+    combat,
+    isStartingCombat,
+    handleAttackToken,
+    handleCombatChange,
+    handleCombatFinished,
   };
 }

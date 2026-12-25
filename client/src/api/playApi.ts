@@ -1,6 +1,7 @@
 import { axiosPrivate } from '@/config/axiosConfig';
 import { catchFetchError } from '@/utils/utility';
-import { QuestStatusEnum, type EquipmentSlot } from '@/utils/enums';
+import { QuestStatusEnum, type CombatantKindType, type EquipmentSlot, type RestType } from '@/utils/enums';
+import type { CombatView } from '@/models/combatInterfaces';
 import type { FetchResponse, ErrorResponse } from '@/models/globalInterfaces';
 import type {
   ChapterJournalEntry,
@@ -63,6 +64,43 @@ export class PlayApi {
 
   prepareSpell(campaignId: number, spellId: number, isPrepared: boolean): ApiResult<CharacterPanelChange> {
     return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/spells/${spellId}/prepare`, { isPrepared }));
+  }
+
+  rest(campaignId: number, type: RestType, hitDice: number): ApiResult<CharacterPanelChange> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/rest`, { type, hitDice }));
+  }
+
+  getCombat(campaignId: number): ApiResult<CombatView | null> {
+    return unwrap(axiosPrivate.get(`/play/campaign/${campaignId}/combat`));
+  }
+
+  startCombat(campaignId: number, targetKind: CombatantKindType, targetId: number): ApiResult<CombatView> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/combat/start`, { targetKind, targetId }));
+  }
+
+  combatAct(campaignId: number, actionId: string, targetKey?: string): ApiResult<CombatView> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/combat/act`, { actionId, targetKey }));
+  }
+
+  combatMove(campaignId: number, x: number, y: number): ApiResult<CombatView> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/combat/move`, { x, y }));
+  }
+
+  endCombatTurn(campaignId: number): ApiResult<CombatView> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/combat/end-turn`));
+  }
+
+  advanceCombat(campaignId: number): ApiResult<CombatView> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/combat/advance`));
+  }
+
+  fleeCombat(campaignId: number): ApiResult<CombatView> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/combat/flee`));
+  }
+
+  /** After the fight: the DM tells what happened next */
+  resolveCombat(campaignId: number): ApiResult<TurnResult> {
+    return unwrap(axiosPrivate.post(`/play/campaign/${campaignId}/combat/resolve`));
   }
 
   getPendingCheck(campaignId: number): ApiResult<CheckCard | null> {

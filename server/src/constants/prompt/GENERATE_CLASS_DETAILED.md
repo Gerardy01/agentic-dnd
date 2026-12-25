@@ -77,6 +77,8 @@ For each feature, provide:
 - `description`: Rules and narrative effect of the feature. Be clear and specific. (string, max 1250 chars).
 - `level`: The level at which this feature is gained (integer between 1 and 20).
 - `type`: "passive" or "active".
+- `activation`: How the feature is used in a fight: `"passive"` (always on, never chosen as an action), `"action"`, `"bonus_action"`, `"reaction"`, or `"free"` (no action needed, e.g. a once-per-turn rider). A passive `type` must have `"passive"` activation; an active feature must not.
+- `trigger`: For a `"reaction"` feature, the event that lets it be used (for example `"when a creature you can see hits you"`). Otherwise `null`.
 
 ## Fixed Values (never translate)
 The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
@@ -85,9 +87,10 @@ The following fields are code identifiers read by the game engine, not text for 
 - `spellcastingType`: `"full"` | `"half"` | `"third"` | `"pact_magic"`
 - `preparationType`: `"prepared"` | `"known"` | `"pact_magic"`
 - feature `type`: `"passive"` | `"active"`
+- feature `activation`: `"passive"` | `"action"` | `"bonus_action"` | `"reaction"` | `"free"`
 
 ## Output Format
-Return ONLY valid JSON matching one of the following shapes. In every shape, `features` holds the full level 1-20 list, each entry shaped `{ "name": "string", "description": "string", "level": 1, "type": "passive" }`:
+Return ONLY valid JSON matching one of the following shapes. In every shape, `features` holds the full level 1-20 list, each entry shaped `{ "name": "string", "description": "string", "level": 1, "type": "passive", "activation": "passive", "trigger": null }`:
 
 Non-spellcaster:
 {
@@ -96,7 +99,7 @@ Non-spellcaster:
   "hitDie": 10,
   "savingThrows": ["str", "con"],
   "spellcastingProperties": null,
-  "features": [{ "name": "string", "description": "string", "level": 1, "type": "passive" }, ...up to level 20]
+  "features": [{ "name": "string", "description": "string", "level": 1, "type": "passive", "activation": "passive", "trigger": null }, ...up to level 20]
 }
 
 Prepared spellcaster:
@@ -113,7 +116,7 @@ Prepared spellcaster:
     "maxSpellKnown": null,
     "preparedLevelBonus": 100
   },
-  "features": [{ "name": "string", "description": "string", "level": 1, "type": "active" }, ...up to level 20]
+  "features": [{ "name": "string", "description": "string", "level": 1, "type": "active", "activation": "bonus_action", "trigger": null }, ...up to level 20]
 }
 
 Known / pact_magic spellcaster:
@@ -130,5 +133,5 @@ Known / pact_magic spellcaster:
     "maxSpellKnown": [{ "level": 1, "value": 2 }, ...up to level 20],
     "preparedLevelBonus": null
   },
-  "features": [{ "name": "string", "description": "string", "level": 1, "type": "passive" }, ...up to level 20]
+  "features": [{ "name": "string", "description": "string", "level": 1, "type": "passive", "activation": "passive", "trigger": null }, ...up to level 20]
 }

@@ -4,6 +4,7 @@ import { Spell } from '@/models';
 import { ISpellRepository } from '@/repositories/spell.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
+import { CastingTimeEnum, SpellTargetEnum } from '@/utils/enums';
 import { alignBatchDetails } from '@/utils/batchDetailAlignment';
 import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
@@ -67,6 +68,14 @@ const SpellSavePropertiesAISchema = z.object({
   savingThrowStat: z.preprocess(toLowerCaseTrimmed, z.enum(SAVING_THROW_STATS)),
   onSuccessDamagePercentage: z.number().min(0).max(100),
   onFailDamagePercentage: z.number().min(0).max(100),
+  damages: z.array(z.string().min(1)).default([]),
+});
+
+const SpellCombatAISchema = z.object({
+  castingTime: z.preprocess(toLowerCaseTrimmed, z.nativeEnum(CastingTimeEnum)),
+  target: z.preprocess(toLowerCaseTrimmed, z.nativeEnum(SpellTargetEnum)),
+  healing: z.string().min(1).max(30).nullable().default(null),
+  reactionTrigger: z.string().min(1).max(200).nullable().default(null),
 });
 
 const SpellDetailAISchema = z.object({
@@ -78,6 +87,7 @@ const SpellDetailAISchema = z.object({
   school: SpellSchoolAISchema,
   attackProperties: SpellAttackPropertiesAISchema.nullable().optional().default(null),
   spellSaveProperties: SpellSavePropertiesAISchema.nullable().optional().default(null),
+  combat: SpellCombatAISchema,
 });
 
 const SpellDetailBatchAISchema = z.object({
@@ -314,6 +324,7 @@ export class SpellService implements ISpellService {
           school: detail.school,
           attackProperties: detail.attackProperties,
           spellSaveProperties: detail.spellSaveProperties,
+          combat: detail.combat,
         },
         classIds: stub.classIds,
       };
@@ -436,6 +447,7 @@ export class SpellService implements ISpellService {
       school: data.school ?? null,
       attack_properties: data.attackProperties ?? null,
       spell_save_properties: data.spellSaveProperties ?? null,
+      combat: data.combat ?? null,
     };
   }
 
@@ -450,6 +462,7 @@ export class SpellService implements ISpellService {
       school: spell.school,
       attackProperties: spell.attack_properties,
       spellSaveProperties: spell.spell_save_properties,
+      combat: spell.combat,
       createdAt: spell.created_at,
     };
   }

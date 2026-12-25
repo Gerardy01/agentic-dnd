@@ -7,6 +7,7 @@ import useCharacterDrawer from '@/hooks/play/character/useCharacterDrawer';
 // components
 import CharacterInventoryTab from '@/components/play/character/CharacterInventoryTab';
 import CharacterProgressionTab from '@/components/play/character/CharacterProgressionTab';
+import CharacterResourcesTab from '@/components/play/character/CharacterResourcesTab';
 import CharacterSheetTab from '@/components/play/character/CharacterSheetTab';
 import CharacterSpellbookTab from '@/components/play/character/CharacterSpellbookTab';
 
@@ -31,7 +32,7 @@ export default function CharacterDrawer({
   onClose,
   onChanged,
 }: Props): React.JSX.Element {
-  const { panel, busyKey, slotRows, bagItems, handleEquip, handleUnequip, handleTogglePrepared } =
+  const { panel, busyKey, slotRows, bagItems, handleEquip, handleUnequip, handleTogglePrepared, handleRest } =
     useCharacterDrawer(campaignId, isOpen, onChanged);
 
   const { t } = useTranslation();
@@ -53,7 +54,15 @@ export default function CharacterDrawer({
             {
               key: 'sheet',
               label: t('campaignPlay.character.tabs.sheet'),
-              children: <CharacterSheetTab sheet={panel.sheet} currencyName={currencyName} />,
+              children: (
+                <CharacterSheetTab
+                  sheet={panel.sheet}
+                  resources={panel.resources}
+                  currencyName={currencyName}
+                  isLocked={isLocked || busyKey !== null}
+                  onRest={handleRest}
+                />
+              ),
             },
             {
               key: 'inventory',
@@ -75,6 +84,16 @@ export default function CharacterDrawer({
               label: t('campaignPlay.character.tabs.progression'),
               children: <CharacterProgressionTab progression={panel.progression} />,
             },
+            // A class without resources has nothing to show here
+            ...(panel.resources.entries.length > 0
+              ? [
+                  {
+                    key: 'resources',
+                    label: t('campaignPlay.character.tabs.resources'),
+                    children: <CharacterResourcesTab entries={panel.resources.entries} />,
+                  },
+                ]
+              : []),
             {
               key: 'spellbook',
               label: t('campaignPlay.character.tabs.spellbook'),

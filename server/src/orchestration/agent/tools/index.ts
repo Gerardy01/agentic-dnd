@@ -3,6 +3,7 @@ import { AgentToolDependencies } from '@/orchestration/agent/tools/shared';
 import { createChapterTools } from '@/orchestration/agent/tools/chapterTools';
 import { createCharacterTools } from '@/orchestration/agent/tools/characterTools';
 import { createCheckTools } from '@/orchestration/agent/tools/checkTools';
+import { createCombatTools } from '@/orchestration/agent/tools/combatTools';
 import { createItemTools } from '@/orchestration/agent/tools/itemTools';
 import { createMonsterTools } from '@/orchestration/agent/tools/monsterTools';
 import { createNpcTools } from '@/orchestration/agent/tools/npcTools';
@@ -57,6 +58,7 @@ const SEARCH_HINTS: Record<string, string> = {
   offer_quest: 'mission job task request help',
   update_quest: 'quest complete finish fail done',
   request_check: 'roll dice skill check saving throw',
+  start_combat: 'fight battle attack ambush combat initiative violence',
 };
 
 export function createAgentTools(dependencies: AgentToolDependencies): AgentTool[] {
@@ -69,6 +71,7 @@ export function createAgentTools(dependencies: AgentToolDependencies): AgentTool
     ...createCharacterTools(dependencies),
     ...createStoryTools(dependencies),
     ...createCheckTools(),
+    ...createCombatTools(dependencies),
     ...createChapterTools(dependencies),
   ];
 

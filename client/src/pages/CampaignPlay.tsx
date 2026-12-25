@@ -19,6 +19,7 @@ import PlaySceneOccupants from '@/components/play/PlaySceneOccupants';
 import PlaySurroundings from '@/components/play/PlaySurroundings';
 import QuestOfferModal from '@/components/play/QuestOfferModal';
 import SceneTokenDrawer from '@/components/play/SceneTokenDrawer';
+import CombatScreen from '@/components/play/combat/CombatScreen';
 
 // utils
 import { GameStatusEnum } from '@/utils/enums';
@@ -68,6 +69,11 @@ export default function CampaignPlay(): React.JSX.Element {
     selectedTokens,
     handleSelectTokens,
     handleCloseTokenPanel,
+    combat,
+    isStartingCombat,
+    handleAttackToken,
+    handleCombatChange,
+    handleCombatFinished,
   } = useCampaignPlay();
 
   const { t } = useTranslation();
@@ -155,8 +161,20 @@ export default function CampaignPlay(): React.JSX.Element {
         isOpen={isTokenPanelOpen}
         tokens={selectedTokens}
         currencyName={playState.currencyName}
+        isLocked={isTurnRunning || Boolean(combat)}
+        isStartingCombat={isStartingCombat}
         onClose={handleCloseTokenPanel}
+        onAttack={handleAttackToken}
       />
+      {combat && scene && (
+        <CombatScreen
+          campaignId={campaignId}
+          combat={combat}
+          scene={scene}
+          onChange={handleCombatChange}
+          onFinished={handleCombatFinished}
+        />
+      )}
       <QuestOfferModal
         quest={openQuest}
         isAnswering={isAnswering}

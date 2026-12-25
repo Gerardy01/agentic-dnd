@@ -9,13 +9,7 @@ import { AgentToolDependencies, durationParam, idParam, matchesSearch, shorten, 
 import { describePlayerAction } from '@/orchestration/agent/contextBuilder';
 
 // utils
-import {
-  ConditionEnum,
-  EffectModifierTypeEnum,
-  StatKeyEnum,
-  StatModifierTypeEnum,
-  TurnEventTypeEnum,
-} from '@/utils/enums';
+import { CastingTimeEnum, ConditionEnum, EffectModifierTypeEnum, SpellTargetEnum, StatKeyEnum, StatModifierTypeEnum, TurnEventTypeEnum } from '@/utils/enums';
 import { DataNotFound } from '@/utils/exceptions';
 
 const RECENT_ACTION_COUNT = 10;
@@ -215,7 +209,7 @@ export function createCharacterTools(dependencies: AgentToolDependencies): Agent
 
     defineTool({
       name: 'restore_resource',
-      description: 'Give back uses of a resource, e.g. after resting.',
+      description: 'Give back uses of a resource through a story event, e.g. a potion or a blessing. Never for resting: the player rests with the Rest button.',
       scopes: TURN_ONLY,
       parameters: z.object({ name: textParam('Resource name'), amount: z.coerce.number().int().min(1) }),
       execute: async ({ name, amount }, context) => {
@@ -248,7 +242,7 @@ export function createCharacterTools(dependencies: AgentToolDependencies): Agent
     defineTool({
       name: 'restore_spell_slots',
       description:
-        'Give spell slots back. Without a level, all slots return (a long rest). With a level, that many slots of that level return (e.g. a class feature or a short rest for pact magic).',
+        'Give spell slots back through a story event or class feature, e.g. an artifact. Without a level, all slots return. With a level, that many slots of that level return. Never for resting: the player rests with the Rest button.',
       scopes: TURN_ONLY,
       parameters: z.object({
         level: z.coerce.number().int().min(1).max(9).optional(),
@@ -309,10 +303,38 @@ export function createCharacterTools(dependencies: AgentToolDependencies): Agent
             'transmutation',
           ])
           .optional(),
+        castingTime: z.nativeEnum(CastingTimeEnum).describe('What casting it costs in combat'),
+        target: z.nativeEnum(SpellTargetEnum),
+        damage: z.string().optional().describe('e.g. "2d6 fire"; for an attack or a save spell'),
+        attackRoll: z.enum(['melee', 'ranged']).optional().describe('Set for a spell attack'),
+        saveAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional().describe('Set for a save spell'),
+        halfOnSave: z.boolean().optional().describe('Save spell: half damage on a success'),
+        healing: z.string().optional().describe('Healing dice, e.g. "1d8"'),
+        reactionTrigger: z.string().optional().describe('For a reaction: what sets it off'),
       }),
-      execute: async (spell, context) => {
+      execute: async (
+        { castingTime, target, damage, attackRoll, saveAbility, halfOnSave, healing, reactionTrigger, ...spell },
+        context
+      ) => {
         context.countCreation('spell');
-        const created = await spellService.create(spell, context.campaignId);
+        const created = await spellService.create(
+          {
+            ...spell,
+            attackProperties: attackRoll
+              ? { requiresRangedAttackRoll: attackRoll === 'ranged', damages: damage ? [damage] : [] }
+              : null,
+            spellSaveProperties: saveAbility
+              ? {
+                  savingThrowStat: saveAbility,
+                  onFailDamagePercentage: 100,
+                  onSuccessDamagePercentage: halfOnSave ? 50 : 0,
+                  damages: damage ? [damage] : [],
+                }
+              : null,
+            combat: { castingTime, target, healing: healing ?? null, reactionTrigger: reactionTrigger ?? null },
+          },
+          context.campaignId
+        );
 
         return { spellId: created.id, name: created.name };
       },

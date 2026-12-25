@@ -16,6 +16,7 @@ class Character extends Model {
   declare public alignment: string | null;
   declare public max_hp: number;
   declare public hp: number;
+  declare public hit_dice_used: number;
   declare public ac: number;
   declare public speed: number;
   declare public stat: AbilityScores;
@@ -84,6 +85,11 @@ Character.init(
     hp: {
       type: DataTypes.INTEGER,
       allowNull: false,
+    },
+    hit_dice_used: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
     },
     ac: {
       type: DataTypes.INTEGER,

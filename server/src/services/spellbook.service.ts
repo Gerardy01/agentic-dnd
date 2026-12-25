@@ -142,6 +142,7 @@ export class SpellbookService implements ISpellbookService {
       isPrepared: row.is_prepared,
       attackProperties: spell.attack_properties,
       saveProperties: spell.spell_save_properties,
+      combat: spell.combat,
     };
   }
 }

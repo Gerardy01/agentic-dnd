@@ -38,6 +38,10 @@ export default function PlayActionLine({ action }: Props): React.JSX.Element {
         return t('campaignPlay.actions.prepareSpell', { subject: payload.subject });
       case PlayerActionTypeEnum.UNPREPARE_SPELL:
         return t('campaignPlay.actions.unprepareSpell', { subject: payload.subject });
+      case PlayerActionTypeEnum.SHORT_REST:
+        return t('campaignPlay.actions.shortRest');
+      case PlayerActionTypeEnum.LONG_REST:
+        return t('campaignPlay.actions.longRest');
       // Older campaigns may still hold action types that no longer exist
       default:
         return null;

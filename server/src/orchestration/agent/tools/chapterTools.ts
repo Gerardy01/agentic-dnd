@@ -27,6 +27,7 @@ export function createChapterTools(dependencies: AgentToolDependencies): AgentTo
       }),
       execute: async ({ nextChapterTitle, reason }, context) => {
         if (context.requestedCheck) throw new NotValid('A roll is pending. End the chapter after it is resolved.');
+        if (context.requestedCombat) throw new NotValid('A fight is starting. End the chapter after it.');
         if (context.chapterEnd) throw new NotValid('You already ended the chapter in this reply.');
 
         const state = await gameStateService.get(context.campaignId);

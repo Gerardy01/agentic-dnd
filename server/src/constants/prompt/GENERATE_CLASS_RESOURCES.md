@@ -26,6 +26,9 @@ You will receive:
   - A resource that recovers fully on a long rest but NOT on a short rest: `short: { value: 0, type: "flat" }, long: { value: 100, type: "percentage" }`.
   - A resource that recovers fully on both: `short: { value: 100, type: "percentage" }, long: { value: 100, type: "percentage" }`.
   - A resource that recovers half on a short rest and fully on a long rest: `short: { value: 50, type: "percentage" }, long: { value: 100, type: "percentage" }`.
+- `usage`: Which features spend this resource. Contains:
+  - `usedBy`: Array of the exact feature `name`s (as written in the class features) that use up this resource. At least one.
+  - `costPerUse`: How many units one use of those features spends (integer, normally 1).
 
 ## Fixed Values (never translate)
 The following fields are code identifiers read by the game engine, not text for players. Write them EXACTLY as listed, in English, even when the Campaign language is not English. Translate only the human-readable text (names, descriptions). A translated value (for example "pasif" instead of "passive") is invalid and will be rejected.
@@ -46,7 +49,8 @@ Return ONLY valid JSON matching this exact structure:
       "resourceRecovery": {
         "short": { "value": 0, "type": "flat" },
         "long": { "value": 100, "type": "percentage" }
-      }
+      },
+      "usage": { "usedBy": ["Feature Name"], "costPerUse": 1 }
     }
   ]
 }

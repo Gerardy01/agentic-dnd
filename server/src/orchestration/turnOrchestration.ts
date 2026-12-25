@@ -17,6 +17,7 @@ import { IPlayerActionService } from '@/services/playerAction.service';
 import { IQuestService } from '@/services/questService';
 import { ISceneService } from '@/services/scene.service';
 import { ISkillCheckService } from '@/services/skillCheck.service';
+import { ICombatService } from '@/services/combat.service';
 import { LoggerService } from '@/services/loggerService';
 
 // agent
@@ -24,17 +25,29 @@ import { IAgentEngine } from '@/orchestration/agent/agentEngine';
 import { AgentTool, AgentToolContext } from '@/orchestration/agent/agentTool';
 import { buildTurnContext, TurnContext } from '@/orchestration/agent/contextBuilder';
 import { ICampaignContextOrchestration } from '@/orchestration/campaignContextOrchestration';
+import { ICombatOrchestration } from '@/orchestration/combat/combatOrchestration';
 
 // interfaces
 import { ChapterClosing, ChapterRelated, ChapterReturn } from '@/interfaces/IChapter';
 import { CheckCardReturn } from '@/interfaces/ICheck';
-import { PlayerActionReturn, TurnDTO, TurnResultReturn } from '@/interfaces/IPlay';
+import { CombatReportReturn, PlayerActionReturn, TurnDTO, TurnResultReturn } from '@/interfaces/IPlay';
+import { CombatReturn } from '@/interfaces/ICombat';
 
 // utils
 import { writeAgentLog } from '@/utils/agentLog';
 import { turnActivity } from '@/utils/turnActivity';
 import { describeCheckResult } from '@/utils/checkRules';
-import { AgentScopeEnum, ConversationRoleEnum, GameStatusEnum, QuestStatusEnum, TurnEventTypeEnum } from '@/utils/enums';
+import {
+  AgentScopeEnum,
+  CombatantKindEnum,
+  CombatantStatusEnum,
+  CombatOutcomeEnum,
+  CombatStatusEnum,
+  ConversationRoleEnum,
+  GameStatusEnum,
+  QuestStatusEnum,
+  TurnEventTypeEnum,
+} from '@/utils/enums';
 import { Conflict, NotValid, UpstreamFailure } from '@/utils/exceptions';
 import { loadPrompt } from '@/utils/promptLoader';
 
@@ -53,6 +66,8 @@ export interface ITurnOrchestration {
   takeTurn(campaignId: number, accountId: string, data: TurnDTO): Promise<TurnResultReturn>;
   /** The turn in which the DM tells what a rolled check led to */
   resolveCheck(campaignId: number, accountId: string, checkId: number): Promise<TurnResultReturn>;
+  /** After a fight: the DM tells what happened next, like after a rolled check */
+  resolveCombat(campaignId: number, accountId: string): Promise<TurnResultReturn>;
 }
 
 export class TurnOrchestration implements ITurnOrchestration {
@@ -72,7 +87,9 @@ export class TurnOrchestration implements ITurnOrchestration {
     private agentTools: AgentTool[],
     private aiProvider: IAIProvider,
     private skillCheckService: ISkillCheckService,
-    private chapterService: IChapterService
+    private chapterService: IChapterService,
+    private combatService: ICombatService,
+    private combatOrchestration: ICombatOrchestration
   ) {}
 
   /** One player message, one Dungeon Master answer. Only one turn runs per campaign at a time. */
@@ -82,6 +99,12 @@ export class TurnOrchestration implements ITurnOrchestration {
     return await this.withTurnLock(campaignId, async () => {
       if (await this.skillCheckService.getOpen(campaignId)) {
         throw new Conflict('Roll the check before doing anything else');
+      }
+      const combat = await this.combatService.getUnresolved(campaignId);
+      if (combat) {
+        throw new Conflict(
+          combat.status === CombatStatusEnum.ACTIVE ? 'Finish the fight first' : 'The Dungeon Master is still telling how the fight ended'
+        );
       }
 
       return await this.playTurn(campaignId, characterId, accountId, data.message);
@@ -101,6 +124,55 @@ export class TurnOrchestration implements ITurnOrchestration {
 
       return await this.playTurn(campaignId, characterId, accountId, describeCheckResult(card), card);
     });
+  }
+
+  async resolveCombat(campaignId: number, accountId: string): Promise<TurnResultReturn> {
+    const { characterId } = await this.campaignContext.requirePlayable(campaignId, accountId);
+
+    return await this.withTurnLock(campaignId, async () => {
+      const combat = await this.combatService.getUnresolved(campaignId);
+      if (!combat) throw new Conflict('There is no fight to tell about');
+      if (combat.status !== CombatStatusEnum.ENDED) throw new Conflict('The fight is still going on');
+
+      const report: CombatReportReturn = {
+        combatId: combat.id,
+        outcome: combat.outcome ?? CombatOutcomeEnum.FLED,
+        rounds: combat.round,
+        lines: combat.log.map((entry) => entry.text),
+      };
+      const result = await this.playTurn(campaignId, characterId, accountId, this.describeCombat(combat), undefined, report);
+      await this.combatService.markResolved(combat.id, result.turnNumber);
+
+      return result;
+    });
+  }
+
+  /** The finished fight as the DM is told about it */
+  private describeCombat(combat: CombatReturn): string {
+    const outcome: Record<CombatOutcomeEnum, string> = {
+      [CombatOutcomeEnum.VICTORY]: 'the player won: every enemy is down or fled',
+      [CombatOutcomeEnum.DEFEAT]: 'the player was knocked out at 0 HP and lies unconscious',
+      [CombatOutcomeEnum.FLED]: 'the player ran from the fight',
+    };
+    const standing = combat.combatants
+      .filter((combatant) => combatant.kind !== CombatantKindEnum.PLAYER)
+      .map((combatant) => {
+        const state =
+          combatant.status === CombatantStatusEnum.DOWN
+            ? combatant.kind === CombatantKindEnum.MONSTER
+              ? 'dead'
+              : 'unconscious'
+            : combatant.status;
+        return `${combatant.name} (${combatant.kind} ${combatant.refId}): ${state}`;
+      });
+
+    return [
+      `[Combat over] After ${combat.round} round(s), ${outcome[combat.outcome ?? CombatOutcomeEnum.FLED]}.`,
+      `Enemies: ${standing.join('; ')}.`,
+      'What happened:',
+      ...combat.log.slice(-30).map((entry) => `- ${entry.text}`),
+      'The game already applied every hit, heal and status. Do not change HP or statuses again. Narrate the aftermath briefly and what happens next.',
+    ].join('\n');
   }
 
   private async withTurnLock<T>(campaignId: number, run: () => Promise<T>): Promise<T> {
@@ -126,7 +198,8 @@ export class TurnOrchestration implements ITurnOrchestration {
     characterId: number,
     accountId: string,
     message: string,
-    rolled?: CheckCardReturn
+    rolled?: CheckCardReturn,
+    combatReport?: CombatReportReturn
   ): Promise<TurnResultReturn> {
     const startedAt = new Date();
     const [turnNumber, history, actions] = await Promise.all([
@@ -160,7 +233,8 @@ export class TurnOrchestration implements ITurnOrchestration {
         narration,
         toolContext.events,
         transaction,
-        rolled
+        rolled,
+        combatReport
       );
       // Closed before a new one opens: only one may wait at a time
       if (rolled) await this.skillCheckService.resolve(rolled.id, turnNumber, transaction);
@@ -203,6 +277,20 @@ export class TurnOrchestration implements ITurnOrchestration {
 
     // A closed chapter already has its final notes
     if (!chapterClose) await this.updateChapterSummary(campaignId, context, message, narration);
+
+    // The fight begins once the DM's reply is saved; the reply ends where the first blow would fall
+    if (toolContext.requestedCombat) {
+      try {
+        await this.combatOrchestration.startByDm(
+          campaignId,
+          characterId,
+          { themePrompt: context.themePrompt, language: context.language },
+          toolContext.requestedCombat
+        );
+      } catch (error) {
+        this.logger.error(`The fight the DM started could not begin: ${(error as Error).message}`);
+      }
+    }
 
     return {
       turnNumber,

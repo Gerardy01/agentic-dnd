@@ -10,6 +10,7 @@ import { LoggerService } from '@/services/loggerService';
 import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import { SpellcasterClassContext } from '@/interfaces/ISpell';
 import { DataNotFound } from '@/utils/exceptions';
+import { FeatureActivationEnum } from '@/utils/enums';
 import { ABILITY_KEYS, AbilityKey } from '@/constants/dndRules';
 import {
   CreateClassDTO,
@@ -18,6 +19,7 @@ import {
   ClassResourceDataReturn,
   ResourceMaxPerLevel,
   ResourceRecovery,
+  ClassResourceUsage,
   CreateClassResourceRecord,
   ClassSpellLinkDTO,
   CreateClassSpellRecord,
@@ -71,6 +73,11 @@ const ClassFeatureItemAISchema = z.object({
   description: z.string().min(1).max(1250),
   level: z.number().int().min(1).max(20),
   type: z.enum(['passive', 'active']),
+  activation: z.preprocess(
+    (value) => (typeof value === 'string' ? value.trim().toLowerCase() : value),
+    z.nativeEnum(FeatureActivationEnum)
+  ),
+  trigger: z.string().min(1).max(200).nullable().default(null),
 });
 
 // Two different abilities, as in "dex" and "int"
@@ -108,6 +115,10 @@ const ClassResourceItemAISchema = z.object({
   description: z.string().min(1).max(500).nullable().optional(),
   maxPerLevel: z.array(ResourceMaxPerLevelAISchema).default([]),
   resourceRecovery: ResourceRecoveryAISchema.nullable().optional(),
+  usage: z.object({
+    usedBy: z.array(z.string().min(1)).min(1),
+    costPerUse: z.number().int().min(1).default(1),
+  }),
 });
 
 const ClassResourcesAISchema = z.object({
@@ -373,6 +384,7 @@ export class ClassService implements IClassService {
         description: r.description ?? null,
         maxPerLevel: r.maxPerLevel,
         resourceRecovery: r.resourceRecovery ?? null,
+        usage: r.usage,
       })),
     };
   }
@@ -403,6 +415,7 @@ export class ClassService implements IClassService {
             description: resourceData.description ?? null,
             max_per_level: resourceData.maxPerLevel,
             resource_recovery: resourceData.resourceRecovery ?? null,
+            usage: resourceData.usage ?? null,
           },
           transaction
         );
@@ -414,6 +427,7 @@ export class ClassService implements IClassService {
           description: resource.description,
           maxPerLevel: resource.max_per_level,
           resourceRecovery: resource.resource_recovery,
+          usage: resource.usage,
           createdAt: resource.created_at,
         });
       }
@@ -458,6 +472,7 @@ export class ClassService implements IClassService {
           description: resourceData.description ?? null,
           max_per_level: resourceData.maxPerLevel,
           resource_recovery: resourceData.resourceRecovery ?? null,
+          usage: resourceData.usage ?? null,
         });
       }
     });
@@ -566,6 +581,7 @@ export class ClassService implements IClassService {
         description: string | null;
         max_per_level: ResourceMaxPerLevel[];
         resource_recovery: ResourceRecovery | null;
+        usage: ClassResourceUsage | null;
         created_at: Date;
       }>;
       created_at: Date;
@@ -578,6 +594,7 @@ export class ClassService implements IClassService {
       description: r.description,
       maxPerLevel: r.max_per_level,
       resourceRecovery: r.resource_recovery,
+      usage: r.usage,
       createdAt: r.created_at,
     }));
 

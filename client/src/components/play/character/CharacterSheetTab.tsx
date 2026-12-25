@@ -4,6 +4,7 @@ import { Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 // components
+import CharacterRestSection from '@/components/play/character/CharacterRestSection';
 import CharacterSection from '@/components/play/character/CharacterSection';
 
 // constants
@@ -14,16 +15,21 @@ import { palette } from '@/constants/theme';
 import { abilityModifier, formatModifier } from '@/utils/characterRules';
 
 // interfaces
-import type { CharacterSheetData } from '@/models/playInterfaces';
+import type { RestType } from '@/utils/enums';
+import type { CharacterResources, CharacterSheetData, RestResult } from '@/models/playInterfaces';
 
 interface Props {
   sheet: CharacterSheetData;
+  resources: CharacterResources;
   currencyName: string;
+  /** The Dungeon Master is answering: nothing may change */
+  isLocked: boolean;
+  onRest: (type: RestType, hitDice: number) => Promise<RestResult | null>;
 }
 
 const PERSONA_FIELDS = ['appearance', 'personality', 'backstory', 'mannerism'] as const;
 
-export default function CharacterSheetTab({ sheet, currencyName }: Props): React.JSX.Element {
+export default function CharacterSheetTab({ sheet, resources, currencyName, isLocked, onRest }: Props): React.JSX.Element {
   const { t } = useTranslation();
 
   const statName = (key: string): string => t(`campaignPlay.character.statKeys.${key}`, { defaultValue: key.toUpperCase() });
@@ -58,6 +64,8 @@ export default function CharacterSheetTab({ sheet, currencyName }: Props): React
           </div>
         ))}
       </div>
+
+      <CharacterRestSection resources={resources} level={sheet.level} isLocked={isLocked} onRest={onRest} />
 
       <CharacterSection title={t('campaignPlay.character.sheet.abilities')}>
         <div style={styles.abilities}>

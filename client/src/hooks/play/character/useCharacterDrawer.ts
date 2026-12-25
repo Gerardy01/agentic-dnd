@@ -8,11 +8,11 @@ import useNotification from '@/hooks/global/useNotification';
 import { playApi } from '@/api';
 
 // utils
-import { EquipmentSlotEnum, TWO_HANDED_SLOT, type EquipmentSlot } from '@/utils/enums';
+import { EquipmentSlotEnum, TWO_HANDED_SLOT, type EquipmentSlot, type RestType } from '@/utils/enums';
 
 // interfaces
 import type { ErrorResponse } from '@/models/globalInterfaces';
-import type { CharacterPanel, CharacterPanelChange, EquipmentItem, PlayerAction } from '@/models/playInterfaces';
+import type { CharacterPanel, CharacterPanelChange, EquipmentItem, PlayerAction, RestResult } from '@/models/playInterfaces';
 
 export interface EquipmentSlotRow {
   slot: EquipmentSlot;
@@ -28,6 +28,8 @@ interface UseCharacterDrawerReturn {
   handleEquip: (inventoryId: number) => Promise<void>;
   handleUnequip: (inventoryId: number) => Promise<void>;
   handleTogglePrepared: (spellId: number, isPrepared: boolean) => Promise<void>;
+  /** The rest that happened, or null when it did not go through */
+  handleRest: (type: RestType, hitDice: number) => Promise<RestResult | null>;
 }
 
 const SLOT_ORDER = Object.values(EquipmentSlotEnum);
@@ -77,33 +79,45 @@ export default function useCharacterDrawer(
     return message && message !== '500' ? message : t('global.serverError');
   };
 
-  const runChange = async (key: string, request: () => ReturnType<typeof playApi.unequipItem>): Promise<void> => {
-    if (busyKey) return;
+  const runChange = async (
+    key: string,
+    request: () => ReturnType<typeof playApi.unequipItem>
+  ): Promise<CharacterPanelChange | null> => {
+    if (busyKey) return null;
 
     setBusyKey(key);
     try {
       const [error, result] = await request();
       if (error) {
         warningNotification(t('campaignPlay.character.errorTitle'), errorText(error));
-        return;
+        return null;
       }
 
       const change: CharacterPanelChange = result;
       setPanel(change.panel);
       onChanged(change.action);
+      return change;
     } finally {
       setBusyKey(null);
     }
   };
 
-  const handleEquip = (inventoryId: number): Promise<void> =>
-    runChange(`item-${inventoryId}`, () => playApi.equipItem(campaignId, inventoryId));
+  const handleEquip = async (inventoryId: number): Promise<void> => {
+    await runChange(`item-${inventoryId}`, () => playApi.equipItem(campaignId, inventoryId));
+  };
 
-  const handleUnequip = (inventoryId: number): Promise<void> =>
-    runChange(`item-${inventoryId}`, () => playApi.unequipItem(campaignId, inventoryId));
+  const handleUnequip = async (inventoryId: number): Promise<void> => {
+    await runChange(`item-${inventoryId}`, () => playApi.unequipItem(campaignId, inventoryId));
+  };
 
-  const handleTogglePrepared = (spellId: number, isPrepared: boolean): Promise<void> =>
-    runChange(`spell-${spellId}`, () => playApi.prepareSpell(campaignId, spellId, isPrepared));
+  const handleTogglePrepared = async (spellId: number, isPrepared: boolean): Promise<void> => {
+    await runChange(`spell-${spellId}`, () => playApi.prepareSpell(campaignId, spellId, isPrepared));
+  };
 
-  return { panel, busyKey, slotRows, bagItems, handleEquip, handleUnequip, handleTogglePrepared };
+  const handleRest = async (type: RestType, hitDice: number): Promise<RestResult | null> => {
+    const change = await runChange('rest', () => playApi.rest(campaignId, type, hitDice));
+    return change?.rest ?? null;
+  };
+
+  return { panel, busyKey, slotRows, bagItems, handleEquip, handleUnequip, handleTogglePrepared, handleRest };
 }

@@ -834,7 +834,9 @@
       "equipReplace": "You equip {{subject}} and take off {{replaced}}.",
       "unequipItem": "You take off {{subject}}.",
       "prepareSpell": "You prepare {{subject}}.",
-      "unprepareSpell": "You set {{subject}} aside."
+      "unprepareSpell": "You set {{subject}} aside.",
+      "shortRest": "You take a short rest.",
+      "longRest": "You take a long rest."
     },
     "errors": {
       "turnTitle": "No answer",
@@ -851,6 +853,7 @@
         "sheet": "Sheet",
         "inventory": "Inventory",
         "progression": "Progression",
+        "resources": "Resources",
         "spellbook": "Spellbook"
       },
       "statKeys": {
@@ -916,8 +919,6 @@
         "classFeatures": "Class features",
         "unlocked": "Level {{level}}",
         "upcoming": "Unlocks at level {{level}}",
-        "resources": "Class resources",
-        "resourceNow": "{{current}}/{{max}} now",
         "atLevel": "Lv {{level}}: {{value}}",
         "spellcasting": "Spellcasting",
         "spellcastingSummary": "Casts with {{ability}}, {{type}}.",
@@ -941,6 +942,43 @@
         "unprepare": "Unprepare",
         "range": "Range {{range}}",
         "save": "{{stat}} save"
+      },
+      "resources": {
+        "title": "Class resources",
+        "recovers": "Recovers",
+        "onShort": "Short rest: {{value}}",
+        "onLong": "Long rest: {{value}}",
+        "recoverNone": "nothing",
+        "recoverAll": "all",
+        "recoverPercent": "{{percent}}%",
+        "recoverFlat": "{{count}}",
+        "restTitle": "Rest",
+        "hitDice": "Hit dice",
+        "hitDiceValue": "{{remaining}}/{{total}} (d{{die}})",
+        "shortRest": "Short rest",
+        "longRest": "Long rest",
+        "locked": "Wait for the Dungeon Master to answer before resting.",
+        "shortRestTitle": "Take a short rest",
+        "longRestTitle": "Take a long rest",
+        "shortRestText": "About an hour of quiet. You can spend hit dice to heal.",
+        "longRestText": "About eight hours of sleep. You wake restored.",
+        "spendHitDice": "Hit dice to spend (d{{die}} + Constitution each)",
+        "hitDiceLeft": "{{count}} left",
+        "restores": "This rest restores",
+        "restoresNothing": "Nothing needs restoring.",
+        "rest": "Rest",
+        "previewHp": "All your hit points",
+        "previewHitDice": "{{count}} hit dice back",
+        "previewSlots": "All spell slots",
+        "previewExhaustion": "One level of exhaustion, if you have any",
+        "previewResource": "{{name}}: {{from}} to {{to}} of {{max}}",
+        "shortRestDone": "You finished a short rest",
+        "longRestDone": "You finished a long rest",
+        "resultHp": "Hit points {{from}} to {{to}} of {{max}}",
+        "resultSpent": "Spent {{count}} hit dice (rolled {{rolls}})",
+        "resultHitDice": "{{count}} hit dice back",
+        "resultExhaustion": "Exhaustion {{from}} to {{to}}",
+        "resultNothing": "Nothing needed restoring"
       }
     },
     "chapters": {
@@ -980,6 +1018,63 @@
       "world": "Whole world",
       "caption": "North is up. Distances are as the crow flies.",
       "nearby": "Nearby"
+    },
+    "combat": {
+      "title": "Battle",
+      "errorTitle": "That did not work",
+      "round": "Round {{round}}",
+      "yourTurn": "Your turn",
+      "enemyTurn": "{{name}} is acting…",
+      "economyAction": "Action",
+      "economyBonus": "Bonus action",
+      "movement": "{{feet}} ft of movement left",
+      "tabs": {
+        "action": "Action",
+        "bonus_action": "Bonus action",
+        "reaction": "Reaction",
+        "free": "Free"
+      },
+      "noActions": "Nothing to use here.",
+      "aimHint": "Choose a target for {{name}}: click a red-ringed enemy on the map, or pick one below.",
+      "cancelAim": "Cancel",
+      "noTargets": "No enemy within {{feet}} ft. Move closer first.",
+      "moveHint": "Click a highlighted tile to move.",
+      "endTurn": "End turn",
+      "flee": "Flee",
+      "fleeConfirm": "Leave the fight? You can only flee when no enemy is right next to you.",
+      "log": "Battle log",
+      "hp": "{{hp}}/{{maxHp}} HP",
+      "down": "Down",
+      "fled": "Fled",
+      "initiative": "Initiative {{value}}",
+      "consumes": "Uses {{what}}",
+      "rangeFeet": "{{feet}} ft",
+      "outcome": {
+        "victory": "Victory",
+        "defeat": "Defeated",
+        "fled": "You escaped"
+      },
+      "outcomeText": {
+        "victory": "Every enemy is down or has fled.",
+        "defeat": "You fall unconscious.",
+        "fled": "You got away from the fight."
+      },
+      "continue": "Continue the story",
+      "report": "Battle report",
+      "reportSummary": "{{outcome}} after {{rounds}} round(s)",
+      "attack": "Attack",
+      "attackHint": "Click to look closer or attack",
+      "float": {
+        "miss": "Miss",
+        "saved": "Saved",
+        "resisted": "Resisted",
+        "down": "Down!",
+        "dodge": "Dodge",
+        "dash": "Dash",
+        "disengage": "Disengage",
+        "fled": "Fled",
+        "surprised": "Surprised!"
+      }
     }
   }
 }

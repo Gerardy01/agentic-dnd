@@ -10,9 +10,13 @@ import {
   cropPoiTile,
   drawPoiFrame,
   drawPoiRulers,
+  drawPoiFloaters,
+  drawPoiMarks,
   drawPoiTokens,
   loadPoiTileImages,
   type PoiTerrain,
+  type PoiFloater,
+  type PoiMark,
   type PoiToken,
 } from '@/utils/poiTileRenderer';
 
@@ -29,6 +33,10 @@ const ESCAPE_OWNERS = '.ant-drawer-open, .ant-modal-wrap:not([style*="display: n
 
 export interface POIMapOverlay {
   tokens?: PoiToken[];
+  /** Tinted tiles drawn under the tokens */
+  marks?: PoiMark[];
+  /** Rising text over the tokens */
+  floaters?: PoiFloater[];
   /** Tiles that react to a click; the others keep the plain cursor */
   isTileClickable?: (x: number, y: number) => boolean;
   onClickTile?: (x: number, y: number) => void;
@@ -74,7 +82,7 @@ export default function usePOIMapCanvas(
   onPreviewsReady: (previews: Record<string, string>) => void,
   overlay: POIMapOverlay = {}
 ): UsePOIMapCanvasReturn {
-  const { tokens, isTileClickable, onClickTile, showGrid = false } = overlay;
+  const { tokens, marks, floaters, isTileClickable, onClickTile, showGrid = false } = overlay;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [terrain, setTerrain] = useState<PoiTerrain | null>(null);
@@ -187,7 +195,9 @@ export default function usePOIMapCanvas(
       ctx.rect(0, 0, terrain.columns * tileSize, terrain.rows * tileSize);
       ctx.clip();
       drawPoiFrame(ctx, terrain, grid, { tileSize, time: time / 1000, highlightSymbol, hoverTile, showGrid });
+      if (marks) drawPoiMarks(ctx, marks, tileSize);
       if (tokens) drawPoiTokens(ctx, tokens, tileSize, time / 1000);
+      if (floaters?.length) drawPoiFloaters(ctx, floaters, tileSize, time);
       ctx.restore();
 
       if (showGrid) drawPoiRulers(ctx, view, frame, hoverTile);
@@ -204,7 +214,7 @@ export default function usePOIMapCanvas(
     };
     frameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frameId);
-  }, [terrain, grid, frame, view, highlightSymbol, hoverTile, tokens, showGrid]);
+  }, [terrain, grid, frame, view, highlightSymbol, hoverTile, tokens, marks, floaters, showGrid]);
 
   const hoverInfo: POIMapHoverInfo | null =
     hover && hoverSymbol !== null
