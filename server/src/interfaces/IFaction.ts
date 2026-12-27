@@ -56,3 +56,15 @@ export type FactionDataReturn = {
   createdAt: Date;
 };
 
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateFactionRecord = {
+  campaign_id: number;
+  name: string;
+  description: string | null;
+  reputation: string;
+  influence: number;
+};

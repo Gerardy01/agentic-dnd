@@ -1,35 +1,32 @@
+import { DataNotFound } from '@/utils/exceptions';
 import { z } from 'zod';
 import { Transaction } from 'sequelize';
 import { Faction } from '@/models';
+import { IFactionRepository } from '@/repositories/faction.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
 import { LoggerService } from '@/services/loggerService';
+import { GenerationProgressCallback } from '@/interfaces/IProgress';
 import {
   CreateFactionDTO,
   GenerateFactionDTO,
-  FactionListAIResponse,
-  FactionDetailAIResponse,
   FactionDataReturn,
+  CreateFactionRecord,
 } from '@/interfaces/IFaction';
 
 // ==========================================
 // Zod schemas for AI response validation
 // ==========================================
 
-const FactionListAISchema = z.object({
-  factions: z.array(
-    z.object({
-      name: z.string().min(1),
-      description: z.string().min(1),
-    })
-  ).min(1),
-});
-
-const FactionDetailAISchema = z.object({
+const FactionAISchema = z.object({
   name: z.string().min(1),
   description: z.string().min(1),
   reputation: z.string().default('neutral'),
   influence: z.number().min(0).max(100).default(50),
+});
+
+const FactionListAISchema = z.object({
+  factions: z.array(FactionAISchema).min(1),
 });
 
 // ==========================================
@@ -37,11 +34,19 @@ const FactionDetailAISchema = z.object({
 // ==========================================
 
 export interface IFactionService {
-  getFactionListPrompt(): string;
-  getFactionDetailPrompt(): string;
-  generateFactions(data: GenerateFactionDTO, campaignId: number, transaction?: Transaction): Promise<FactionDataReturn[]>;
+  getLanguageInstruction(): string;
+  getFactionPrompt(): string;
+  generateFactions(data: GenerateFactionDTO, campaignId: number, onProgress?: GenerationProgressCallback, transaction?: Transaction): Promise<FactionDataReturn[]>;
   create(data: CreateFactionDTO, campaignId: number, transaction?: Transaction): Promise<FactionDataReturn>;
   createBulk(data: CreateFactionDTO[], campaignId: number, transaction?: Transaction): Promise<FactionDataReturn[]>;
+  getByCampaignId(campaignId: number): Promise<FactionDataReturn[]>;
+  countByCampaignId(campaignId: number): Promise<number>;
+  update(
+    factionId: number,
+    campaignId: number,
+    changes: { reputation?: string; influence?: number },
+    transaction?: Transaction
+  ): Promise<void>;
 }
 
 // ==========================================
@@ -51,18 +56,21 @@ export interface IFactionService {
 export class FactionService implements IFactionService {
   private logger = new LoggerService('FactionService');
 
-  constructor(private aiProvider: IAIProvider) { }
+  constructor(
+    private factionRepository: IFactionRepository,
+    private aiProvider: IAIProvider
+  ) { }
 
   // ------------------------------------------
-  // Prompt methods (content to be filled later)
+  // Prompt methods
   // ------------------------------------------
 
-  getFactionListPrompt(): string {
-    return loadPrompt('GENERATE_FACTION_BRIEF.md');
+  getLanguageInstruction(): string {
+    return loadPrompt('SHARED_LANGUAGE_INSTRUCTION.md');
   }
 
-  getFactionDetailPrompt(): string {
-    return loadPrompt('GENERATE_FACTION_DETAILED.md');
+  getFactionPrompt(): string {
+    return loadPrompt('GENERATE_FACTIONS.md');
   }
 
   // ------------------------------------------
@@ -70,18 +78,16 @@ export class FactionService implements IFactionService {
   // ------------------------------------------
 
   /**
-   * Generates factions in two phases:
-   * 1. Calls AI with world context + map overview to generate brief faction stubs (name + simple description).
-   * 2. Loops through each stub, calling AI to generate full details (reputation, influence, detailed description).
-   * 3. Persists each detailed faction to the DB.
+   * Generates the whole faction roster with one AI call: the factions are small (4 fields) and calibrate their
+   * reputation, influence and rivalries against each other, so they are written together rather than one by one.
+   * Then persists them in bulk.
    */
   async generateFactions(
     data: GenerateFactionDTO,
     campaignId: number,
+    onProgress?: GenerationProgressCallback,
     transaction?: Transaction
   ): Promise<FactionDataReturn[]> {
-    const listSystemPrompt = this.getFactionListPrompt();
-
     const worldContext = JSON.stringify(
       {
         name: data.world.name,
@@ -100,7 +106,9 @@ export class FactionService implements IFactionService {
       2
     );
 
-    const listUserMessage = [
+    const userMessage = [
+      this.getLanguageInstruction(),
+      '',
       `Theme: ${data.themePrompt}`,
       `Campaign language: ${data.language}`,
       '',
@@ -111,98 +119,87 @@ export class FactionService implements IFactionService {
       mapContext,
     ].join('\n');
 
-    this.logger.info('Requesting brief faction list from AI...');
-    const listRaw = await this.aiProvider.chatJSON<FactionListAIResponse>([
-      { role: 'system', content: listSystemPrompt },
-      { role: 'user', content: listUserMessage },
-    ]);
-
-    const listParsed = FactionListAISchema.parse(listRaw);
-    this.logger.info(
-      `Generated ${listParsed.factions.length} brief factions: ${listParsed.factions.map((f) => `"${f.name}"`).join(', ')}`
+    onProgress?.({ message: 'Shaping the factions of the world...', current: 0, total: 1 });
+    this.logger.info('Requesting faction roster from AI...');
+    const factionList = await this.aiProvider.chatJSON(
+      [
+        { role: 'system', content: this.getFactionPrompt() },
+        { role: 'user', content: userMessage },
+      ],
+      { validate: (raw) => FactionListAISchema.parse(raw) }
     );
+    this.logger.info(
+      `Generated ${factionList.factions.length} factions: ${factionList.factions.map((f) => `"${f.name}"`).join(', ')}`
+    );
+    onProgress?.({ message: 'Factions shaped', current: 1, total: 1 });
 
-    const results: FactionDataReturn[] = [];
-
-    for (let i = 0; i < listParsed.factions.length; i++) {
-      const stub = listParsed.factions[i];
-      this.logger.info(`[${i + 1}/${listParsed.factions.length}] Generating detailed profile for "${stub.name}"...`);
-
-      const detailSystemPrompt = this.getFactionDetailPrompt();
-
-      const detailUserMessage = [
-        `Theme: ${data.themePrompt}`,
-        `Campaign language: ${data.language}`,
-        '',
-        'World context:',
-        worldContext,
-        '',
-        'Map context:',
-        mapContext,
-        '',
-        'Other Faction brief (for context only)',
-        JSON.stringify(listParsed.factions.filter((item) => item.name !== stub.name), null, 2),
-        '',
-        'Target Faction brief (you MUST expand this one):',
-        JSON.stringify({ name: stub.name, description: stub.description }, null, 2),
-      ].join('\n');
-
-      const detailRaw = await this.aiProvider.chatJSON<FactionDetailAIResponse>([
-        { role: 'system', content: detailSystemPrompt },
-        { role: 'user', content: detailUserMessage },
-      ]);
-
-      const detailParsed = FactionDetailAISchema.parse(detailRaw);
-
-      const faction = await this.create(
-        {
-          name: detailParsed.name,
-          description: detailParsed.description,
-          reputation: detailParsed.reputation,
-          influence: detailParsed.influence,
-        },
-        campaignId,
-        transaction
-      );
-
-      this.logger.success(
-        `[${i + 1}/${listParsed.factions.length}] Saved "${faction.name}" (Reputation: ${faction.reputation}, Influence: ${faction.influence})`
-      );
-
-      results.push(faction);
-    }
+    const results = await this.createBulk(
+      factionList.factions.map((faction) => ({
+        name: faction.name,
+        description: faction.description,
+        reputation: faction.reputation,
+        influence: faction.influence,
+      })),
+      campaignId,
+      transaction
+    );
+    this.logger.success(`Successfully saved ${results.length} factions in bulk`);
 
     return results;
   }
 
-
   async create(data: CreateFactionDTO, campaignId: number, transaction?: Transaction): Promise<FactionDataReturn> {
-    const faction = await Faction.create(
-      {
-        campaign_id: campaignId,
-        name: data.name,
-        description: data.description ?? null,
-        reputation: data.reputation ?? 'neutral',
-        influence: data.influence ?? 50,
-      },
-      { transaction: transaction ?? undefined }
-    );
+    const faction = await this.factionRepository.create(this.toRecord(data, campaignId), transaction);
 
     return this.toReturn(faction);
   }
 
   async createBulk(data: CreateFactionDTO[], campaignId: number, transaction?: Transaction): Promise<FactionDataReturn[]> {
-    const results: FactionDataReturn[] = [];
+    if (data.length === 0) return [];
 
-    for (const factionData of data) {
-      const faction = await this.create(factionData, campaignId, transaction);
-      results.push(faction);
-    }
+    const factions = await this.factionRepository.bulkCreate(
+      data.map((factionData) => this.toRecord(factionData, campaignId)),
+      transaction
+    );
 
-    return results;
+    return factions.map(f => this.toReturn(f));
   }
 
-  private toReturn(faction: any): FactionDataReturn {
+  async update(
+    factionId: number,
+    campaignId: number,
+    changes: { reputation?: string; influence?: number },
+    transaction?: Transaction
+  ): Promise<void> {
+    const faction = await this.factionRepository.findOneById(factionId, campaignId);
+    if (!faction) {
+      throw new DataNotFound(`Faction ${factionId} not found`);
+    }
+
+    await this.factionRepository.updateById(factionId, changes, transaction);
+  }
+
+  async countByCampaignId(campaignId: number): Promise<number> {
+    return await this.factionRepository.countByCampaignId(campaignId);
+  }
+
+  async getByCampaignId(campaignId: number): Promise<FactionDataReturn[]> {
+    const factions = await this.factionRepository.findAllByCampaignId(campaignId);
+
+    return factions.map((faction) => this.toReturn(faction));
+  }
+
+  private toRecord(data: CreateFactionDTO, campaignId: number): CreateFactionRecord {
+    return {
+      campaign_id: campaignId,
+      name: data.name,
+      description: data.description ?? null,
+      reputation: data.reputation ?? 'neutral',
+      influence: data.influence ?? 50,
+    };
+  }
+
+  private toReturn(faction: Faction): FactionDataReturn {
     return {
       id: faction.id,
       campaignId: faction.campaign_id,
@@ -210,7 +207,7 @@ export class FactionService implements IFactionService {
       description: faction.description,
       reputation: faction.reputation,
       influence: faction.influence,
-      createdAt: faction.createdAt,
+      createdAt: faction.created_at,
     };
   }
 }

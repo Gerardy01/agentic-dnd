@@ -1,6 +1,8 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '@/config/database';
 import Map from '@/models/map/map.model';
+import type POI from '@/models/poi/poi.model';
+import { AreaFactionItem } from '@/interfaces/IWorld';
 
 class Area extends Model {
   declare public id: number;
@@ -13,7 +15,11 @@ class Area extends Model {
   declare public description: string | null;
   declare public descriptive_overview: string | null;
   declare public descriptive_location: string | null;
-  declare public factions: any;
+  declare public world_x: number | null;
+  declare public world_y: number | null;
+  declare public world_radius: number | null;
+  declare public factions: AreaFactionItem[];
+  declare public pois?: POI[];
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -76,6 +82,18 @@ Area.init(
     factions: {
       type: DataTypes.JSONB,
       defaultValue: [],
+    },
+    world_x: {
+      type: DataTypes.REAL,
+      allowNull: true,
+    },
+    world_y: {
+      type: DataTypes.REAL,
+      allowNull: true,
+    },
+    world_radius: {
+      type: DataTypes.REAL,
+      allowNull: true,
     },
   },
   {

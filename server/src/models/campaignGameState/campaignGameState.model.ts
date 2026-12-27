@@ -3,7 +3,7 @@ import sequelize from '@/config/database';
 import Campaign from '@/models/campaign/campaign.model';
 import POI from '@/models/poi/poi.model';
 import { GameStatePositionItem } from '@/interfaces/ICampaign';
-import { CampaignModeEnum } from '@/utils/enums';
+import { CampaignModeEnum, GameStatusEnum } from '@/utils/enums';
 
 class CampaignGameState extends Model {
   declare public id: number;
@@ -16,6 +16,10 @@ class CampaignGameState extends Model {
   declare public current_poi_id: number | null;
   declare public chapter_summary: string | null;
   declare public position: GameStatePositionItem[] | null;
+  declare public status: string;
+  declare public start_process_id: string | null;
+  declare public turn_started_at: Date | null;
+  declare public current_chapter_id: number | null;
   declare public readonly updated_at: Date;
 }
 
@@ -81,6 +85,23 @@ CampaignGameState.init(
       type: DataTypes.JSONB,
       allowNull: true,
       defaultValue: null,
+    },
+    status: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: GameStatusEnum.NOT_STARTED,
+    },
+    start_process_id: {
+      type: DataTypes.STRING(64),
+      allowNull: true,
+    },
+    turn_started_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    current_chapter_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
   },
   {

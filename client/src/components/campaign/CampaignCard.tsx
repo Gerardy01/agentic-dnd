@@ -1,19 +1,18 @@
-import { Card, Typography, Tag, Button, Space } from 'antd';
+import { Card, Typography, Button, Space } from 'antd';
 import { useTranslation } from 'react-i18next';
 import {
   CompassOutlined,
-  FireOutlined,
   CalendarOutlined,
   ReadOutlined,
   GlobalOutlined,
 } from '@ant-design/icons';
-import type { CampaignDataReturn } from '@/models/campaignInterfaces';
+import type { CampaignListReturn } from '@/models/campaignInterfaces';
 
 const { Title, Text, Paragraph } = Typography;
 
 interface CampaignCardProps {
-  campaign: CampaignDataReturn;
-  onSelect: (campaign: CampaignDataReturn) => void;
+  campaign: CampaignListReturn;
+  onSelect: (campaign: CampaignListReturn) => void;
 }
 
 export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) {
@@ -30,6 +29,7 @@ export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) 
   return (
     <Card
       style={styles.card}
+      className="campaign-card"
       hoverable
       onClick={() => onSelect(campaign)}
     >
@@ -39,18 +39,20 @@ export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) 
         </div>
         <div style={styles.titleArea}>
           <div style={styles.badgeRow}>
-            <Tag color="orange" style={styles.statusTag}>
-              <FireOutlined style={{ marginRight: 4 }} />
-              {t('campaigns.statusActive')}
-            </Tag>
+            {campaign.isActive && (
+              <span className="pill pill-success">
+                <span className="pill-dot" />
+                {t('campaigns.statusActive')}
+              </span>
+            )}
             {campaign.language && (
-              <Tag color="gold" style={styles.statusTag}>
-                <GlobalOutlined style={{ marginRight: 4 }} />
+              <span className="pill">
+                <GlobalOutlined />
                 {campaign.language.toUpperCase()}
-              </Tag>
+              </span>
             )}
           </div>
-          <Title level={3} style={styles.campaignTitle} ellipsis={{ rows: 1 }}>
+          <Title level={3} style={styles.campaignTitle} ellipsis={{ rows: 2 }}>
             {campaign.name}
           </Title>
         </div>
@@ -59,13 +61,15 @@ export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) 
       <div style={styles.promptSection}>
         <div style={styles.promptHeader}>
           <ReadOutlined style={styles.promptIcon} />
-          <Text style={styles.promptLabel}>{t('campaigns.cardTheme')}</Text>
+          <Text style={styles.promptLabel}>
+            {campaign.worldDescription ? t('campaigns.cardWorld') : t('campaigns.cardTheme')}
+          </Text>
         </div>
         <Paragraph
           style={styles.promptText}
           ellipsis={{ rows: 3, expandable: false }}
         >
-          {campaign.themePrompt || 'A custom crafted world awaiting discovery.'}
+          {campaign.worldDescription || campaign.themePrompt || 'A custom crafted world awaiting discovery.'}
         </Paragraph>
       </div>
 
@@ -94,16 +98,15 @@ export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) 
 
 const styles: { [key: string]: React.CSSProperties } = {
   card: {
-    background: 'linear-gradient(135deg, #151922 0%, #12151C 100%)',
-    border: '1px solid #28303F',
-    borderRadius: '14px',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    borderRadius: '20px',
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'space-between',
-    padding: '8px',
-    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
-    transition: 'all 0.3s ease',
+    padding: '10px',
+    boxShadow: '0 2px 10px rgba(var(--color-shadow-rgb), 0.06)',
   },
   cardHeader: {
     display: 'flex',
@@ -112,11 +115,10 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '14px',
   },
   iconWrapper: {
-    width: '46px',
-    height: '46px',
-    borderRadius: '12px',
-    background: 'rgba(217, 92, 20, 0.15)',
-    border: '1px solid rgba(217, 92, 20, 0.4)',
+    width: '48px',
+    height: '48px',
+    borderRadius: '14px',
+    background: 'var(--color-crimson)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -124,36 +126,39 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   cardIcon: {
     fontSize: '22px',
-    color: '#D95C14',
-    filter: 'drop-shadow(0 0 6px rgba(217, 92, 20, 0.6))',
+    color: '#F4EBD3',
   },
   titleArea: {
     flex: 1,
     minWidth: 0,
   },
   badgeRow: {
-    marginBottom: '4px',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '6px',
+    marginBottom: '8px',
   },
   statusTag: {
-    fontFamily: "'Cinzel', serif",
-    letterSpacing: '0.5px',
-    fontSize: '10px',
-    borderRadius: '4px',
-    padding: '1px 8px',
+    fontFamily: 'var(--font-body)',
+    letterSpacing: '1px',
+    fontSize: '10.5px',
+    borderRadius: '999px',
+    padding: '1px 10px',
     textTransform: 'uppercase',
   },
   campaignTitle: {
     margin: 0,
-    color: '#EDE6D6',
-    fontFamily: "'Cinzel', 'Palatino Linotype', serif",
-    fontSize: '18px',
-    letterSpacing: '0.5px',
+    color: 'var(--color-ink)',
+    fontFamily: 'var(--font-heading)',
+    fontSize: '26px',
+    fontWeight: 700,
+    lineHeight: 1.15,
   },
   promptSection: {
-    background: 'rgba(10, 13, 18, 0.7)',
-    border: '1px solid #222834',
-    borderRadius: '8px',
-    padding: '12px',
+    background: 'var(--color-surface-alt)',
+    border: '1px solid var(--color-border)',
+    borderRadius: '12px',
+    padding: '14px',
     marginBottom: '16px',
     flex: 1,
   },
@@ -164,48 +169,51 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '6px',
   },
   promptIcon: {
-    color: '#C29B38',
+    color: 'var(--color-bronze)',
     fontSize: '12px',
   },
   promptLabel: {
-    color: '#C29B38',
-    fontSize: '11px',
-    fontFamily: "'Cinzel', serif",
-    letterSpacing: '0.5px',
+    color: 'var(--color-bronze)',
+    fontSize: '11.5px',
+    fontFamily: 'var(--font-body)',
+    letterSpacing: '1.5px',
     textTransform: 'uppercase',
     fontWeight: 600,
   },
   promptText: {
-    color: '#9CA7BA',
-    fontSize: '12px',
-    lineHeight: 1.6,
+    color: 'var(--color-ink-soft)',
+    fontSize: '14px',
+    lineHeight: 1.65,
     margin: 0,
   },
   cardFooter: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: '10px',
     paddingTop: '10px',
-    borderTop: '1px solid #222834',
+    borderTop: '1px solid var(--color-border)',
   },
   dateWrapper: {
-    color: '#707C91',
+    color: 'var(--color-ink-subtle)',
   },
   dateIcon: {
     fontSize: '12px',
-    color: '#707C91',
+    color: 'var(--color-ink-subtle)',
   },
   dateText: {
-    fontSize: '11px',
-    color: '#707C91',
-    fontFamily: "'Cinzel', serif",
+    whiteSpace: 'nowrap',
+    fontSize: '12.5px',
+    color: 'var(--color-ink-subtle)',
+    fontFamily: 'var(--font-body)',
   },
   actionBtn: {
-    fontFamily: "'Cinzel', serif",
+    fontFamily: 'var(--font-body)',
     letterSpacing: '0.5px',
-    fontSize: '12px',
+    fontSize: '14px',
     fontWeight: 600,
-    height: '34px',
-    padding: '0 14px',
+    height: '38px',
+    padding: '0 16px',
   },
 };

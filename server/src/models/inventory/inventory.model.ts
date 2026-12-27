@@ -10,6 +10,7 @@ class Inventory extends Model {
   declare public count: number;
   declare public source: string | null;
   declare public equipped: boolean;
+  declare public equipped_slot: string | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -53,6 +54,10 @@ Inventory.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false,
+    },
+    equipped_slot: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
     },
   },
   {

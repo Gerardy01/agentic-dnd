@@ -26,3 +26,13 @@ export type UpdateUsernameReturn = {
   account: AccountDataReturn;
   accessToken: string;
 };
+
+// ==========================================
+// Records (snake_case, used by persistence)
+// ==========================================
+
+export type CreateAccountRecord = {
+  email: string;
+  username: string;
+  password: string;
+};

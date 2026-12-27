@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import { Op } from 'sequelize';
-import { OtpAuth, RefreshToken } from '@/models';
+import { IOtpAuthRepository } from '@/repositories/otpAuth.repository';
+import { IRefreshTokenRepository } from '@/repositories/refreshToken.repository';
 import { IJwtProvider } from '@/provider/jwtProvider';
 import { IEventPublisherProvider } from '@/provider/eventPublisherProvider';
 import { VerificationTokenBody } from '@/interfaces/IAuth';
@@ -20,6 +20,8 @@ export interface IAuthService {
 
 export class AuthService implements IAuthService {
   constructor(
+    private otpAuthRepository: IOtpAuthRepository,
+    private refreshTokenRepository: IRefreshTokenRepository,
     private jwtProvider: IJwtProvider,
     private eventPublisher: IEventPublisherProvider
   ) {}
@@ -28,31 +30,14 @@ export class AuthService implements IAuthService {
     const normalizedEmail = email.toLowerCase().trim();
 
     // Revoke existing active OTPs for this email to prevent multiple valid codes
-    await OtpAuth.update(
-      { revoked: true },
-      {
-        where: {
-          send_to: normalizedEmail,
-          revoked: false,
-        },
-      }
-    );
+    await this.otpAuthRepository.revokeAllActiveBySendTo(normalizedEmail);
 
     // Loop to ensure randomly generated 6-digit OTP does not collide with active ones in DB
     let code: number = 0;
     while (true) {
       code = Math.floor(100000 + Math.random() * 900000);
 
-      const existingActiveOtp = await OtpAuth.findOne({
-        where: {
-          code,
-          send_to: normalizedEmail,
-          revoked: false,
-          expires_at: {
-            [Op.gt]: new Date(),
-          },
-        },
-      });
+      const existingActiveOtp = await this.otpAuthRepository.findActiveBySendToAndCode(normalizedEmail, code);
 
       if (!existingActiveOtp) {
         break;
@@ -61,7 +46,7 @@ export class AuthService implements IAuthService {
 
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes expiry
 
-    await OtpAuth.create({
+    await this.otpAuthRepository.create({
       code,
       send_to: normalizedEmail,
       expires_at: expiresAt,
@@ -80,23 +65,13 @@ export class AuthService implements IAuthService {
   async verifyOtp(email: string, code: number): Promise<boolean> {
     const normalizedEmail = email.toLowerCase().trim();
 
-    const otpRecord = await OtpAuth.findOne({
-      where: {
-        send_to: normalizedEmail,
-        code,
-        revoked: false,
-        expires_at: {
-          [Op.gt]: new Date(),
-        },
-      },
-    });
+    const otpRecord = await this.otpAuthRepository.findActiveBySendToAndCode(normalizedEmail, code);
 
     if (!otpRecord) {
       throw new WrongFormat('Invalid or expired OTP code');
     }
 
-    otpRecord.revoked = true;
-    await otpRecord.save();
+    await this.otpAuthRepository.revoke(otpRecord);
 
     return true;
   }
@@ -125,7 +100,7 @@ export class AuthService implements IAuthService {
     const identifier = crypto.randomUUID();
     const expiryDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-    await RefreshToken.create({
+    await this.refreshTokenRepository.create({
       account_id: accountId,
       token_expiry_date: expiryDate,
       user_agent: userAgent || null,
@@ -137,15 +112,7 @@ export class AuthService implements IAuthService {
   }
 
   async validateRefreshToken(identifier: string): Promise<string> {
-    const tokenRecord = await RefreshToken.findOne({
-      where: {
-        identifier,
-        is_revoked: false,
-        token_expiry_date: {
-          [Op.gt]: new Date(),
-        },
-      },
-    });
+    const tokenRecord = await this.refreshTokenRepository.findActiveByIdentifier(identifier);
 
     if (!tokenRecord) {
       throw new NotValid('Invalid or expired refresh token');
@@ -155,22 +122,13 @@ export class AuthService implements IAuthService {
   }
 
   async revokeRefreshToken(identifier: string): Promise<void> {
-    const tokenRecord = await RefreshToken.findOne({
-      where: {
-        identifier,
-        is_revoked: false,
-        token_expiry_date: {
-          [Op.gt]: new Date(),
-        },
-      },
-    });
+    const tokenRecord = await this.refreshTokenRepository.findActiveByIdentifier(identifier);
 
     if (!tokenRecord) {
       throw new NotValid('Invalid or expired refresh token');
     }
 
-    tokenRecord.is_revoked = true;
-    await tokenRecord.save();
+    await this.refreshTokenRepository.revoke(tokenRecord);
   }
 
   generateAccessToken(account: { id: string; email: string; username: string }): string {

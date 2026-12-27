@@ -1,5 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import sequelize from '@/config/database';
+import { AbilityScores } from '@/interfaces/ICommon';
+import { CharacterSkill } from '@/interfaces/ICharacter';
 import Campaign from '@/models/campaign/campaign.model';
 import Race from '@/models/race/race.model';
 import ClassModel from '@/models/class/class.model';
@@ -14,16 +16,18 @@ class Character extends Model {
   declare public alignment: string | null;
   declare public max_hp: number;
   declare public hp: number;
+  declare public hit_dice_used: number;
   declare public ac: number;
   declare public speed: number;
-  declare public stat: any;
-  declare public skills: any;
+  declare public stat: AbilityScores;
+  declare public skills: CharacterSkill[];
   declare public balance: number;
-  declare public languages: any;
+  declare public languages: string[];
   declare public appearance: string | null;
   declare public personality: string | null;
   declare public backstory: string | null;
   declare public mannerism: string | null;
+  declare public readonly createdAt: Date;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -81,6 +85,11 @@ Character.init(
     hp: {
       type: DataTypes.INTEGER,
       allowNull: false,
+    },
+    hit_dice_used: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
     },
     ac: {
       type: DataTypes.INTEGER,

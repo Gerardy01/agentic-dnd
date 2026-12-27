@@ -11,6 +11,7 @@ class CharacterStatModifier extends Model {
   declare public source: string;
   declare public source_slug: string | null;
   declare public type: string;
+  declare public label: string | null;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
 }
@@ -55,6 +56,10 @@ CharacterStatModifier.init(
     type: {
       type: DataTypes.STRING(10),
       allowNull: false,
+    },
+    label: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
     },
   },
   {
