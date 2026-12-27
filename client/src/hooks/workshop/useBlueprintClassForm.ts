@@ -9,7 +9,7 @@ import useUnsavedGuard from '@/hooks/global/useUnsavedGuard';
 import useNotification from '@/hooks/global/useNotification';
 
 // api
-import { workshopApi } from '@/api';
+import { blueprintContentPath, campaignContentPath, workshopApi } from '@/api';
 
 // utils
 import { classBody, classValues, type ClassFormValues } from '@/utils/workshopMappers';
@@ -49,9 +49,11 @@ interface UseBlueprintClassFormReturn {
   handleBack: () => void;
 }
 
-export default function useBlueprintClassForm(): UseBlueprintClassFormReturn {
+/** The class form of a blueprint, or of a campaign that has not started */
+export default function useBlueprintClassForm(isCampaign: boolean): UseBlueprintClassFormReturn {
   const { id, classId } = useParams<{ id: string; classId: string }>();
-  const blueprintId = Number(id);
+  const ownerId = Number(id);
+  const contentPath = isCampaign ? campaignContentPath(ownerId) : blueprintContentPath(ownerId);
   const rowId = classId ? Number(classId) : null;
 
   const navigate = useNavigate();
@@ -64,12 +66,12 @@ export default function useBlueprintClassForm(): UseBlueprintClassFormReturn {
   const [spells, setSpells] = useState<WorkshopSpell[]>([]);
   const [section, setSection] = useState<string>(ClassSectionEnum.BASICS);
 
-  const backPath = `/workshop/${blueprintId}?tab=classes`;
+  const backPath = isCampaign ? `/campaigns/${ownerId}?edit=1&tab=classes` : `/workshop/${ownerId}?tab=classes`;
 
   const load = useCallback(async (): Promise<void> => {
     const [[classError, classes], [spellError, spellRows]] = await Promise.all([
-      workshopApi.getRows(blueprintId, 'class'),
-      workshopApi.getRows(blueprintId, 'spell'),
+      workshopApi.getRows(contentPath, 'class'),
+      workshopApi.getRows(contentPath, 'spell'),
     ]);
     const failure = classError ?? spellError;
     const row = classes?.find((candidate) => candidate.id === rowId);
@@ -83,7 +85,7 @@ export default function useBlueprintClassForm(): UseBlueprintClassFormReturn {
     setInitialValues(classValues(row));
     // errorNotification is recreated on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blueprintId, rowId, backPath, navigate, t]);
+  }, [contentPath, rowId, backPath, navigate, t]);
 
   useEffect(() => {
     load();
@@ -97,8 +99,8 @@ export default function useBlueprintClassForm(): UseBlueprintClassFormReturn {
     const body = classBody(values);
     const [error] =
       rowId === null
-        ? await workshopApi.createRow(blueprintId, 'class', body)
-        : await workshopApi.updateRow(blueprintId, 'class', rowId, body);
+        ? await workshopApi.createRow(contentPath, 'class', body)
+        : await workshopApi.updateRow(contentPath, 'class', rowId, body);
     if (error) {
       goToErrorSection(error.response?.data?.schemaErrors?.[0]?.field.split('.')[0]);
       return error;

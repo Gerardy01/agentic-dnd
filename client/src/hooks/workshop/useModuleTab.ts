@@ -33,13 +33,13 @@ export interface UseModuleTabReturn<K extends ModuleKey, V> {
 }
 
 export default function useModuleTab<K extends ModuleKey, V>(
-  blueprintId: number,
+  contentPath: string,
   module: K,
   adapter: ModuleAdapter<K, V>,
   guard: UnsavedGuard,
   onChanged: () => void
 ): UseModuleTabReturn<K, V> {
-  const { rows, loading, saveRow, duplicateRow, deleteRow } = useModuleRows(blueprintId, module, onChanged);
+  const { rows, loading, saveRow, duplicateRow, deleteRow } = useModuleRows(contentPath, module, onChanged);
   const [editing, setEditing] = useState<Editing<V> | null>(null);
 
   const open = (rowId: number | null, row?: ModuleRows[K]): void => {

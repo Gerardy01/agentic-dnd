@@ -7,7 +7,7 @@ import useUnsavedGuard, { type UnsavedGuard } from '@/hooks/global/useUnsavedGua
 import useNotification from '@/hooks/global/useNotification';
 
 // api
-import { workshopApi } from '@/api';
+import { blueprintContentPath, workshopApi } from '@/api';
 
 // constants
 import { EditorTabEnum, type EditorTab } from '@/constants/workshopRules';
@@ -22,6 +22,8 @@ const TABS = Object.values(EditorTabEnum) as string[];
 
 interface UseBlueprintEditorReturn {
   blueprintId: number;
+  contentPath: string;
+  classFormPath: string;
   blueprint: BlueprintDetail | null;
   activeTab: EditorTab;
   guard: UnsavedGuard;
@@ -64,6 +66,8 @@ export default function useBlueprintEditor(): UseBlueprintEditorReturn {
 
   return {
     blueprintId,
+    contentPath: blueprintContentPath(blueprintId),
+    classFormPath: `/workshop/${blueprintId}/class`,
     blueprint,
     activeTab,
     guard,

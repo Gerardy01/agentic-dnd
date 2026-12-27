@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { CampaignTabEnum, type CampaignTabType } from '@/utils/enums';
 import { campaignApi, worldApi, factionApi, classApi, raceApi, npcApi, itemApi, spellApi, characterApi } from '@/api';
 import useStaticModal from '@/hooks/global/useStaticModal';
@@ -62,6 +62,9 @@ export default function useCampaignDetail() {
   const [selectedNode, setSelectedNode] = useState<SelectedMapNode | null>(null);
   const [treeSearchQuery, setTreeSearchQuery] = useState<string>('');
   const [startLoading, setStartLoading] = useState<boolean>(false);
+
+  // In the URL, so coming back from the class form returns to the editor
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const { serverErrorModal } = useStaticModal();
 
@@ -252,8 +255,28 @@ export default function useCampaignDetail() {
     setLoadedTabs({});
   }, [fetchCampaignOverview]);
 
+  const isEditing = !!campaign?.isEditable && searchParams.has('edit');
+
+  const handleStartEditing = (): void => {
+    setSearchParams({ edit: '1' }, { replace: true });
+  };
+
+  const handleStopEditing = (): void => {
+    setSearchParams({}, { replace: true });
+    refreshCampaignData();
+  };
+
+  // The counts and the description at the top of the page follow every save
+  const handleContentChanged = useCallback((): void => {
+    fetchCampaignOverview(false);
+  }, [fetchCampaignOverview]);
+
   return {
     campaign,
+    isEditing,
+    handleStartEditing,
+    handleStopEditing,
+    handleContentChanged,
     areas,
     worldChart,
     factions,

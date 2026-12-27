@@ -23,8 +23,13 @@ import { CreateItemRecord } from '@/interfaces/IItem';
 import { CreateMonsterRecord, MonsterDataReturn } from '@/interfaces/IMonster';
 import { CreateRaceRecord } from '@/interfaces/IRace';
 import { CreateSpellRecord } from '@/interfaces/ISpell';
+import { CreateNpcCombatProfileRecord } from '@/interfaces/INpc';
 import {
   AreaDataReturn,
+  CreateAreaRecord,
+  CreatePOINPCRecord,
+  CreatePOIRecord,
+  CreateWorldRecord,
   LoreDataReturn,
   POIDataReturn,
   PoiTileDisplay,
@@ -205,3 +210,29 @@ export type BlueprintNpcRecord = {
   position: string | null;
   combat_profile: BlueprintCombatProfile | null;
 };
+
+// ==========================================
+// Records: the campaign tables, where they differ from the blueprint ones
+// ==========================================
+
+export type CampaignWorldRecord = Omit<CreateWorldRecord, 'campaign_id'>;
+
+export type CampaignMapRecord = { descriptive_overview: string | null; width_km?: number };
+
+export type CampaignAreaRecord = Omit<CreateAreaRecord, 'map_id'> & {
+  world_x?: number;
+  world_y?: number;
+  world_radius?: number;
+};
+
+/** `area_id` is written too: a place can move to another area */
+export type CampaignPoiRecord = Partial<CreatePOIRecord> & { world_x?: number; world_y?: number };
+
+export type CampaignItemRecord = Omit<CreateItemRecord, 'campaign_id'>;
+
+/** What has happened to an NPC (memory, relationships, status) is never written by the editor */
+export type CampaignNpcRecord = Omit<BlueprintNpcRecord, 'poi_id' | 'position' | 'combat_profile'>;
+
+export type CampaignNpcProfileRecord = Omit<CreateNpcCombatProfileRecord, 'npc_id'>;
+
+export type CampaignNpcPlaceRecord = Omit<CreatePOINPCRecord, 'npc_id'>;

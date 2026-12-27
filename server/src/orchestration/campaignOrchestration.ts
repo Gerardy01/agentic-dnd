@@ -10,6 +10,7 @@ import { INpcService } from '@/services/npcService';
 import { IItemService } from '@/services/itemService';
 import { ISpellService } from '@/services/spellService';
 import { IGenerationTrackerService } from '@/services/generationTrackerService';
+import { ICampaignEditGuard } from '@/orchestration/content/campaignEditGuard';
 import { LoggerService } from '@/services/loggerService';
 import { sseManager } from '@/utils/sseManager';
 
@@ -87,6 +88,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
     private itemService: IItemService,
     private spellService: ISpellService,
     private generationTrackerService: IGenerationTrackerService,
+    private campaignEditGuard: ICampaignEditGuard,
   ) { }
 
   /**
@@ -935,6 +937,7 @@ export class CampaignOrchestration implements ICampaignOrchestration {
       isActive: activeCampaignIds.has(campaign.id),
       createdAt: campaign.createdAt,
       successParameter,
+      isEditable: await this.campaignEditGuard.isEditable(campaign.id, accountId),
     };
   }
 

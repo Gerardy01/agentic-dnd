@@ -28,20 +28,20 @@ interface UseNpcTabReturn {
   pois: WorkshopPoi[];
 }
 
-export default function useNpcTab(blueprintId: number, guard: UnsavedGuard, onChanged: () => void): UseNpcTabReturn {
-  const tab = useModuleTab(blueprintId, 'npc', adapter, guard, onChanged);
+export default function useNpcTab(contentPath: string, guard: UnsavedGuard, onChanged: () => void): UseNpcTabReturn {
+  const tab = useModuleTab(contentPath, 'npc', adapter, guard, onChanged);
   const [races, setRaces] = useState<RaceDataReturn[]>([]);
   const [pois, setPois] = useState<WorkshopPoi[]>([]);
   const { t } = useTranslation();
 
   const fetchChoices = useCallback(async (): Promise<void> => {
     const [[raceError, raceRows], [areaError, areas]] = await Promise.all([
-      workshopApi.getRows(blueprintId, 'race'),
-      workshopApi.getAreas(blueprintId),
+      workshopApi.getRows(contentPath, 'race'),
+      workshopApi.getAreas(contentPath),
     ]);
     if (!raceError) setRaces(raceRows);
     if (!areaError) setPois(areas.flatMap((area) => area.pois));
-  }, [blueprintId]);
+  }, [contentPath]);
 
   useEffect(() => {
     fetchChoices();

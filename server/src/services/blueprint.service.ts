@@ -5,7 +5,7 @@ import type { Blueprint, BlueprintWorld } from '@/models';
 
 // repositories
 import { IBlueprintRepository } from '@/repositories/blueprint.repository';
-import { IBlueprintRowRepository } from '@/repositories/blueprintRow.repository';
+import { IContentRowRepository } from '@/repositories/contentRow.repository';
 
 // interfaces
 import {
@@ -19,25 +19,29 @@ import {
 // utils
 import { DataNotFound } from '@/utils/exceptions';
 
+/** The world of a blueprint or a campaign, and how wide its drawn map is */
+export interface IContentWorldService {
+  getWorld(ownerId: number): Promise<BlueprintWorldReturn | null>;
+  saveWorld(ownerId: number, data: WorldDTO, transaction?: Transaction): Promise<void>;
+  /** Null until the world map has been drawn */
+  getChartWidth(ownerId: number): Promise<number | null>;
+  setChartWidth(ownerId: number, widthKm: number, transaction?: Transaction): Promise<void>;
+}
+
 /** The blueprint itself and its world */
-export interface IBlueprintService {
+export interface IBlueprintService extends IContentWorldService {
   list(accountId: string): Promise<BlueprintDataReturn[]>;
   /** @throws DataNotFound */
   get(blueprintId: number, accountId: string): Promise<BlueprintDataReturn>;
   create(accountId: string, data: BlueprintDTO): Promise<BlueprintDataReturn>;
   update(blueprintId: number, accountId: string, data: BlueprintDTO): Promise<void>;
   delete(blueprintId: number, accountId: string): Promise<void>;
-  getWorld(blueprintId: number): Promise<BlueprintWorldReturn | null>;
-  saveWorld(blueprintId: number, data: WorldDTO, transaction?: Transaction): Promise<void>;
-  /** Null until the world map has been drawn */
-  getChartWidth(blueprintId: number): Promise<number | null>;
-  setChartWidth(blueprintId: number, widthKm: number, transaction?: Transaction): Promise<void>;
 }
 
 export class BlueprintService implements IBlueprintService {
   constructor(
     private blueprintRepository: IBlueprintRepository,
-    private worldRepository: IBlueprintRowRepository<BlueprintWorld, BlueprintWorldRecord>
+    private worldRepository: IContentRowRepository<BlueprintWorld, BlueprintWorldRecord>
   ) {}
 
   async list(accountId: string): Promise<BlueprintDataReturn[]> {
@@ -75,7 +79,7 @@ export class BlueprintService implements IBlueprintService {
   }
 
   async getWorld(blueprintId: number): Promise<BlueprintWorldReturn | null> {
-    const [world] = await this.worldRepository.findAllByBlueprintId(blueprintId);
+    const [world] = await this.worldRepository.findAllByOwnerId(blueprintId);
     if (!world) return null;
 
     return {
@@ -96,20 +100,20 @@ export class BlueprintService implements IBlueprintService {
       currency_name: data.currencyName,
       descriptive_overview: data.descriptiveOverview,
     };
-    const [world] = await this.worldRepository.findAllByBlueprintId(blueprintId, transaction);
+    const [world] = await this.worldRepository.findAllByOwnerId(blueprintId, transaction);
 
     if (world) await this.worldRepository.updateById(world.id, record, transaction);
     else await this.worldRepository.create(blueprintId, record, transaction);
   }
 
   async getChartWidth(blueprintId: number): Promise<number | null> {
-    const [world] = await this.worldRepository.findAllByBlueprintId(blueprintId);
+    const [world] = await this.worldRepository.findAllByOwnerId(blueprintId);
 
     return world?.width_km ?? null;
   }
 
   async setChartWidth(blueprintId: number, widthKm: number, transaction?: Transaction): Promise<void> {
-    const [world] = await this.worldRepository.findAllByBlueprintId(blueprintId, transaction);
+    const [world] = await this.worldRepository.findAllByOwnerId(blueprintId, transaction);
     if (world) await this.worldRepository.updateById(world.id, { width_km: widthKm }, transaction);
   }
 

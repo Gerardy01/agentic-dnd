@@ -87,7 +87,7 @@ const subtreeIds = (areas: WorkshopArea[], rootId: number): Set<number> => {
 };
 
 export default function useWorldMapTab(
-  blueprintId: number,
+  contentPath: string,
   world: World | null,
   guard: UnsavedGuard,
   onChanged: () => void
@@ -107,9 +107,9 @@ export default function useWorldMapTab(
 
   const fetchAll = useCallback(async (): Promise<void> => {
     const [[areaError, areaRows], [factionError, factionRows], [chartError, chartData]] = await Promise.all([
-      workshopApi.getAreas(blueprintId),
-      workshopApi.getRows(blueprintId, 'faction'),
-      workshopApi.getChart(blueprintId),
+      workshopApi.getAreas(contentPath),
+      workshopApi.getRows(contentPath, 'faction'),
+      workshopApi.getChart(contentPath),
     ]);
     if (areaError) errorNotification(errorMessageOf(areaError, t('global.serverError')));
     else setAreas(areaRows);
@@ -118,7 +118,7 @@ export default function useWorldMapTab(
     setLoading(false);
     // errorNotification is recreated on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blueprintId, t]);
+  }, [contentPath, t]);
 
   useEffect(() => {
     fetchAll();
@@ -129,7 +129,7 @@ export default function useWorldMapTab(
     onChanged();
   };
 
-  const { draws, startDraw } = useTilemapDraw(blueprintId, refresh);
+  const { draws, startDraw } = useTilemapDraw(contentPath, refresh);
 
   const pois = areas.flatMap((area) => area.pois);
   const selectedArea =
@@ -221,7 +221,7 @@ export default function useWorldMapTab(
   };
 
   const handleSaveWorld = async (values: World): Promise<ErrorResponse | null> => {
-    const [error] = await workshopApi.saveWorld(blueprintId, {
+    const [error] = await workshopApi.saveWorld(contentPath, {
       name: text(values.name),
       description: text(values.description),
       currencyName: text(values.currencyName),
@@ -236,7 +236,7 @@ export default function useWorldMapTab(
   };
 
   const handleSaveArea = async (values: AreaBody): Promise<ErrorResponse | null> => {
-    const [error, saved] = await workshopApi.saveArea(blueprintId, editedAreaId, {
+    const [error, saved] = await workshopApi.saveArea(contentPath, editedAreaId, {
       parentAreaId: values.parentAreaId ?? null,
       levelType: text(values.levelType),
       name: text(values.name),
@@ -256,10 +256,10 @@ export default function useWorldMapTab(
   };
 
   const handleSavePoi = async (values: PoiBody): Promise<ErrorResponse | null> => {
-    const [error, saved] = await workshopApi.savePoi(blueprintId, editing?.kind === 'poi' ? editing.id : null, {
+    const [error, saved] = await workshopApi.savePoi(contentPath, editing?.kind === 'poi' ? editing.id : null, {
       areaId: values.areaId,
       name: text(values.name),
-      type: values.type,
+      type: values.type || undefined,
       description: text(values.description),
       descriptiveOverview: text(values.descriptiveOverview),
       descriptiveLocation: text(values.descriptiveLocation),
@@ -283,7 +283,7 @@ export default function useWorldMapTab(
     });
 
     confirmationModal(t('workshop.delete.title', { name: selectedArea.name }), content, async () => {
-      const [error] = await workshopApi.deleteArea(blueprintId, selectedArea.id);
+      const [error] = await workshopApi.deleteArea(contentPath, selectedArea.id);
       if (error) {
         report(error);
         return;
@@ -300,7 +300,7 @@ export default function useWorldMapTab(
       t('workshop.delete.title', { name: selectedPoi.name }),
       t('workshop.delete.content'),
       async () => {
-        const [error] = await workshopApi.deletePoi(blueprintId, selectedPoi.id);
+        const [error] = await workshopApi.deletePoi(contentPath, selectedPoi.id);
         if (error) {
           report(error);
           return;
@@ -314,7 +314,7 @@ export default function useWorldMapTab(
   const handleDrawChart = async (): Promise<void> => {
     setDrawingChart(true);
     try {
-      const [error, data] = await workshopApi.drawChart(blueprintId);
+      const [error, data] = await workshopApi.drawChart(contentPath);
       if (error) {
         report(error);
         return;

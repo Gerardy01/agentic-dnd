@@ -27,16 +27,23 @@ import { SkillCheckService } from '@/services/skillCheck.service';
 import { CombatService } from '@/services/combat.service';
 import { MapDrawTrackerService } from '@/services/mapDrawTracker.service';
 import { BlueprintService } from '@/services/blueprint.service';
-import { BlueprintClassService } from '@/services/blueprintClass.service';
-import { BlueprintEntryService } from '@/services/blueprintEntry.service';
-import {
+import { ContentClassService } from '@/services/contentClass.service';
+import { ContentEntryService } from '@/services/contentEntry.service';
+import { campaignItemMapper,
   factionMapper,
   itemMapper,
   monsterMapper,
   npcMapper,
   raceMapper,
   spellMapper,
-} from '@/services/blueprintEntry.mappers';
+} from '@/services/contentEntry.mappers';
+import { BlueprintNpcService } from '@/services/blueprintNpc.service';
+import { CampaignWorldContentService } from '@/services/campaignWorldContent.service';
+import { CampaignPlaceContentService } from '@/services/campaignPlaceContent.service';
+import { CampaignFactionContentService } from '@/services/campaignFactionContent.service';
+import { CampaignItemContentService } from '@/services/campaignItemContent.service';
+import { CampaignNpcContentService } from '@/services/campaignNpcContent.service';
+import { CharacterUsageService } from '@/services/characterUsage.service';
 import { BlueprintPlaceService } from '@/services/blueprintPlace.service';
 
 import {
@@ -104,6 +111,21 @@ import {
   blueprintItemRepository,
   blueprintMonsterRepository,
   blueprintNpcRepository,
+  campaignWorldRows,
+  campaignMapRows,
+  campaignAreaRows,
+  campaignPoiRows,
+  campaignFactionRows,
+  campaignRaceRows,
+  campaignSpellRows,
+  campaignItemRows,
+  campaignMonsterRows,
+  campaignNpcRows,
+  campaignNpcProfileRows,
+  campaignNpcPlaceRows,
+  campaignClassRows,
+  campaignClassResourceRows,
+  campaignClassSpellRows,
 } from '@/repositories';
 
 export const accountService = new AccountService(accountRepository, bcryptHashProvider, validatorProvider);
@@ -177,17 +199,55 @@ export const blueprintPlaceService = new BlueprintPlaceService(
   blueprintAreaFactionRepository,
   blueprintPoiRepository
 );
-export const blueprintClassService = new BlueprintClassService(
+export const blueprintClassService = new ContentClassService(
   blueprintClassRepository,
   blueprintClassResourceRepository,
   blueprintClassSpellRepository
 );
-export const blueprintFactionService = new BlueprintEntryService(blueprintFactionRepository, factionMapper);
-export const blueprintRaceService = new BlueprintEntryService(blueprintRaceRepository, raceMapper);
-export const blueprintSpellService = new BlueprintEntryService(blueprintSpellRepository, spellMapper);
-export const blueprintItemService = new BlueprintEntryService(blueprintItemRepository, itemMapper);
-export const blueprintMonsterService = new BlueprintEntryService(blueprintMonsterRepository, monsterMapper);
-export const blueprintNpcService = new BlueprintEntryService(blueprintNpcRepository, npcMapper);
+export const blueprintFactionService = new ContentEntryService(blueprintFactionRepository, factionMapper);
+export const blueprintRaceService = new ContentEntryService(blueprintRaceRepository, raceMapper);
+export const blueprintSpellService = new ContentEntryService(blueprintSpellRepository, spellMapper);
+export const blueprintItemService = new ContentEntryService(blueprintItemRepository, itemMapper);
+export const blueprintMonsterService = new ContentEntryService(blueprintMonsterRepository, monsterMapper);
+export const blueprintNpcService = new BlueprintNpcService(blueprintNpcRepository, npcMapper);
+
+// Campaign content, edited with the same rules until the adventure starts
+export const campaignWorldContentService = new CampaignWorldContentService(campaignWorldRows, campaignMapRows);
+export const campaignPlaceContentService = new CampaignPlaceContentService(
+  campaignWorldRows,
+  campaignMapRows,
+  campaignAreaRows,
+  campaignPoiRows,
+  campaignFactionRows,
+  loreRepository
+);
+export const campaignClassContentService = new ContentClassService(
+  campaignClassRows,
+  campaignClassResourceRows,
+  campaignClassSpellRows
+);
+export const campaignFactionContentService = new CampaignFactionContentService(
+  campaignFactionRows,
+  campaignWorldRows,
+  campaignMapRows,
+  campaignAreaRows
+);
+export const campaignRaceContentService = new ContentEntryService(campaignRaceRows, raceMapper);
+export const campaignSpellContentService = new ContentEntryService(campaignSpellRows, spellMapper);
+export const campaignItemContentService = new CampaignItemContentService(campaignItemRows, campaignItemMapper);
+export const campaignMonsterContentService = new ContentEntryService(campaignMonsterRows, monsterMapper);
+export const campaignNpcContentService = new CampaignNpcContentService(
+  campaignNpcRows,
+  campaignNpcProfileRows,
+  campaignNpcPlaceRows
+);
+export const characterUsageService = new CharacterUsageService(
+  characterRepository,
+  characterSpellRepository,
+  inventoryRepository
+);
+// A blueprint and a campaign may have a place with the same id, so each keeps its own list of running drawings
+export const campaignMapDrawTrackerService = new MapDrawTrackerService();
 
 export { LoggerService, ILoggerService } from '@/services/loggerService';
 

@@ -7,11 +7,13 @@ import ClassDetailModal from '@/components/campaign/detail/ClassDetailModal';
 import ModuleList from '@/components/workshop/shared/ModuleList';
 
 interface Props {
-  blueprintId: number;
+  contentPath: string;
+  /** The page of the class form, without the class id */
+  classFormPath: string;
   onChanged: () => void;
 }
 
-export default function ClassTab({ blueprintId, onChanged }: Props): React.JSX.Element {
+export default function ClassTab({ contentPath, classFormPath, onChanged }: Props): React.JSX.Element {
   const {
     rows,
     loading,
@@ -23,7 +25,7 @@ export default function ClassTab({ blueprintId, onChanged }: Props): React.JSX.E
     handleCloseView,
     handleDuplicate,
     handleDelete,
-  } = useClassTab(blueprintId, onChanged);
+  } = useClassTab(contentPath, classFormPath, onChanged);
   const { t } = useTranslation();
 
   return (

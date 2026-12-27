@@ -4,6 +4,8 @@
 // (children inside their parent) and turn two positions into a bearing for the DM.
 // ==========================================
 
+import { WorldChartReturn } from '@/interfaces/IWorld';
+
 export const WORLD_SIZE = 1000;
 
 const MIN_TOP_RADIUS = 40;
@@ -30,6 +32,46 @@ export type SettledChart = {
   areas: Map<number, AreaPosition>;
   pois: Map<number, Point2D>;
 };
+
+type ChartedAreaRow = {
+  id: number;
+  parent_area_id: number | null;
+  depth: number;
+  name: string;
+  world_x: number | null;
+  world_y: number | null;
+  world_radius: number | null;
+  pois?: { id: number; name: string; world_x: number | null; world_y: number | null }[];
+};
+
+/** The drawn world map: whatever has a position */
+export function toWorldChart(widthKm: number, areas: ChartedAreaRow[]): WorldChartReturn {
+  return {
+    widthKm,
+    areas: areas.flatMap((area) =>
+      area.world_x !== null && area.world_y !== null && area.world_radius !== null
+        ? [
+            {
+              id: area.id,
+              parentId: area.parent_area_id,
+              depth: area.depth,
+              name: area.name,
+              x: area.world_x,
+              y: area.world_y,
+              radius: area.world_radius,
+            },
+          ]
+        : []
+    ),
+    pois: areas.flatMap((area) =>
+      (area.pois ?? []).flatMap((poi) =>
+        poi.world_x !== null && poi.world_y !== null
+          ? [{ id: poi.id, areaId: area.id, name: poi.name, x: poi.world_x, y: poi.world_y }]
+          : []
+      )
+    ),
+  };
+}
 
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);

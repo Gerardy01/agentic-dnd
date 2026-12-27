@@ -21,8 +21,8 @@ interface UseRaceTabReturn {
   describe: (row: RaceDataReturn) => ModuleCard;
 }
 
-export default function useRaceTab(blueprintId: number, guard: UnsavedGuard, onChanged: () => void): UseRaceTabReturn {
-  const tab = useModuleTab(blueprintId, 'race', adapter, guard, onChanged);
+export default function useRaceTab(contentPath: string, guard: UnsavedGuard, onChanged: () => void): UseRaceTabReturn {
+  const tab = useModuleTab(contentPath, 'race', adapter, guard, onChanged);
   const { t } = useTranslation();
 
   const describe = (row: RaceDataReturn): ModuleCard => ({

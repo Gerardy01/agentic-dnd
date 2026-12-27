@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import useOptions from '@/hooks/workshop/useOptions';
 
 // constants
-import { FACTION_REPUTATIONS } from '@/constants/workshopRules';
+import { FACTION_REPUTATIONS, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 export default function FactionForm(): React.JSX.Element {
@@ -22,7 +22,7 @@ export default function FactionForm(): React.JSX.Element {
         label={t('workshop.fields.description')}
         rules={[{ required: true, whitespace: true }]}
       >
-        <Input.TextArea maxLength={1000} showCount autoSize={{ minRows: 4, maxRows: 12 }} />
+        <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 4, maxRows: 12 }} />
       </Form.Item>
       <div style={formStyles.grid}>
         <Form.Item name="reputation" label={t('workshop.fields.reputation')}>

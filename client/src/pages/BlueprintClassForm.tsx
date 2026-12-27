@@ -16,7 +16,12 @@ import ClassSpellsSection from '@/components/workshop/class/ClassSpellsSection';
 // constants
 import { palette } from '@/constants/theme';
 
-export default function BlueprintClassForm(): React.JSX.Element {
+interface Props {
+  /** Edits a class of a campaign instead of a blueprint */
+  isCampaign?: boolean;
+}
+
+export default function BlueprintClassForm({ isCampaign = false }: Props): React.JSX.Element {
   const {
     form,
     initialValues,
@@ -29,7 +34,7 @@ export default function BlueprintClassForm(): React.JSX.Element {
     handleFinishFailed,
     handleValuesChange,
     handleBack,
-  } = useBlueprintClassForm();
+  } = useBlueprintClassForm(isCampaign);
   const { t } = useTranslation();
 
   if (!initialValues) return <BlueprintPageSkeleton />;
@@ -45,7 +50,7 @@ export default function BlueprintClassForm(): React.JSX.Element {
   return (
     <div>
       <Button type="text" icon={<ArrowLeftOutlined />} onClick={handleBack} style={styles.back}>
-        {t('workshop.backToBlueprint')}
+        {t(isCampaign ? 'campaignDetail.edit.backToCampaign' : 'workshop.backToBlueprint')}
       </Button>
       <header style={styles.header}>
         <h1 style={styles.title}>{t(isNew ? 'workshop.modules.class.add' : 'workshop.modules.class.edit')}</h1>

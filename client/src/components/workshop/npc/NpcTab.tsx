@@ -7,13 +7,13 @@ import ModuleSection from '@/components/workshop/shared/ModuleSection';
 import NpcForm from '@/components/workshop/npc/NpcForm';
 
 interface Props {
-  blueprintId: number;
+  contentPath: string;
   guard: UnsavedGuard;
   onChanged: () => void;
 }
 
-export default function NpcTab({ blueprintId, guard, onChanged }: Props): React.JSX.Element {
-  const { tab, describe, races, pois } = useNpcTab(blueprintId, guard, onChanged);
+export default function NpcTab({ contentPath, guard, onChanged }: Props): React.JSX.Element {
+  const { tab, describe, races, pois } = useNpcTab(contentPath, guard, onChanged);
 
   return (
     <ModuleSection module="npc" tab={tab} guard={guard} describe={describe}>

@@ -69,6 +69,9 @@ export const SPEED_KINDS = ['walk', 'climb', 'swim', 'burrow', 'fly'] as const;
 
 export const WALKABLE_TILE_KINDS: readonly string[] = ['floor', 'vegetation', 'door'];
 
+/** Descriptions and other prose */
+export const PROSE_MAX_LENGTH = 5000;
+
 export const LAYOUT_PROMPT_MAX_LENGTH = 1000;
 
 /** The "module" of a readiness issue, and the editor tab it opens */

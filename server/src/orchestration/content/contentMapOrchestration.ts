@@ -4,11 +4,11 @@ import { Response } from 'express';
 import sequelize from '@/config/database';
 
 // orchestration
-import type { BlueprintEntryServices, IBlueprintOrchestration } from '@/orchestration/workshop/blueprintOrchestration';
+import type { ContentEntryServices, IContentGuard } from '@/orchestration/content/contentOrchestration';
 
 // services
-import { IBlueprintService } from '@/services/blueprint.service';
-import { IBlueprintPlaceService } from '@/services/blueprintPlace.service';
+import { IContentWorldService } from '@/services/blueprint.service';
+import { IContentPlaceService } from '@/services/blueprintPlace.service';
 import { ICampaignService } from '@/services/campaignService';
 import { IWorldService } from '@/services/worldService';
 import { IMapDrawTrackerService } from '@/services/mapDrawTracker.service';
@@ -26,21 +26,22 @@ import { Conflict, NotValid, UpstreamFailure } from '@/utils/exceptions';
 import { findFreeTile, isWalkable, parsePoiMap, parsePosition, pointKey } from '@/utils/poiMap';
 import { SettledChart } from '@/utils/worldChart';
 
-export interface IBlueprintMapOrchestration {
+export interface IContentMapOrchestration {
   drawPoiMap(
-    blueprintId: number,
+    ownerId: number,
     accountId: string,
     poiId: number,
     layoutPrompt: string | null
   ): Promise<{ processId: string }>;
   streamProgress(processId: string, accountId: string, res: Response): boolean;
-  getChart(blueprintId: number, accountId: string): Promise<WorldChartReturn | null>;
-  drawChart(blueprintId: number, accountId: string): Promise<WorldChartReturn>;
+  getChart(ownerId: number, accountId: string): Promise<WorldChartReturn | null>;
+  drawChart(ownerId: number, accountId: string): Promise<WorldChartReturn>;
 }
 
 type DrawingJob = {
   processId: string;
-  blueprint: BlueprintDataReturn;
+  owner: BlueprintDataReturn;
+  accountId: string;
   world: BlueprintWorldReturn;
   poi: BlueprintPoiReturn;
   layoutPrompt: string | null;
@@ -48,14 +49,14 @@ type DrawingJob = {
 
 const DRAW_STEPS = [MapDrawStepEnum.LAYOUT, MapDrawStepEnum.TILES];
 
-export class BlueprintMapOrchestration implements IBlueprintMapOrchestration {
-  private logger = new LoggerService('BlueprintMapOrchestration');
+export class ContentMapOrchestration implements IContentMapOrchestration {
+  private logger = new LoggerService('ContentMapOrchestration');
 
   constructor(
-    private blueprintOrchestration: IBlueprintOrchestration,
-    private blueprintService: IBlueprintService,
-    private placeService: IBlueprintPlaceService,
-    private entries: BlueprintEntryServices,
+    private guard: IContentGuard,
+    private ownWorldService: IContentWorldService,
+    private placeService: IContentPlaceService,
+    private entries: ContentEntryServices,
     private worldService: IWorldService,
     private campaignService: ICampaignService,
     private mapDrawTrackerService: IMapDrawTrackerService
@@ -66,21 +67,21 @@ export class BlueprintMapOrchestration implements IBlueprintMapOrchestration {
    * the tab loses nothing, and a failed drawing leaves the old map in place.
    */
   async drawPoiMap(
-    blueprintId: number,
+    ownerId: number,
     accountId: string,
     poiId: number,
     layoutPrompt: string | null
   ): Promise<{ processId: string }> {
-    const blueprint = await this.blueprintService.get(blueprintId, accountId);
-    const world = await this.requireWorld(blueprintId);
-    const poi = await this.placeService.getPoi(poiId, blueprintId);
+    const owner = await this.guard.get(ownerId, accountId);
+    const world = await this.requireWorld(ownerId);
+    const poi = await this.placeService.getPoi(poiId, ownerId);
     if (!poi.description) throw new NotValid('Describe the place before drawing it');
 
     if (!this.mapDrawTrackerService.start(poiId)) throw new Conflict('This map is already being drawn');
 
     const processId = this.campaignService.generateProcessId();
     sseManager.initChannel(processId, accountId);
-    void this.runDrawing({ processId, blueprint, world, poi, layoutPrompt });
+    void this.runDrawing({ processId, owner, accountId, world, poi, layoutPrompt });
 
     return { processId };
   }
@@ -89,29 +90,33 @@ export class BlueprintMapOrchestration implements IBlueprintMapOrchestration {
     return sseManager.connect(processId, accountId, res);
   }
 
-  async getChart(blueprintId: number, accountId: string): Promise<WorldChartReturn | null> {
-    await this.blueprintService.get(blueprintId, accountId);
+  async getChart(ownerId: number, accountId: string): Promise<WorldChartReturn | null> {
+    await this.guard.get(ownerId, accountId);
 
-    return await this.blueprintOrchestration.getChartOf(blueprintId);
+    const widthKm = await this.ownWorldService.getChartWidth(ownerId);
+
+    return widthKm === null ? null : await this.placeService.getChart(ownerId, widthKm);
   }
 
-  async drawChart(blueprintId: number, accountId: string): Promise<WorldChartReturn> {
-    await this.blueprintService.get(blueprintId, accountId);
-    const world = await this.requireWorld(blueprintId);
-    const areas = await this.placeService.getAreas(blueprintId);
+  async drawChart(ownerId: number, accountId: string): Promise<WorldChartReturn> {
+    await this.guard.get(ownerId, accountId);
+    const world = await this.requireWorld(ownerId);
+    const areas = await this.placeService.getAreas(ownerId);
     if (areas.length === 0) throw new NotValid('Add an area first');
 
-    const chart = await this.proposeChart(blueprintId, world.descriptiveOverview, areas);
+    const chart = await this.proposeChart(ownerId, world.descriptiveOverview, areas);
+    // Drawing takes a while: the adventure may have started meanwhile
+    await this.guard.get(ownerId, accountId);
     await sequelize.transaction(async (transaction) => {
       await this.placeService.savePositions(chart, transaction);
-      await this.blueprintService.setChartWidth(blueprintId, chart.widthKm, transaction);
+      await this.ownWorldService.setChartWidth(ownerId, chart.widthKm, transaction);
     });
 
-    return await this.placeService.getChart(blueprintId, chart.widthKm);
+    return await this.placeService.getChart(ownerId, chart.widthKm);
   }
 
   private async proposeChart(
-    blueprintId: number,
+    ownerId: number,
     mapOverview: string | null,
     areas: BlueprintAreaReturn[]
   ): Promise<SettledChart> {
@@ -132,13 +137,13 @@ export class BlueprintMapOrchestration implements IBlueprintMapOrchestration {
           .map((poi) => ({ id: poi.id, areaId: poi.areaId, name: poi.name, descriptiveLocation: poi.descriptiveLocation })),
       });
     } catch (error) {
-      this.logger.error(`Could not chart the world map of blueprint ${blueprintId}`, error);
+      this.logger.error(`Could not chart the world map of ${ownerId}`, error);
       throw new UpstreamFailure('Could not draw the world map. Try again.');
     }
   }
 
-  private async requireWorld(blueprintId: number): Promise<BlueprintWorldReturn> {
-    const world = await this.blueprintService.getWorld(blueprintId);
+  private async requireWorld(ownerId: number): Promise<BlueprintWorldReturn> {
+    const world = await this.ownWorldService.getWorld(ownerId);
     if (!world) throw new NotValid('Save the world first');
 
     return world;
@@ -157,11 +162,11 @@ export class BlueprintMapOrchestration implements IBlueprintMapOrchestration {
     }
   }
 
-  private async drawAndSave({ processId, blueprint, world, poi, layoutPrompt }: DrawingJob): Promise<DrawnMapReturn> {
+  private async drawAndSave({ processId, owner, accountId, world, poi, layoutPrompt }: DrawingJob): Promise<DrawnMapReturn> {
     const description = poi.description as string;
     const drawn = await this.worldService.drawPOIMap({
-      themePrompt: blueprint.themePrompt ?? '',
-      language: blueprint.language,
+      themePrompt: owner.themePrompt ?? '',
+      language: owner.language,
       world: { name: world.name, description: world.description, currencyName: world.currencyName },
       name: poi.name,
       type: poi.type,
@@ -184,9 +189,10 @@ export class BlueprintMapOrchestration implements IBlueprintMapOrchestration {
       throw new Error('The drawn map has no tile anyone could stand on');
     }
 
-    // The place may have been deleted while it was being drawn
-    await this.placeService.getPoi(poi.id, blueprint.id);
-    const placements = (await this.entries.npcs.list(blueprint.id)).flatMap((npc) =>
+    // Drawing takes a while: the adventure may have started, or the place been deleted, meanwhile
+    await this.guard.get(owner.id, accountId);
+    await this.placeService.getPoi(poi.id, owner.id);
+    const placements = (await this.entries.npcs.list(owner.id)).flatMap((npc) =>
       npc.location?.poiId === poi.id ? [{ npcId: npc.id, position: npc.location.position }] : []
     );
     const moves = this.planMoves(tileMap, placements);
@@ -194,7 +200,7 @@ export class BlueprintMapOrchestration implements IBlueprintMapOrchestration {
     await sequelize.transaction(async (transaction) => {
       await this.placeService.savePoiMap(poi.id, { map: drawn.map, tile_display: drawn.tileDisplay }, transaction);
       for (const move of moves) {
-        await this.entries.npcs.patch(move.npcId, { position: move.position }, transaction);
+        await this.entries.npcs.moveTo(move.npcId, move.position, transaction);
       }
     });
     const movedNpcIds = moves.map((move) => move.npcId);

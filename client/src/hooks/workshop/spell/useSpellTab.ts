@@ -25,11 +25,11 @@ interface UseSpellTabReturn {
 }
 
 export default function useSpellTab(
-  blueprintId: number,
+  contentPath: string,
   guard: UnsavedGuard,
   onChanged: () => void
 ): UseSpellTabReturn {
-  const tab = useModuleTab(blueprintId, 'spell', adapter, guard, onChanged);
+  const tab = useModuleTab(contentPath, 'spell', adapter, guard, onChanged);
   const { labelOf } = useOptions();
   const { t } = useTranslation();
 

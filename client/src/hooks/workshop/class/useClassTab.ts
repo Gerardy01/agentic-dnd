@@ -28,9 +28,13 @@ interface UseClassTabReturn {
   handleDelete: (row: WorkshopClass) => void;
 }
 
-export default function useClassTab(blueprintId: number, onChanged: () => void): UseClassTabReturn {
-  const { rows, loading, duplicateRow, deleteRow } = useModuleRows(blueprintId, 'class', onChanged);
-  const { rows: spells } = useModuleRows(blueprintId, 'spell');
+export default function useClassTab(
+  contentPath: string,
+  classFormPath: string,
+  onChanged: () => void
+): UseClassTabReturn {
+  const { rows, loading, duplicateRow, deleteRow } = useModuleRows(contentPath, 'class', onChanged);
+  const { rows: spells } = useModuleRows(contentPath, 'spell');
   const [viewed, setViewed] = useState<ClassDataReturn | null>(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -50,8 +54,8 @@ export default function useClassTab(blueprintId: number, onChanged: () => void):
     loading,
     viewed,
     describe,
-    handleAdd: () => navigate(`/workshop/${blueprintId}/class/new`),
-    handleEdit: (row) => navigate(`/workshop/${blueprintId}/class/${row.id}`),
+    handleAdd: () => navigate(`${classFormPath}/new`),
+    handleEdit: (row) => navigate(`${classFormPath}/${row.id}`),
     // A class row only carries its spell ids; the detail view wants the spells
     handleView: (row) => setViewed({ ...row, spells: spells.filter((spell) => row.spellIds.includes(spell.id)) }),
     handleCloseView: () => setViewed(null),

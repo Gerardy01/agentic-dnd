@@ -83,7 +83,8 @@ export interface AreaBody {
 export interface PoiBody {
   areaId: number;
   name: string;
-  type: string;
+  /** Not sent for a place of a campaign */
+  type?: string;
   description: string;
   descriptiveOverview: string;
   descriptiveLocation: string;

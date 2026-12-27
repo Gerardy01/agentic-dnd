@@ -10,7 +10,7 @@ import useOptions from '@/hooks/workshop/useOptions';
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 // constants
-import { ACTIVE_ACTIVATIONS, CLASS_LEVELS, TRAIT_TYPES } from '@/constants/workshopRules';
+import { ACTIVE_ACTIVATIONS, CLASS_LEVELS, TRAIT_TYPES, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 
 export default function ClassFeaturesSection(): React.JSX.Element {
   const { rules, groupByLevel, typeOf, isReaction, newFeature, handleTypeChange, handleActivationChange } =
@@ -68,7 +68,7 @@ export default function ClassFeaturesSection(): React.JSX.Element {
                     label={t('workshop.fields.description')}
                     rules={[{ required: true, whitespace: true }]}
                   >
-                    <Input.TextArea maxLength={1250} autoSize={{ minRows: 2, maxRows: 10 }} />
+                    <Input.TextArea maxLength={PROSE_MAX_LENGTH} autoSize={{ minRows: 2, maxRows: 10 }} />
                   </Form.Item>
                   <Form.Item>
                     <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)}>

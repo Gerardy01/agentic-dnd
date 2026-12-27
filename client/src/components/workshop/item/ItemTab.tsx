@@ -7,13 +7,13 @@ import ModuleSection from '@/components/workshop/shared/ModuleSection';
 import ItemForm from '@/components/workshop/item/ItemForm';
 
 interface Props {
-  blueprintId: number;
+  contentPath: string;
   guard: UnsavedGuard;
   onChanged: () => void;
 }
 
-export default function ItemTab({ blueprintId, guard, onChanged }: Props): React.JSX.Element {
-  const { tab, describe } = useItemTab(blueprintId, guard, onChanged);
+export default function ItemTab({ contentPath, guard, onChanged }: Props): React.JSX.Element {
+  const { tab, describe } = useItemTab(contentPath, guard, onChanged);
 
   return (
     <ModuleSection module="item" tab={tab} guard={guard} describe={describe}>

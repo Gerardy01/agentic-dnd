@@ -13,6 +13,8 @@ import {
   ThunderboltOutlined,
   FireOutlined,
   DeleteOutlined,
+  EditOutlined,
+  CheckOutlined,
   PlayCircleOutlined,
 } from '@ant-design/icons';
 import useCampaignDetail from '@/hooks/campaign/useCampaignDetail';
@@ -30,6 +32,7 @@ import CampaignRacesTab from '@/components/campaign/detail/CampaignRacesTab';
 import CampaignNpcsTab from '@/components/campaign/detail/CampaignNpcsTab';
 import CampaignItemsTab from '@/components/campaign/detail/CampaignItemsTab';
 import CampaignSpellsTab from '@/components/campaign/detail/CampaignSpellsTab';
+import CampaignEditor from '@/components/campaign/edit/CampaignEditor';
 import { CAMPAIGN_LANGUAGE_NAMES } from '@/constants/selections';
 import { palette } from '@/constants/theme';
 
@@ -37,6 +40,10 @@ export default function CampaignDetail() {
   const navigate = useNavigate();
   const {
     campaign,
+    isEditing,
+    handleStartEditing,
+    handleStopEditing,
+    handleContentChanged,
     areas,
     factions,
     classes,
@@ -234,6 +241,15 @@ export default function CampaignDetail() {
           >
             {t('campaignDetail.delete.button')}
           </Button>
+          {campaign.isEditable && (
+            <Button
+              size="large"
+              icon={isEditing ? <CheckOutlined /> : <EditOutlined />}
+              onClick={isEditing ? handleStopEditing : handleStartEditing}
+            >
+              {t(isEditing ? 'campaignDetail.edit.done' : 'campaignDetail.edit.start')}
+            </Button>
+          )}
           <Tooltip title={isGenerationComplete ? undefined : t('campaignDetail.startCampaignDisabled')}>
             <Button
               type="primary"
@@ -271,12 +287,16 @@ export default function CampaignDetail() {
       <CampaignStatsStrip stats={stats} />
 
       <div style={styles.tabsCard}>
-        <Tabs
-          activeKey={activeTab}
-          onChange={handleChangeTab}
-          items={tabItems}
-          className="campaign-tabs"
-        />
+        {isEditing ? (
+          <CampaignEditor campaignId={campaign.id} onChanged={handleContentChanged} />
+        ) : (
+          <Tabs
+            activeKey={activeTab}
+            onChange={handleChangeTab}
+            items={tabItems}
+            className="campaign-tabs"
+          />
+        )}
       </div>
     </div>
   );

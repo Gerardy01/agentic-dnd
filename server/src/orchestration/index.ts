@@ -16,9 +16,10 @@ import { PlayOrchestration } from '@/orchestration/playOrchestration';
 import { QuestOrchestration } from '@/orchestration/questOrchestration';
 import { CharacterPanelOrchestration } from '@/orchestration/characterPanelOrchestration';
 import { CombatOrchestration } from '@/orchestration/combat/combatOrchestration';
-import { BlueprintOrchestration, BlueprintEntryServices } from '@/orchestration/workshop/blueprintOrchestration';
-import { BlueprintContentOrchestration } from '@/orchestration/workshop/blueprintContentOrchestration';
-import { BlueprintMapOrchestration } from '@/orchestration/workshop/blueprintMapOrchestration';
+import { BlueprintOrchestration } from '@/orchestration/workshop/blueprintOrchestration';
+import { CampaignEditGuard } from '@/orchestration/content/campaignEditGuard';
+import { ContentEntryServices, ContentOrchestration } from '@/orchestration/content/contentOrchestration';
+import { ContentMapOrchestration } from '@/orchestration/content/contentMapOrchestration';
 import { BlueprintCopyOrchestration } from '@/orchestration/workshop/blueprintCopyOrchestration';
 import { AgentEngine } from '@/orchestration/agent/agentEngine';
 import { createAgentTools } from '@/orchestration/agent/tools';
@@ -58,6 +59,17 @@ import {
   blueprintItemService,
   blueprintMonsterService,
   blueprintNpcService,
+  campaignWorldContentService,
+  campaignPlaceContentService,
+  campaignClassContentService,
+  campaignFactionContentService,
+  campaignRaceContentService,
+  campaignSpellContentService,
+  campaignItemContentService,
+  campaignMonsterContentService,
+  campaignNpcContentService,
+  characterUsageService,
+  campaignMapDrawTrackerService,
 } from '@/services';
 import { aiProvider, bcryptHashProvider } from '@/provider';
 
@@ -72,6 +84,8 @@ export const accountOrchestration = new AccountOrchestration(
   authService
 );
 
+const campaignEditGuard = new CampaignEditGuard(campaignService, gameStateService, generationTrackerService);
+
 export const campaignOrchestration = new CampaignOrchestration(
   campaignService,
   factionService,
@@ -81,7 +95,8 @@ export const campaignOrchestration = new CampaignOrchestration(
   npcService,
   itemService,
   spellService,
-  generationTrackerService
+  generationTrackerService,
+  campaignEditGuard
 );
 
 export const factionOrchestration = new FactionOrchestration(
@@ -254,7 +269,7 @@ export const characterPanelOrchestration = new CharacterPanelOrchestration(
 // Workshop
 // ==========================================
 
-const blueprintEntryServices: BlueprintEntryServices = {
+const blueprintEntryServices: ContentEntryServices = {
   factions: blueprintFactionService,
   races: blueprintRaceService,
   spells: blueprintSpellService,
@@ -271,15 +286,16 @@ export const blueprintOrchestration = new BlueprintOrchestration(
   classService
 );
 
-export const blueprintContentOrchestration = new BlueprintContentOrchestration(
+export const blueprintContentOrchestration = new ContentOrchestration(
+  blueprintService,
   blueprintService,
   blueprintPlaceService,
   blueprintClassService,
   blueprintEntryServices
 );
 
-export const blueprintMapOrchestration = new BlueprintMapOrchestration(
-  blueprintOrchestration,
+export const blueprintMapOrchestration = new ContentMapOrchestration(
+  blueprintService,
   blueprintService,
   blueprintPlaceService,
   blueprintEntryServices,
@@ -302,4 +318,36 @@ export const blueprintCopyOrchestration = new BlueprintCopyOrchestration(
   itemService,
   npcService,
   monsterService
+);
+
+// ==========================================
+// Editing a campaign before its adventure starts
+// ==========================================
+
+const campaignEntryServices: ContentEntryServices = {
+  factions: campaignFactionContentService,
+  races: campaignRaceContentService,
+  spells: campaignSpellContentService,
+  items: campaignItemContentService,
+  monsters: campaignMonsterContentService,
+  npcs: campaignNpcContentService,
+};
+
+export const campaignContentOrchestration = new ContentOrchestration(
+  campaignEditGuard,
+  campaignWorldContentService,
+  campaignPlaceContentService,
+  campaignClassContentService,
+  campaignEntryServices,
+  characterUsageService
+);
+
+export const campaignContentMapOrchestration = new ContentMapOrchestration(
+  campaignEditGuard,
+  campaignWorldContentService,
+  campaignPlaceContentService,
+  campaignEntryServices,
+  worldService,
+  campaignService,
+  campaignMapDrawTrackerService
 );

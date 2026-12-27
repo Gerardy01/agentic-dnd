@@ -17,6 +17,7 @@ export interface ILoreRepository {
   bulkCreate(records: CreateLoreRecord[], transaction?: Transaction): Promise<void>;
   findAllByCampaignIdAndSource(campaignId: number, sourceType: string, sourceIds: number[]): Promise<Lore[]>;
   findAllByCampaignId(campaignId: number): Promise<Lore[]>;
+  deleteBySource(campaignId: number, sourceType: string, sourceIds: number[], transaction?: Transaction): Promise<void>;
   /** The embedding column is not on the model; it is filled the first time lore is searched */
   findAllWithoutEmbedding(campaignId: number): Promise<Lore[]>;
   updateEmbedding(loreId: number, embedding: number[]): Promise<void>;
@@ -47,6 +48,18 @@ export class LoreRepository implements ILoreRepository {
 
   async findAllByCampaignId(campaignId: number): Promise<Lore[]> {
     return await Lore.findAll({ where: { campaign_id: campaignId }, order: [['id', 'ASC']] });
+  }
+
+  async deleteBySource(
+    campaignId: number,
+    sourceType: string,
+    sourceIds: number[],
+    transaction?: Transaction
+  ): Promise<void> {
+    await Lore.destroy({
+      where: { campaign_id: campaignId, source_type: sourceType, source_id: { [Op.in]: sourceIds } },
+      transaction: transaction ?? undefined,
+    });
   }
 
   async findAllWithoutEmbedding(campaignId: number): Promise<Lore[]> {

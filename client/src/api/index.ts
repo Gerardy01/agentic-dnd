@@ -25,3 +25,4 @@ export const spellApi = new SpellApi();
 export const characterApi = new CharacterApi();
 export const playApi = new PlayApi();
 export const workshopApi = new WorkshopApi();
+export { blueprintContentPath, campaignContentPath } from './workshopApi';

@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { authenticate, validateRequest } from '@/utils/middleware';
 import { CreateCampaignSchema } from '@/schema/campaignSchema';
 import CampaignController from '@/controller/campaignController';
-import WorkshopController from '@/controller/workshop.controller';
-import { CreateFromBlueprintSchema } from '@/schema/workshopSchema';
+import WorkshopController, { campaignContentHandlers } from '@/controller/workshop.controller';
+import { CampaignNpcSchema, CampaignPoiSchema, CreateFromBlueprintSchema } from '@/schema/workshopSchema';
+import { createContentRoutes } from '@/routes/v1/contentRoutes';
 
 const campaignRoutes = Router();
 
@@ -55,6 +56,12 @@ campaignRoutes.get(
   '/:id',
   authenticate,
   CampaignController.getCampaignById,
+);
+
+// Refused once the adventure has started
+campaignRoutes.use(
+  '/:ownerId/content',
+  createContentRoutes(campaignContentHandlers, { poi: CampaignPoiSchema, npc: CampaignNpcSchema })
 );
 
 campaignRoutes.delete(

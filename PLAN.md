@@ -974,6 +974,7 @@ Tick them off here as they are built.
 - [ ] Run `npm run db:migrate` on the real database (059); the new server code needs it for every campaign query
 - [ ] Campaign, faction and similar responses have no `createdAt` (services read `created_at`), so cards show no date
 - [x] Frontend: `/workshop` list and editor, class page, "Use a blueprint" on Create Campaign; checked in a browser 2026-12-25 on a scratch database with the AI stubbed
+- [x] Campaign content can be edited until the adventure starts (2026-12-27): `/campaign/:id/content/...` runs the Workshop's rules on the campaign tables (`orchestration/content/`), `CampaignEditGuard` refuses started or still generating campaigns, "Edit campaign" on the campaign page opens the Workshop forms
 - [ ] Workshop FE: coming back to the World & Map tab while a map is still drawing shows no progress bar (the map is saved; reopen the tab after it finishes)
 - [ ] Try with a real model: tilemap with layout instructions, world map, opening and a fight on a copied campaign
 

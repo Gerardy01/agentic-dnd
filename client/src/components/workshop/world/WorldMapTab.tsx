@@ -27,13 +27,21 @@ import { palette } from '@/constants/theme';
 import type { World } from '@/models/workshopInterfaces';
 
 interface Props {
-  blueprintId: number;
+  contentPath: string;
   world: World | null;
+  /** False for a campaign, which does not record what kind of place it is */
+  hasPlaceTypes?: boolean;
   guard: UnsavedGuard;
   onChanged: () => void;
 }
 
-export default function WorldMapTab({ blueprintId, world, guard, onChanged }: Props): React.JSX.Element {
+export default function WorldMapTab({
+  contentPath,
+  world,
+  hasPlaceTypes = true,
+  guard,
+  onChanged,
+}: Props): React.JSX.Element {
   const {
     loading,
     areas,
@@ -68,7 +76,7 @@ export default function WorldMapTab({ blueprintId, world, guard, onChanged }: Pr
     handleDeleteArea,
     handleDeletePoi,
     handleDrawChart,
-  } = useWorldMapTab(blueprintId, world, guard, onChanged);
+  } = useWorldMapTab(contentPath, world, guard, onChanged);
   const { t } = useTranslation();
 
   if (loading) {
@@ -145,7 +153,7 @@ export default function WorldMapTab({ blueprintId, world, guard, onChanged }: Pr
         {selectedPoi && (
           <>
             <DetailHeader title={selectedPoi.name} onEdit={handleEditPoi} onDelete={handleDeletePoi} />
-            <PoiDetails poi={selectedPoi} areaName={parentName} />
+            <PoiDetails poi={selectedPoi} areaName={parentName} hasType={hasPlaceTypes} />
             <TilemapSection
               key={selectedPoi.id}
               poi={selectedPoi}
@@ -189,7 +197,7 @@ export default function WorldMapTab({ blueprintId, world, guard, onChanged }: Pr
           onSave={handleSavePoi}
           onClose={handleCloseDrawer}
         >
-          <PoiForm areas={areas} />
+          <PoiForm areas={areas} hasType={hasPlaceTypes} />
         </ModuleDrawer>
       )}
     </div>

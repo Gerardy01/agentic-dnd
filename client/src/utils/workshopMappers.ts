@@ -342,6 +342,15 @@ export const newAction = (): CreatureActionBody => ({
   attacks: null,
 });
 
+/** Older campaigns stored only a name and a description: that is an action without rules of its own */
+const actionValues = (action: Partial<CreatureActionBody>): CreatureActionBody => ({
+  ...newAction(),
+  attackBonus: null,
+  reachFeet: null,
+  kind: 'effect',
+  ...action,
+});
+
 const actionBody = (action: CreatureActionBody, attackNames: string[]): CreatureActionBody => {
   const { kind } = action;
   const isAttack = kind === 'attack';
@@ -412,7 +421,7 @@ export const npcValues = (row?: NpcWithDetailsReturn): NpcFormValues => {
       speed: combat?.speed ?? 30,
       stat: combat?.stat ?? defaultScores(),
       crEquivalent: combat?.crEquivalent ?? 1,
-      actions: (combat?.actions as CreatureActionBody[] | undefined) ?? [newAction()],
+      actions: combat?.actions?.map((action) => actionValues(action as Partial<CreatureActionBody>)) ?? [newAction()],
     },
   };
 };
@@ -446,7 +455,7 @@ export const monsterValues = (row?: WorkshopMonster): MonsterBody => ({
   cr: row?.cr ?? 1,
   stat: row?.stat ?? defaultScores(),
   speed: row?.speed ?? { walk: 30, climb: 0, swim: 0, burrow: 0, fly: 0 },
-  actions: row?.actions ?? [newAction()],
+  actions: row?.actions?.map(actionValues) ?? [newAction()],
 });
 
 export const monsterBody = (values: MonsterBody): MonsterBody => ({

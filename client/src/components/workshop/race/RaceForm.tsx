@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import useOptions from '@/hooks/workshop/useOptions';
 
 // constants
-import { TRAIT_TYPES } from '@/constants/workshopRules';
+import { TRAIT_TYPES, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 export default function RaceForm(): React.JSX.Element {
@@ -23,7 +23,7 @@ export default function RaceForm(): React.JSX.Element {
         label={t('workshop.fields.description')}
         rules={[{ required: true, whitespace: true }]}
       >
-        <Input.TextArea maxLength={1500} showCount autoSize={{ minRows: 4, maxRows: 12 }} />
+        <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 4, maxRows: 12 }} />
       </Form.Item>
       <div style={formStyles.grid}>
         <Form.Item name="speed" label={t('workshop.fields.speed')} rules={[{ required: true }]}>
@@ -57,7 +57,7 @@ export default function RaceForm(): React.JSX.Element {
                   label={t('workshop.fields.description')}
                   rules={[{ required: true, whitespace: true }]}
                 >
-                  <Input.TextArea maxLength={1250} autoSize={{ minRows: 2, maxRows: 8 }} />
+                  <Input.TextArea maxLength={PROSE_MAX_LENGTH} autoSize={{ minRows: 2, maxRows: 8 }} />
                 </Form.Item>
                 <Form.Item>
                   <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)}>

@@ -458,7 +458,13 @@
     "areasCount": "{{count}} Areas",
     "themeVisionNote": "Your original vision",
     "startCampaign": "Start Campaign",
-    "startCampaignDisabled": "Finish generating this world before starting the campaign."
+    "startCampaignDisabled": "Finish generating this world before starting the campaign.",
+    "edit": {
+      "start": "Edit campaign",
+      "done": "Done editing",
+      "backToCampaign": "Back to campaign",
+      "hint": "You can change everything here until the adventure begins. A character you already created keeps the stats it was made with."
+    }
   },
   "createCharacter": {
     "backToCampaign": "Back to Campaign",

@@ -1,11 +1,21 @@
 import { Transaction } from 'sequelize';
 
 // models
-import type { BlueprintClass, BlueprintClassResource, BlueprintClassSpell } from '@/models';
+import type {
+  BlueprintClass,
+  BlueprintClassResource,
+  BlueprintClassSpell,
+  Class as ClassModel,
+  ClassResource,
+  ClassSpell,
+} from '@/models';
+
+// services
+import { createdAtOf } from '@/services/contentEntry.mappers';
 
 // repositories
-import { IBlueprintRowRepository } from '@/repositories/blueprintRow.repository';
-import { IBlueprintChildRepository } from '@/repositories/blueprintChild.repository';
+import { IContentRowRepository } from '@/repositories/contentRow.repository';
+import { IContentChildRepository } from '@/repositories/contentChild.repository';
 
 // interfaces
 import { ClassDataReturn, ClassSpellLinkDTO } from '@/interfaces/IClass';
@@ -20,56 +30,56 @@ import {
 import { DataNotFound } from '@/utils/exceptions';
 
 /** A class is saved as one object: its resources and spell links with it */
-export interface IBlueprintClassService {
-  list(blueprintId: number): Promise<ClassDataReturn[]>;
+export interface IContentClassService {
+  list(ownerId: number): Promise<ClassDataReturn[]>;
   /** Run it in a transaction */
-  create(blueprintId: number, data: ClassDTO, transaction?: Transaction): Promise<ClassDataReturn>;
+  create(ownerId: number, data: ClassDTO, transaction?: Transaction): Promise<ClassDataReturn>;
   /** Overwrites the class, its resources and its spell list. Run it in a transaction. @throws DataNotFound */
-  replace(classId: number, blueprintId: number, data: ClassDTO, transaction?: Transaction): Promise<ClassDataReturn>;
-  delete(classId: number, blueprintId: number): Promise<void>;
+  replace(classId: number, ownerId: number, data: ClassDTO, transaction?: Transaction): Promise<ClassDataReturn>;
+  delete(classId: number, ownerId: number, transaction?: Transaction): Promise<void>;
   getSpellLinks(classIds: number[]): Promise<ClassSpellLinkDTO[]>;
 }
 
-type BlueprintClassRow = BlueprintClass & { resources?: BlueprintClassResource[] };
+type ContentClassRow = (BlueprintClass | ClassModel) & { resources?: (BlueprintClassResource | ClassResource)[] };
 
-export class BlueprintClassService implements IBlueprintClassService {
+export class ContentClassService implements IContentClassService {
   constructor(
-    private classRepository: IBlueprintRowRepository<BlueprintClass, BlueprintClassRecord>,
-    private resourceRepository: IBlueprintChildRepository<BlueprintClassResource, BlueprintClassResourceRecord>,
-    private spellLinkRepository: IBlueprintChildRepository<BlueprintClassSpell, BlueprintClassSpellRecord>
+    private classRepository: IContentRowRepository<BlueprintClass | ClassModel, BlueprintClassRecord>,
+    private resourceRepository: IContentChildRepository<BlueprintClassResource | ClassResource, BlueprintClassResourceRecord>,
+    private spellLinkRepository: IContentChildRepository<BlueprintClassSpell | ClassSpell, BlueprintClassSpellRecord>
   ) {}
 
-  async list(blueprintId: number): Promise<ClassDataReturn[]> {
-    const rows = await this.classRepository.findAllByBlueprintId(blueprintId);
+  async list(ownerId: number): Promise<ClassDataReturn[]> {
+    const rows = await this.classRepository.findAllByOwnerId(ownerId);
 
-    return rows.map((row) => this.toReturn(row));
+    return rows.map((row) => this.toReturn(row, ownerId));
   }
 
-  async create(blueprintId: number, data: ClassDTO, transaction?: Transaction): Promise<ClassDataReturn> {
-    const row = await this.classRepository.create(blueprintId, this.toRecord(data), transaction);
+  async create(ownerId: number, data: ClassDTO, transaction?: Transaction): Promise<ClassDataReturn> {
+    const row = await this.classRepository.create(ownerId, this.toRecord(data), transaction);
     await this.writeChildren(row.id, data, transaction);
 
-    return this.toReturn(await this.requireClass(row.id, blueprintId, transaction));
+    return this.toReturn(await this.requireClass(row.id, ownerId, transaction), ownerId);
   }
 
   async replace(
     classId: number,
-    blueprintId: number,
+    ownerId: number,
     data: ClassDTO,
     transaction?: Transaction
   ): Promise<ClassDataReturn> {
-    await this.requireClass(classId, blueprintId, transaction);
+    await this.requireClass(classId, ownerId, transaction);
     await this.classRepository.updateById(classId, this.toRecord(data), transaction);
     await this.resourceRepository.deleteByOwnerId(classId, transaction);
     await this.spellLinkRepository.deleteByOwnerId(classId, transaction);
     await this.writeChildren(classId, data, transaction);
 
-    return this.toReturn(await this.requireClass(classId, blueprintId, transaction));
+    return this.toReturn(await this.requireClass(classId, ownerId, transaction), ownerId);
   }
 
-  async delete(classId: number, blueprintId: number): Promise<void> {
-    await this.requireClass(classId, blueprintId);
-    await this.classRepository.deleteById(classId);
+  async delete(classId: number, ownerId: number, transaction?: Transaction): Promise<void> {
+    await this.requireClass(classId, ownerId, transaction);
+    await this.classRepository.deleteById(classId, transaction);
   }
 
   async getSpellLinks(classIds: number[]): Promise<ClassSpellLinkDTO[]> {
@@ -96,8 +106,8 @@ export class BlueprintClassService implements IBlueprintClassService {
     );
   }
 
-  private async requireClass(classId: number, blueprintId: number, transaction?: Transaction): Promise<BlueprintClassRow> {
-    const row = await this.classRepository.findOneById(classId, blueprintId, transaction);
+  private async requireClass(classId: number, ownerId: number, transaction?: Transaction): Promise<ContentClassRow> {
+    const row = await this.classRepository.findOneById(classId, ownerId, transaction);
     if (!row) {
       throw new DataNotFound('Class not found');
     }
@@ -116,16 +126,16 @@ export class BlueprintClassService implements IBlueprintClassService {
     };
   }
 
-  private toReturn(row: BlueprintClassRow): ClassDataReturn {
+  private toReturn(row: ContentClassRow, ownerId: number): ClassDataReturn {
     return {
       id: row.id,
-      campaignId: row.blueprint_id,
+      campaignId: ownerId,
       name: row.name,
       description: row.description,
       hitDie: row.hit_die,
       features: row.features,
       spellcastingProperties: row.spellcasting_properties,
-      savingThrows: row.saving_throws,
+      savingThrows: row.saving_throws ?? [],
       resources: (row.resources ?? []).map((resource) => ({
         id: resource.id,
         classId: resource.class_id,
@@ -134,9 +144,9 @@ export class BlueprintClassService implements IBlueprintClassService {
         maxPerLevel: resource.max_per_level,
         resourceRecovery: resource.resource_recovery,
         usage: resource.usage,
-        createdAt: resource.createdAt,
+        createdAt: createdAtOf(resource),
       })),
-      createdAt: row.createdAt,
+      createdAt: createdAtOf(row),
     };
   }
 }

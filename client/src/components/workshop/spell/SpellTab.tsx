@@ -7,13 +7,13 @@ import ModuleSection from '@/components/workshop/shared/ModuleSection';
 import SpellForm from '@/components/workshop/spell/SpellForm';
 
 interface Props {
-  blueprintId: number;
+  contentPath: string;
   guard: UnsavedGuard;
   onChanged: () => void;
 }
 
-export default function SpellTab({ blueprintId, guard, onChanged }: Props): React.JSX.Element {
-  const { tab, describe } = useSpellTab(blueprintId, guard, onChanged);
+export default function SpellTab({ contentPath, guard, onChanged }: Props): React.JSX.Element {
+  const { tab, describe } = useSpellTab(contentPath, guard, onChanged);
 
   return (
     <ModuleSection module="spell" tab={tab} guard={guard} describe={describe}>

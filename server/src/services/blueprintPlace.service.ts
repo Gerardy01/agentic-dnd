@@ -4,8 +4,8 @@ import { Transaction } from 'sequelize';
 import type { BlueprintArea, BlueprintAreaFaction, BlueprintFaction, BlueprintPoi } from '@/models';
 
 // repositories
-import { IBlueprintRowRepository } from '@/repositories/blueprintRow.repository';
-import { IBlueprintChildRepository } from '@/repositories/blueprintChild.repository';
+import { IContentRowRepository } from '@/repositories/contentRow.repository';
+import { IContentChildRepository } from '@/repositories/contentChild.repository';
 import { IBlueprintPoiRepository } from '@/repositories/blueprintPoi.repository';
 
 // interfaces
@@ -23,29 +23,29 @@ import {
 // utils
 import { LoreSourceTypeEnum } from '@/utils/enums';
 import { DataNotFound } from '@/utils/exceptions';
-import { SettledChart } from '@/utils/worldChart';
+import { SettledChart, toWorldChart } from '@/utils/worldChart';
 
 /** Where an area sits in the tree */
 export type AreaPlacement = { depth: number; path: string };
 
-/** The areas and places of a blueprint */
-export interface IBlueprintPlaceService {
+/** The areas and places of a blueprint, or of a campaign that has not started */
+export interface IContentPlaceService {
   /** Shallowest first, so a parent comes before its children */
-  getAreas(blueprintId: number): Promise<BlueprintAreaReturn[]>;
-  createArea(blueprintId: number, data: AreaDTO, placement: AreaPlacement, transaction?: Transaction): Promise<number>;
+  getAreas(ownerId: number): Promise<BlueprintAreaReturn[]>;
+  createArea(ownerId: number, data: AreaDTO, placement: AreaPlacement, transaction?: Transaction): Promise<number>;
   /** Run it in a transaction */
-  replaceArea(areaId: number, data: AreaDTO, placement: AreaPlacement, transaction?: Transaction): Promise<void>;
+  replaceArea(areaId: number, ownerId: number, data: AreaDTO, placement: AreaPlacement, transaction?: Transaction): Promise<void>;
   moveArea(areaId: number, placement: AreaPlacement, transaction?: Transaction): Promise<void>;
   /** Takes its sub-areas and places with it */
-  deleteArea(areaId: number): Promise<void>;
+  deleteArea(areaId: number, ownerId: number, transaction?: Transaction): Promise<void>;
   /** @throws DataNotFound */
-  getPoi(poiId: number, blueprintId: number): Promise<BlueprintPoiReturn>;
-  createPoi(data: PoiDTO, transaction?: Transaction): Promise<number>;
-  replacePoi(poiId: number, data: PoiDTO, transaction?: Transaction): Promise<void>;
+  getPoi(poiId: number, ownerId: number): Promise<BlueprintPoiReturn>;
+  createPoi(ownerId: number, data: PoiDTO, transaction?: Transaction): Promise<number>;
+  replacePoi(poiId: number, ownerId: number, data: PoiDTO, transaction?: Transaction): Promise<void>;
   savePoiMap(poiId: number, drawn: Required<Pick<UpdateBlueprintPoiRecord, 'map' | 'tile_display'>>, transaction?: Transaction): Promise<void>;
-  deletePoi(poiId: number): Promise<void>;
+  deletePoi(poiId: number, ownerId: number, transaction?: Transaction): Promise<void>;
   /** The positions of everything that is on the drawn world map */
-  getChart(blueprintId: number, widthKm: number): Promise<WorldChartReturn>;
+  getChart(ownerId: number, widthKm: number): Promise<WorldChartReturn>;
   savePositions(chart: SettledChart, transaction?: Transaction): Promise<void>;
 }
 
@@ -54,15 +54,15 @@ type BlueprintAreaRow = BlueprintArea & {
   factionLinks?: (BlueprintAreaFaction & { faction: BlueprintFaction })[];
 };
 
-export class BlueprintPlaceService implements IBlueprintPlaceService {
+export class BlueprintPlaceService implements IContentPlaceService {
   constructor(
-    private areaRepository: IBlueprintRowRepository<BlueprintArea, BlueprintAreaRecord>,
-    private areaFactionRepository: IBlueprintChildRepository<BlueprintAreaFaction, BlueprintAreaFactionRecord>,
+    private areaRepository: IContentRowRepository<BlueprintArea, BlueprintAreaRecord>,
+    private areaFactionRepository: IContentChildRepository<BlueprintAreaFaction, BlueprintAreaFactionRecord>,
     private poiRepository: IBlueprintPoiRepository
   ) {}
 
   async getAreas(blueprintId: number): Promise<BlueprintAreaReturn[]> {
-    const rows: BlueprintAreaRow[] = await this.areaRepository.findAllByBlueprintId(blueprintId);
+    const rows: BlueprintAreaRow[] = await this.areaRepository.findAllByOwnerId(blueprintId);
 
     return rows.map((row) => ({
       id: row.id,
@@ -97,6 +97,7 @@ export class BlueprintPlaceService implements IBlueprintPlaceService {
 
   async replaceArea(
     areaId: number,
+    _blueprintId: number,
     data: AreaDTO,
     placement: AreaPlacement,
     transaction?: Transaction
@@ -110,8 +111,8 @@ export class BlueprintPlaceService implements IBlueprintPlaceService {
     await this.areaRepository.updateById(areaId, placement, transaction);
   }
 
-  async deleteArea(areaId: number): Promise<void> {
-    await this.areaRepository.deleteById(areaId);
+  async deleteArea(areaId: number, _blueprintId: number, transaction?: Transaction): Promise<void> {
+    await this.areaRepository.deleteById(areaId, transaction);
   }
 
   async getPoi(poiId: number, blueprintId: number): Promise<BlueprintPoiReturn> {
@@ -123,13 +124,18 @@ export class BlueprintPlaceService implements IBlueprintPlaceService {
     return this.toPoiReturn(poi, blueprintId);
   }
 
-  async createPoi(data: PoiDTO, transaction?: Transaction): Promise<number> {
+  async createPoi(_blueprintId: number, data: PoiDTO, transaction?: Transaction): Promise<number> {
     const row = await this.poiRepository.create(this.toPoiRecord(data), transaction);
 
     return row.id;
   }
 
-  async replacePoi(poiId: number, data: PoiDTO, transaction?: Transaction): Promise<void> {
+  async replacePoi(
+    poiId: number,
+    _blueprintId: number,
+    data: PoiDTO,
+    transaction?: Transaction
+  ): Promise<void> {
     await this.poiRepository.updateById(poiId, this.toPoiRecord(data), transaction);
   }
 
@@ -141,38 +147,12 @@ export class BlueprintPlaceService implements IBlueprintPlaceService {
     await this.poiRepository.updateById(poiId, drawn, transaction);
   }
 
-  async deletePoi(poiId: number): Promise<void> {
-    await this.poiRepository.deleteById(poiId);
+  async deletePoi(poiId: number, _blueprintId: number, transaction?: Transaction): Promise<void> {
+    await this.poiRepository.deleteById(poiId, transaction);
   }
 
   async getChart(blueprintId: number, widthKm: number): Promise<WorldChartReturn> {
-    const areas: BlueprintAreaRow[] = await this.areaRepository.findAllByBlueprintId(blueprintId);
-
-    return {
-      widthKm,
-      areas: areas.flatMap((area) =>
-        area.world_x !== null && area.world_y !== null && area.world_radius !== null
-          ? [
-              {
-                id: area.id,
-                parentId: area.parent_area_id,
-                depth: area.depth,
-                name: area.name,
-                x: area.world_x,
-                y: area.world_y,
-                radius: area.world_radius,
-              },
-            ]
-          : []
-      ),
-      pois: areas.flatMap((area) =>
-        (area.pois ?? []).flatMap((poi) =>
-          poi.world_x !== null && poi.world_y !== null
-            ? [{ id: poi.id, areaId: area.id, name: poi.name, x: poi.world_x, y: poi.world_y }]
-            : []
-        )
-      ),
-    };
+    return toWorldChart(widthKm, await this.areaRepository.findAllByOwnerId(blueprintId));
   }
 
   async savePositions(chart: SettledChart, transaction?: Transaction): Promise<void> {

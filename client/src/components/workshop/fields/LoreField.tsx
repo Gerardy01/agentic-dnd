@@ -7,6 +7,9 @@ import useLoreField from '@/hooks/workshop/useLoreField';
 // components
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
+// constants
+import { PROSE_MAX_LENGTH } from '@/constants/workshopRules';
+
 /** Optional lore of an area or a place; left empty, none is saved */
 export default function LoreField(): React.JSX.Element {
   const { titleRules, contentRules } = useLoreField();
@@ -29,7 +32,7 @@ export default function LoreField(): React.JSX.Element {
         dependencies={[['lore', 'title']]}
         rules={contentRules}
       >
-        <Input.TextArea maxLength={2000} showCount autoSize={{ minRows: 3, maxRows: 12 }} />
+        <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 3, maxRows: 12 }} />
       </Form.Item>
     </div>
   );

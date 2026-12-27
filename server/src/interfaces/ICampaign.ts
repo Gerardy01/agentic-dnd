@@ -110,6 +110,8 @@ export type CampaignListReturn = {
   isActive: boolean;
   createdAt: Date;
   successParameter?: CampaignSuccessParameter;
+  /** Only on a single campaign: its content may still be changed */
+  isEditable?: boolean;
 };
 
 

@@ -22,11 +22,11 @@ interface UseMonsterTabReturn {
 }
 
 export default function useMonsterTab(
-  blueprintId: number,
+  contentPath: string,
   guard: UnsavedGuard,
   onChanged: () => void
 ): UseMonsterTabReturn {
-  const tab = useModuleTab(blueprintId, 'monster', adapter, guard, onChanged);
+  const tab = useModuleTab(contentPath, 'monster', adapter, guard, onChanged);
   const { labelOf } = useOptions();
   const { t } = useTranslation();
 

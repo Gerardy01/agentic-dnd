@@ -12,9 +12,10 @@ import type { WorkshopPoi } from '@/models/workshopInterfaces';
 interface Props {
   poi: WorkshopPoi;
   areaName: string | undefined;
+  hasType: boolean;
 }
 
-export default function PoiDetails({ poi, areaName }: Props): React.JSX.Element {
+export default function PoiDetails({ poi, areaName, hasType }: Props): React.JSX.Element {
   const { labelOf } = useOptions();
   const { t } = useTranslation();
 
@@ -22,7 +23,7 @@ export default function PoiDetails({ poi, areaName }: Props): React.JSX.Element 
     <>
       <DetailList
         items={[
-          { label: t('workshop.fields.type'), value: poi.type && labelOf(poi.type) },
+          ...(hasType ? [{ label: t('workshop.fields.type'), value: poi.type && labelOf(poi.type) }] : []),
           { label: t('workshop.fields.area'), value: areaName },
           { label: t('workshop.fields.description'), value: poi.description },
           { label: t('workshop.fields.descriptiveOverview'), value: poi.descriptiveOverview },

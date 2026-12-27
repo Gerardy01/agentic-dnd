@@ -44,7 +44,7 @@ export default function AreaForm({ parentChoices, factions }: Props): React.JSX.
           <Select mode="multiple" options={factions.map((faction) => ({ value: faction.id, label: faction.name }))} />
         </Form.Item>
       </div>
-      <TextFields locationMax={800} />
+      <TextFields />
       <LoreField />
     </>
   );

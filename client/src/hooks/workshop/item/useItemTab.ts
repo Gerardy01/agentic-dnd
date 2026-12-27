@@ -20,8 +20,8 @@ interface UseItemTabReturn {
   describe: (row: ItemDataReturn) => ModuleCard;
 }
 
-export default function useItemTab(blueprintId: number, guard: UnsavedGuard, onChanged: () => void): UseItemTabReturn {
-  const tab = useModuleTab(blueprintId, 'item', adapter, guard, onChanged);
+export default function useItemTab(contentPath: string, guard: UnsavedGuard, onChanged: () => void): UseItemTabReturn {
+  const tab = useModuleTab(contentPath, 'item', adapter, guard, onChanged);
   const { labelOf } = useOptions();
 
   const describe = (row: ItemDataReturn): ModuleCard => ({

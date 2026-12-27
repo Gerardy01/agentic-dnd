@@ -9,7 +9,7 @@ import { ILoreRepository } from '@/repositories/lore.repository';
 import { IPOINPCRepository } from '@/repositories/poiNpc.repository';
 import { IAIProvider } from '@/provider/aiProvider';
 import { loadPrompt } from '@/utils/promptLoader';
-import { AreaPosition, Point2D, SettledChart, settleArea, settleChart, settlePoi } from '@/utils/worldChart';
+import { AreaPosition, Point2D, SettledChart, settleArea, settleChart, settlePoi, toWorldChart } from '@/utils/worldChart';
 import { sanitizeTileSvg } from '@/utils/svgSanitizer';
 import { DEFAULT_TILE_COLORS, FALLBACK_TILE_KINDS } from '@/constants/poiTiles';
 import { MapDrawStepEnum, PoiFloorPatternEnum, PoiTileKindEnum, PoiWallPatternEnum } from '@/utils/enums';
@@ -1638,31 +1638,7 @@ export class WorldService implements IWorldService {
 
     const areas = await this.areaRepository.findAllByMapIdWithPois(map.id);
 
-    return {
-      widthKm: map.width_km,
-      areas: areas.flatMap((area) =>
-        area.world_x !== null && area.world_y !== null && area.world_radius !== null
-          ? [
-              {
-                id: area.id,
-                parentId: area.parent_area_id,
-                depth: area.depth,
-                name: area.name,
-                x: area.world_x,
-                y: area.world_y,
-                radius: area.world_radius,
-              },
-            ]
-          : []
-      ),
-      pois: areas.flatMap((area) =>
-        (area.pois ?? []).flatMap((poi) =>
-          poi.world_x !== null && poi.world_y !== null
-            ? [{ id: poi.id, areaId: area.id, name: poi.name, x: poi.world_x, y: poi.world_y }]
-            : []
-        )
-      ),
-    };
+    return toWorldChart(map.width_km, areas);
   }
 
   async drawPOIMap(input: DrawPOIMapInput): Promise<{ map: string; tileDisplay: PoiTileDisplay }> {

@@ -11,6 +11,7 @@ import TilePickerField from '@/components/workshop/fields/TilePickerField';
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 // constants
+import { PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 import { ALIGNMENTS } from '@/constants/dndRules';
 
 // interfaces
@@ -22,12 +23,7 @@ interface Props {
   pois: WorkshopPoi[];
 }
 
-const TEXT_FIELDS = [
-  { name: 'appearance', max: 500 },
-  { name: 'personality', max: 500 },
-  { name: 'backstory', max: 500 },
-  { name: 'mannerism', max: 600 },
-] as const;
+const TEXT_FIELDS = ['appearance', 'personality', 'backstory', 'mannerism'] as const;
 
 export default function NpcForm({ races, pois }: Props): React.JSX.Element {
   const { canFight, mappedPoi, isUnmapped, handlePoiChange, handleFightToggle } = useNpcForm(pois);
@@ -51,9 +47,9 @@ export default function NpcForm({ races, pois }: Props): React.JSX.Element {
           />
         </Form.Item>
       </div>
-      {TEXT_FIELDS.map(({ name, max }) => (
+      {TEXT_FIELDS.map((name) => (
         <Form.Item key={name} name={name} label={t(`workshop.fields.${name}`)}>
-          <Input.TextArea maxLength={max} showCount autoSize={{ minRows: 2, maxRows: 8 }} />
+          <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 2, maxRows: 8 }} />
         </Form.Item>
       ))}
 

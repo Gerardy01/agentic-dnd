@@ -7,13 +7,13 @@ import ModuleSection from '@/components/workshop/shared/ModuleSection';
 import MonsterForm from '@/components/workshop/monster/MonsterForm';
 
 interface Props {
-  blueprintId: number;
+  contentPath: string;
   guard: UnsavedGuard;
   onChanged: () => void;
 }
 
-export default function MonsterTab({ blueprintId, guard, onChanged }: Props): React.JSX.Element {
-  const { tab, describe } = useMonsterTab(blueprintId, guard, onChanged);
+export default function MonsterTab({ contentPath, guard, onChanged }: Props): React.JSX.Element {
+  const { tab, describe } = useMonsterTab(contentPath, guard, onChanged);
 
   return (
     <ModuleSection module="monster" tab={tab} guard={guard} describe={describe}>

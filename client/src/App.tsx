@@ -44,6 +44,8 @@ const router = createBrowserRouter(
             <Route path="/campaigns" element={<Campaigns />} />
             <Route path="/campaigns/new" element={<CreateCampaign />} />
             <Route path="/campaigns/:id" element={<CampaignDetail />} />
+            <Route path="/campaigns/:id/class/new" element={<BlueprintClassForm isCampaign />} />
+            <Route path="/campaigns/:id/class/:classId" element={<BlueprintClassForm isCampaign />} />
             <Route path="/campaigns/:id/character/new" element={<CreateCharacter />} />
             <Route path="/workshop" element={<Workshop />} />
             <Route path="/workshop/new" element={<CreateBlueprint />} />

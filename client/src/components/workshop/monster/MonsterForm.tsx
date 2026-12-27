@@ -11,7 +11,7 @@ import { formStyles } from '@/components/workshop/shared/formStyles';
 
 // constants
 import { ALIGNMENTS } from '@/constants/dndRules';
-import { CREATURE_SIZES, SPEED_KINDS } from '@/constants/workshopRules';
+import { CREATURE_SIZES, SPEED_KINDS, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 
 export default function MonsterForm(): React.JSX.Element {
   const { toOptions, labelOf } = useOptions();
@@ -29,7 +29,7 @@ export default function MonsterForm(): React.JSX.Element {
           label={t(`workshop.fields.${name}`)}
           rules={name === 'description' ? [{ required: true, whitespace: true }] : []}
         >
-          <Input.TextArea maxLength={name === 'description' ? 1000 : 500} showCount autoSize={{ minRows: 2, maxRows: 8 }} />
+          <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 2, maxRows: 8 }} />
         </Form.Item>
       ))}
 

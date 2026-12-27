@@ -28,7 +28,7 @@ interface UseTilemapDrawReturn {
 }
 
 /** Draws place maps and follows their progress. Kept by the tab, so it survives moving around the tree. */
-export default function useTilemapDraw(blueprintId: number, onDrawn: () => void): UseTilemapDrawReturn {
+export default function useTilemapDraw(contentPath: string, onDrawn: () => void): UseTilemapDrawReturn {
   const [draws, setDraws] = useState<Record<number, TilemapProgress>>({});
   const sourcesRef = useRef<Map<number, EventSource>>(new Map());
   const { errorNotification, successNotification, infoNotification } = useNotification();
@@ -91,7 +91,7 @@ export default function useTilemapDraw(blueprintId: number, onDrawn: () => void)
 
   const startDraw = async (poiId: number, layoutPrompt: string): Promise<void> => {
     setDraws((current) => ({ ...current, [poiId]: { step: 'layout', percent: 0 } }));
-    const [error, data] = await workshopApi.drawPoiMap(blueprintId, poiId, layoutPrompt.trim() || undefined);
+    const [error, data] = await workshopApi.drawPoiMap(contentPath, poiId, layoutPrompt.trim() || undefined);
     if (error) {
       finish(poiId);
       errorNotification(errorMessageOf(error, t('global.serverError')));

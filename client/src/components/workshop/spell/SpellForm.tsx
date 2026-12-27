@@ -11,7 +11,7 @@ import DiceField from '@/components/workshop/fields/DiceField';
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 // constants
-import { ABILITIES, CASTING_TIMES, SPELL_LEVELS, SPELL_SCHOOLS, SPELL_TARGETS } from '@/constants/workshopRules';
+import { ABILITIES, CASTING_TIMES, SPELL_LEVELS, SPELL_SCHOOLS, SPELL_TARGETS, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 
 export default function SpellForm(): React.JSX.Element {
   const {
@@ -37,7 +37,7 @@ export default function SpellForm(): React.JSX.Element {
         label={t('workshop.fields.description')}
         rules={[{ required: true, whitespace: true }]}
       >
-        <Input.TextArea maxLength={500} showCount autoSize={{ minRows: 3, maxRows: 8 }} />
+        <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 3, maxRows: 8 }} />
       </Form.Item>
 
       <div style={formStyles.grid}>

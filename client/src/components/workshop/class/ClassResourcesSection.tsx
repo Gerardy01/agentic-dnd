@@ -11,7 +11,7 @@ import LevelProgressionField from '@/components/workshop/fields/LevelProgression
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 // constants
-import { RECOVERY_TYPES } from '@/constants/workshopRules';
+import { RECOVERY_TYPES, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 
 // utils
 import { newResource } from '@/utils/workshopMappers';
@@ -35,7 +35,7 @@ export default function ClassResourcesSection(): React.JSX.Element {
                 <Input maxLength={100} />
               </Form.Item>
               <Form.Item name={[field.name, 'description']} label={t('workshop.fields.description')}>
-                <Input.TextArea maxLength={500} autoSize={{ minRows: 2, maxRows: 8 }} />
+                <Input.TextArea maxLength={PROSE_MAX_LENGTH} autoSize={{ minRows: 2, maxRows: 8 }} />
               </Form.Item>
               <Form.Item name={[field.name, 'maxPerLevel']} label={t('workshop.fields.maxPerLevel')}>
                 <LevelProgressionField />

@@ -47,6 +47,9 @@ export const MAX_CHALLENGE_RATING = 30;
 
 export const MAX_ARMOR_CLASS = 30;
 
+/** Descriptions and other prose. At least what the AI may write, so generated content can be saved again. */
+export const MAX_PROSE_LENGTH = 5000;
+
 export const MAX_LAYOUT_PROMPT_LENGTH = 1000;
 
 /** Column limits: items.cost is DECIMAL(10,2), items.weight DECIMAL(6,2) */

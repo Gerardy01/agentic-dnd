@@ -4,11 +4,12 @@ import { Transaction } from 'sequelize';
 import sequelize from '@/config/database';
 
 // orchestration
-import type { BlueprintEntryServices, IBlueprintOrchestration } from '@/orchestration/workshop/blueprintOrchestration';
+import type { ContentEntryServices } from '@/orchestration/content/contentOrchestration';
+import type { IBlueprintOrchestration } from '@/orchestration/workshop/blueprintOrchestration';
 
 // services
-import { IBlueprintPlaceService } from '@/services/blueprintPlace.service';
-import { IBlueprintClassService } from '@/services/blueprintClass.service';
+import { IContentPlaceService } from '@/services/blueprintPlace.service';
+import { IContentClassService } from '@/services/contentClass.service';
 import { ICampaignService } from '@/services/campaignService';
 import { IWorldService } from '@/services/worldService';
 import { IFactionService } from '@/services/factionService';
@@ -63,9 +64,9 @@ const mapIds = (from: { id: number }[], to: { id: number }[]): IdMap =>
 export class BlueprintCopyOrchestration implements IBlueprintCopyOrchestration {
   constructor(
     private blueprintOrchestration: IBlueprintOrchestration,
-    private placeService: IBlueprintPlaceService,
-    private blueprintClassService: IBlueprintClassService,
-    private entries: BlueprintEntryServices,
+    private placeService: IContentPlaceService,
+    private blueprintClassService: IContentClassService,
+    private entries: ContentEntryServices,
     private campaignService: ICampaignService,
     private worldService: IWorldService,
     private factionService: IFactionService,

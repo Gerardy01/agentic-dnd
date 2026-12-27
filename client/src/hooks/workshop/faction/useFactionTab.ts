@@ -23,11 +23,11 @@ interface UseFactionTabReturn {
 }
 
 export default function useFactionTab(
-  blueprintId: number,
+  contentPath: string,
   guard: UnsavedGuard,
   onChanged: () => void
 ): UseFactionTabReturn {
-  const tab = useModuleTab(blueprintId, 'faction', adapter, guard, onChanged);
+  const tab = useModuleTab(contentPath, 'faction', adapter, guard, onChanged);
   const { labelOf } = useOptions();
   const { t } = useTranslation();
 

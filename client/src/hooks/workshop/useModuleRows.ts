@@ -27,7 +27,7 @@ export interface UseModuleRowsReturn<K extends ModuleKey> {
 }
 
 export default function useModuleRows<K extends ModuleKey>(
-  blueprintId: number,
+  contentPath: string,
   module: K,
   onChanged?: () => void
 ): UseModuleRowsReturn<K> {
@@ -40,7 +40,7 @@ export default function useModuleRows<K extends ModuleKey>(
 
   const fetchRows = useCallback(async (): Promise<void> => {
     try {
-      const [error, data] = await workshopApi.getRows(blueprintId, module);
+      const [error, data] = await workshopApi.getRows(contentPath, module);
       if (error) {
         errorNotification(errorMessageOf(error, t('global.serverError')));
         return;
@@ -51,7 +51,7 @@ export default function useModuleRows<K extends ModuleKey>(
     }
     // errorNotification is recreated on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blueprintId, module, t]);
+  }, [contentPath, module, t]);
 
   useEffect(() => {
     fetchRows();
@@ -65,8 +65,8 @@ export default function useModuleRows<K extends ModuleKey>(
   const saveRow = async (rowId: number | null, body: ModuleBodies[K]): Promise<ErrorResponse | null> => {
     const [error] =
       rowId === null
-        ? await workshopApi.createRow(blueprintId, module, body)
-        : await workshopApi.updateRow(blueprintId, module, rowId, body);
+        ? await workshopApi.createRow(contentPath, module, body)
+        : await workshopApi.updateRow(contentPath, module, rowId, body);
     if (error) return error;
 
     successNotification(t('workshop.saved'));
@@ -77,7 +77,7 @@ export default function useModuleRows<K extends ModuleKey>(
   const duplicateRow = async (body: ModuleBodies[K]): Promise<void> => {
     const suffix = t('workshop.copySuffix');
     const name = `${body.name.slice(0, NAME_MAX_LENGTH - suffix.length)}${suffix}`;
-    const [error] = await workshopApi.createRow(blueprintId, module, { ...body, name });
+    const [error] = await workshopApi.createRow(contentPath, module, { ...body, name });
     if (error) {
       errorNotification(errorMessageOf(error, t('global.serverError')));
       return;
@@ -87,7 +87,7 @@ export default function useModuleRows<K extends ModuleKey>(
 
   const deleteRow = (rowId: number, name: string): void => {
     confirmationModal(t('workshop.delete.title', { name }), t('workshop.delete.content'), async () => {
-      const [error] = await workshopApi.deleteRow(blueprintId, module, rowId);
+      const [error] = await workshopApi.deleteRow(contentPath, module, rowId);
       if (error) {
         errorNotification(errorMessageOf(error, t('global.serverError')));
         return;

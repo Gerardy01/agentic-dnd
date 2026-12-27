@@ -11,7 +11,7 @@ import DiceField from '@/components/workshop/fields/DiceField';
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 // constants
-import { ABILITIES, ACTION_COSTS, ACTION_KINDS, SAVE_SUCCESS_PERCENTS } from '@/constants/workshopRules';
+import { ABILITIES, ACTION_COSTS, ACTION_KINDS, SAVE_SUCCESS_PERCENTS, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 
 interface Props {
   listName: string[];
@@ -66,7 +66,7 @@ export default function ActionRow({ listName, index, onRemove }: Props): React.J
         label={t('workshop.fields.description')}
         rules={[{ required: true, whitespace: true }]}
       >
-        <Input.TextArea maxLength={1000} autoSize={{ minRows: 2, maxRows: 8 }} />
+        <Input.TextArea maxLength={PROSE_MAX_LENGTH} autoSize={{ minRows: 2, maxRows: 8 }} />
       </Form.Item>
 
       {(isAttack || isSave) && (

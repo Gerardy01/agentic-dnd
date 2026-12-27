@@ -23,13 +23,23 @@ import { EditorTabEnum } from '@/constants/workshopRules';
 import { palette } from '@/constants/theme';
 
 export default function BlueprintEditor(): React.JSX.Element {
-  const { blueprintId, blueprint, activeTab, guard, reload, handleTabChange, handleCreateCampaign, handleBack } =
-    useBlueprintEditor();
+  const {
+    blueprintId,
+    contentPath,
+    classFormPath,
+    blueprint,
+    activeTab,
+    guard,
+    reload,
+    handleTabChange,
+    handleCreateCampaign,
+    handleBack,
+  } = useBlueprintEditor();
   const { t } = useTranslation();
 
   if (!blueprint || blueprint.id !== blueprintId) return <BlueprintPageSkeleton />;
 
-  const moduleProps = { blueprintId, guard, onChanged: reload };
+  const moduleProps = { contentPath, guard, onChanged: reload };
 
   // Spells come before Classes because classes pick from them
   const tabs = [
@@ -38,7 +48,7 @@ export default function BlueprintEditor(): React.JSX.Element {
     { key: EditorTabEnum.FACTIONS, children: <FactionTab {...moduleProps} /> },
     { key: EditorTabEnum.RACES, children: <RaceTab {...moduleProps} /> },
     { key: EditorTabEnum.SPELLS, children: <SpellTab {...moduleProps} /> },
-    { key: EditorTabEnum.CLASSES, children: <ClassTab blueprintId={blueprintId} onChanged={reload} /> },
+    { key: EditorTabEnum.CLASSES, children: <ClassTab contentPath={contentPath} classFormPath={classFormPath} onChanged={reload} /> },
     { key: EditorTabEnum.ITEMS, children: <ItemTab {...moduleProps} /> },
     { key: EditorTabEnum.NPCS, children: <NpcTab {...moduleProps} /> },
     { key: EditorTabEnum.MONSTERS, children: <MonsterTab {...moduleProps} /> },

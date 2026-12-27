@@ -38,6 +38,8 @@ export type CampaignListReturn = {
   isActive: boolean;
   createdAt: string;
   successParameter?: CampaignSuccessParameter;
+  /** Only on a single campaign: its adventure has not started, so its content may be changed */
+  isEditable?: boolean;
 };
 
 export type Campaign = {

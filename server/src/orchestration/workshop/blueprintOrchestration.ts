@@ -1,19 +1,14 @@
-import sequelize from '@/config/database';
+// orchestration
+import type { ContentEntryServices } from '@/orchestration/content/contentOrchestration';
 
 // services
 import { IBlueprintService } from '@/services/blueprint.service';
-import { IBlueprintPlaceService } from '@/services/blueprintPlace.service';
-import { IBlueprintClassService } from '@/services/blueprintClass.service';
-import { IBlueprintEntryService } from '@/services/blueprintEntry.service';
+import { IContentPlaceService } from '@/services/blueprintPlace.service';
+import { IContentClassService } from '@/services/contentClass.service';
 import { IClassService } from '@/services/classService';
 
 // interfaces
 import { ClassDataReturn } from '@/interfaces/IClass';
-import { FactionDataReturn } from '@/interfaces/IFaction';
-import { ItemDataReturn } from '@/interfaces/IItem';
-import { NpcWithDetailsReturn } from '@/interfaces/INpc';
-import { RaceDataReturn } from '@/interfaces/IRace';
-import { SpellDataReturn } from '@/interfaces/ISpell';
 import { WorldChartReturn } from '@/interfaces/IWorld';
 import {
   BlueprintAreaReturn,
@@ -21,24 +16,10 @@ import {
   BlueprintDataReturn,
   BlueprintDetail,
   BlueprintDTO,
-  BlueprintFactionRecord,
-  BlueprintItemRecord,
-  BlueprintMonsterRecord,
-  BlueprintMonsterReturn,
-  BlueprintNpcData,
-  BlueprintNpcRecord,
-  BlueprintRaceRecord,
-  BlueprintSpellRecord,
   BlueprintSummary,
   BlueprintWorldReturn,
-  FactionDTO,
-  ItemDTO,
-  MonsterDTO,
-  RaceDTO,
   Readiness,
   ReadinessIssue,
-  SpellDTO,
-  WorldDTO,
 } from '@/interfaces/IWorkshop';
 
 // utils
@@ -50,20 +31,9 @@ export interface IBlueprintOrchestration {
   get(blueprintId: number, accountId: string): Promise<BlueprintDetail>;
   update(blueprintId: number, accountId: string, data: BlueprintDTO): Promise<BlueprintDetail>;
   remove(blueprintId: number, accountId: string): Promise<void>;
-  saveWorld(blueprintId: number, accountId: string, data: WorldDTO): Promise<BlueprintWorldReturn>;
   /** The drawn world map of a blueprint already known to be the caller's */
   getChartOf(blueprintId: number): Promise<WorldChartReturn | null>;
 }
-
-/** The services of the lists a blueprint holds */
-export type BlueprintEntryServices = {
-  factions: IBlueprintEntryService<FactionDTO, BlueprintFactionRecord, FactionDataReturn>;
-  races: IBlueprintEntryService<RaceDTO, BlueprintRaceRecord, RaceDataReturn>;
-  spells: IBlueprintEntryService<SpellDTO, BlueprintSpellRecord, SpellDataReturn>;
-  items: IBlueprintEntryService<ItemDTO, BlueprintItemRecord, ItemDataReturn>;
-  monsters: IBlueprintEntryService<MonsterDTO, BlueprintMonsterRecord, BlueprintMonsterReturn>;
-  npcs: IBlueprintEntryService<BlueprintNpcData, BlueprintNpcRecord, NpcWithDetailsReturn>;
-};
 
 /** What the counts and the readiness of a blueprint are read from */
 type BlueprintContent = {
@@ -79,9 +49,9 @@ type BlueprintContent = {
 export class BlueprintOrchestration implements IBlueprintOrchestration {
   constructor(
     private blueprintService: IBlueprintService,
-    private placeService: IBlueprintPlaceService,
-    private classService: IBlueprintClassService,
-    private entries: BlueprintEntryServices,
+    private placeService: IContentPlaceService,
+    private classService: IContentClassService,
+    private entries: ContentEntryServices,
     private campaignClassService: IClassService
   ) {}
 
@@ -118,13 +88,6 @@ export class BlueprintOrchestration implements IBlueprintOrchestration {
 
   async remove(blueprintId: number, accountId: string): Promise<void> {
     await this.blueprintService.delete(blueprintId, accountId);
-  }
-
-  async saveWorld(blueprintId: number, accountId: string, data: WorldDTO): Promise<BlueprintWorldReturn> {
-    await this.blueprintService.get(blueprintId, accountId);
-    await sequelize.transaction((transaction) => this.blueprintService.saveWorld(blueprintId, data, transaction));
-
-    return (await this.blueprintService.getWorld(blueprintId)) as BlueprintWorldReturn;
   }
 
   async getChartOf(blueprintId: number): Promise<WorldChartReturn | null> {

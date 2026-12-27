@@ -7,13 +7,13 @@ import ModuleSection from '@/components/workshop/shared/ModuleSection';
 import RaceForm from '@/components/workshop/race/RaceForm';
 
 interface Props {
-  blueprintId: number;
+  contentPath: string;
   guard: UnsavedGuard;
   onChanged: () => void;
 }
 
-export default function RaceTab({ blueprintId, guard, onChanged }: Props): React.JSX.Element {
-  const { tab, describe } = useRaceTab(blueprintId, guard, onChanged);
+export default function RaceTab({ contentPath, guard, onChanged }: Props): React.JSX.Element {
+  const { tab, describe } = useRaceTab(contentPath, guard, onChanged);
 
   return (
     <ModuleSection module="race" tab={tab} guard={guard} describe={describe}>

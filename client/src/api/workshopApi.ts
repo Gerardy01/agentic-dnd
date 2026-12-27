@@ -21,6 +21,10 @@ export type ApiResult<T> = Promise<[undefined, T] | [ErrorResponse]>;
 
 const BASE = '/workshop/blueprint';
 
+/** Where the content of a blueprint or of a campaign is read and saved; the editor works the same on both */
+export const blueprintContentPath = (blueprintId: number): string => `${BASE}/${blueprintId}`;
+export const campaignContentPath = (campaignId: number): string => `/campaign/${campaignId}/content`;
+
 async function unwrap<T>(request: Promise<AxiosResponse<FetchResponse<T>>>): ApiResult<T> {
   const [error, res] = await catchFetchError(request);
   if (error) return [error];
@@ -48,63 +52,67 @@ export class WorkshopApi {
     return unwrap(axiosPrivate.delete(`${BASE}/${blueprintId}`));
   }
 
-  saveWorld(blueprintId: number, body: World): ApiResult<World> {
-    return unwrap(axiosPrivate.put(`${BASE}/${blueprintId}/world`, body));
+  getWorld(contentPath: string): ApiResult<World | null> {
+    return unwrap(axiosPrivate.get(`${contentPath}/world`));
   }
 
-  getAreas(blueprintId: number): ApiResult<WorkshopArea[]> {
-    return unwrap(axiosPrivate.get(`${BASE}/${blueprintId}/area`));
+  saveWorld(contentPath: string, body: World): ApiResult<World> {
+    return unwrap(axiosPrivate.put(`${contentPath}/world`, body));
   }
 
-  saveArea(blueprintId: number, areaId: number | null, body: AreaBody): ApiResult<{ id: number }> {
-    const url = `${BASE}/${blueprintId}/area`;
+  getAreas(contentPath: string): ApiResult<WorkshopArea[]> {
+    return unwrap(axiosPrivate.get(`${contentPath}/area`));
+  }
+
+  saveArea(contentPath: string, areaId: number | null, body: AreaBody): ApiResult<{ id: number }> {
+    const url = `${contentPath}/area`;
     return unwrap(areaId === null ? axiosPrivate.post(url, body) : axiosPrivate.put(`${url}/${areaId}`, body));
   }
 
-  deleteArea(blueprintId: number, areaId: number): ApiResult<{ deletedAreas: number; deletedPois: number }> {
-    return unwrap(axiosPrivate.delete(`${BASE}/${blueprintId}/area/${areaId}`));
+  deleteArea(contentPath: string, areaId: number): ApiResult<{ deletedAreas: number; deletedPois: number }> {
+    return unwrap(axiosPrivate.delete(`${contentPath}/area/${areaId}`));
   }
 
-  savePoi(blueprintId: number, poiId: number | null, body: PoiBody): ApiResult<{ id: number }> {
-    const url = `${BASE}/${blueprintId}/poi`;
+  savePoi(contentPath: string, poiId: number | null, body: PoiBody): ApiResult<{ id: number }> {
+    const url = `${contentPath}/poi`;
     return unwrap(poiId === null ? axiosPrivate.post(url, body) : axiosPrivate.put(`${url}/${poiId}`, body));
   }
 
-  deletePoi(blueprintId: number, poiId: number): ApiResult<void> {
-    return unwrap(axiosPrivate.delete(`${BASE}/${blueprintId}/poi/${poiId}`));
+  deletePoi(contentPath: string, poiId: number): ApiResult<void> {
+    return unwrap(axiosPrivate.delete(`${contentPath}/poi/${poiId}`));
   }
 
-  drawPoiMap(blueprintId: number, poiId: number, layoutPrompt?: string): ApiResult<{ processId: string }> {
-    return unwrap(axiosPrivate.post(`${BASE}/${blueprintId}/poi/${poiId}/map`, { layoutPrompt }));
+  drawPoiMap(contentPath: string, poiId: number, layoutPrompt?: string): ApiResult<{ processId: string }> {
+    return unwrap(axiosPrivate.post(`${contentPath}/poi/${poiId}/map`, { layoutPrompt }));
   }
 
-  getChart(blueprintId: number): ApiResult<WorldChart | null> {
-    return unwrap(axiosPrivate.get(`${BASE}/${blueprintId}/chart`));
+  getChart(contentPath: string): ApiResult<WorldChart | null> {
+    return unwrap(axiosPrivate.get(`${contentPath}/chart`));
   }
 
-  drawChart(blueprintId: number): ApiResult<WorldChart> {
-    return unwrap(axiosPrivate.post(`${BASE}/${blueprintId}/chart`));
+  drawChart(contentPath: string): ApiResult<WorldChart> {
+    return unwrap(axiosPrivate.post(`${contentPath}/chart`));
   }
 
-  getRows<K extends ModuleKey>(blueprintId: number, module: K): ApiResult<ModuleRows[K][]> {
-    return unwrap(axiosPrivate.get(`${BASE}/${blueprintId}/${module}`));
+  getRows<K extends ModuleKey>(contentPath: string, module: K): ApiResult<ModuleRows[K][]> {
+    return unwrap(axiosPrivate.get(`${contentPath}/${module}`));
   }
 
-  createRow<K extends ModuleKey>(blueprintId: number, module: K, body: ModuleBodies[K]): ApiResult<ModuleRows[K]> {
-    return unwrap(axiosPrivate.post(`${BASE}/${blueprintId}/${module}`, body));
+  createRow<K extends ModuleKey>(contentPath: string, module: K, body: ModuleBodies[K]): ApiResult<ModuleRows[K]> {
+    return unwrap(axiosPrivate.post(`${contentPath}/${module}`, body));
   }
 
   updateRow<K extends ModuleKey>(
-    blueprintId: number,
+    contentPath: string,
     module: K,
     rowId: number,
     body: ModuleBodies[K]
   ): ApiResult<ModuleRows[K]> {
-    return unwrap(axiosPrivate.put(`${BASE}/${blueprintId}/${module}/${rowId}`, body));
+    return unwrap(axiosPrivate.put(`${contentPath}/${module}/${rowId}`, body));
   }
 
-  deleteRow(blueprintId: number, module: ModuleKey, rowId: number): ApiResult<void> {
-    return unwrap(axiosPrivate.delete(`${BASE}/${blueprintId}/${module}/${rowId}`));
+  deleteRow(contentPath: string, module: ModuleKey, rowId: number): ApiResult<void> {
+    return unwrap(axiosPrivate.delete(`${contentPath}/${module}/${rowId}`));
   }
 
   createCampaignFromBlueprint(blueprintId: number, name: string): ApiResult<CampaignDataReturn> {

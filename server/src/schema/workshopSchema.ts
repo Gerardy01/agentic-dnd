@@ -14,6 +14,7 @@ import {
   MAX_ITEM_COST,
   MAX_ITEM_WEIGHT,
   MAX_LAYOUT_PROMPT_LENGTH,
+  MAX_PROSE_LENGTH,
   MIN_STARTING_SPELLS_KNOWN,
   POI_TYPES,
   PREPARED_LEVEL_BONUSES,
@@ -103,13 +104,13 @@ export const BlueprintSchema = z.object({
 
 export const WorldSchema = z.object({
   name: requiredText(255),
-  description: requiredText(1000),
+  description: requiredText(MAX_PROSE_LENGTH),
   currencyName: requiredText(50),
-  descriptiveOverview: optionalText(1500),
+  descriptiveOverview: optionalText(MAX_PROSE_LENGTH),
 });
 
 const lore = z
-  .object({ title: requiredText(150), content: requiredText(2000) })
+  .object({ title: requiredText(150), content: requiredText(MAX_PROSE_LENGTH) })
   .nullish()
   .transform((value) => value ?? null);
 
@@ -117,9 +118,9 @@ export const AreaSchema = z.object({
   parentAreaId: id.nullish().transform((value) => value ?? null),
   levelType: requiredText(50),
   name: requiredText(255),
-  description: requiredText(1000),
-  descriptiveOverview: optionalText(1500),
-  descriptiveLocation: optionalText(800),
+  description: requiredText(MAX_PROSE_LENGTH),
+  descriptiveOverview: optionalText(MAX_PROSE_LENGTH),
+  descriptiveLocation: optionalText(MAX_PROSE_LENGTH),
   factionIds: uniqueIds,
   lore,
 });
@@ -128,11 +129,14 @@ export const PoiSchema = z.object({
   areaId: id,
   name: requiredText(255),
   type: z.enum(POI_TYPES),
-  description: requiredText(1000),
-  descriptiveOverview: optionalText(1500),
-  descriptiveLocation: optionalText(500),
+  description: requiredText(MAX_PROSE_LENGTH),
+  descriptiveOverview: optionalText(MAX_PROSE_LENGTH),
+  descriptiveLocation: optionalText(MAX_PROSE_LENGTH),
   lore,
 });
+
+/** A campaign does not record what kind of place it is */
+export const CampaignPoiSchema = PoiSchema.extend({ type: PoiSchema.shape.type.default('other') });
 
 export const DrawMapSchema = z.object({ layoutPrompt: optionalText(MAX_LAYOUT_PROMPT_LENGTH) }).default({});
 
@@ -142,18 +146,18 @@ export const DrawMapSchema = z.object({ layoutPrompt: optionalText(MAX_LAYOUT_PR
 
 export const FactionSchema = z.object({
   name: requiredText(100),
-  description: requiredText(1000),
+  description: requiredText(MAX_PROSE_LENGTH),
   reputation: z.nativeEnum(FactionReputationEnum),
   influence: z.number().int().min(0).max(100),
 });
 
 export const RaceSchema = z.object({
   name: requiredText(100),
-  description: requiredText(1500),
+  description: requiredText(MAX_PROSE_LENGTH),
   speed: z.number().int().positive().max(1000),
   languages: z.array(requiredText(50)).default([]),
   traits: z
-    .array(z.object({ name: requiredText(100), description: requiredText(1250), type: z.enum(['passive', 'active']) }))
+    .array(z.object({ name: requiredText(100), description: requiredText(MAX_PROSE_LENGTH), type: z.enum(['passive', 'active']) }))
     .default([]),
 });
 
@@ -165,8 +169,8 @@ const statBonuses = z
 export const ItemSchema = z
   .object({
     name: requiredText(100),
-    description: requiredText(500),
-    appearance: optionalText(500),
+    description: requiredText(MAX_PROSE_LENGTH),
+    appearance: optionalText(MAX_PROSE_LENGTH),
     type: z.enum(ITEM_TYPES),
     category: requiredText(50),
     rarity: z.enum(ITEM_RARITIES),
@@ -207,7 +211,7 @@ export const ItemSchema = z
 export const SpellSchema = z
   .object({
     name: requiredText(100),
-    description: requiredText(500),
+    description: requiredText(MAX_PROSE_LENGTH),
     level: z.number().int().min(0).max(9),
     range: requiredText(50),
     school: z.enum(SPELL_SCHOOL_VALUES),
@@ -266,7 +270,7 @@ const spellcasting = z
 const classFeature = z
   .object({
     name: requiredText(100),
-    description: requiredText(1250),
+    description: requiredText(MAX_PROSE_LENGTH),
     level: z.number().int().min(1).max(MAX_CLASS_LEVEL),
     type: z.enum(['passive', 'active']),
     activation: z.nativeEnum(FeatureActivationEnum).nullish(),
@@ -291,7 +295,7 @@ const recovery = z
 
 const classResource = z.object({
   name: requiredText(100),
-  description: optionalText(500),
+  description: optionalText(MAX_PROSE_LENGTH),
   maxPerLevel: levelProgression,
   resourceRecovery: z.object({ short: recovery, long: recovery }),
   usage: z.object({ usedBy: z.array(z.string().trim().min(1)).default([]), costPerUse: z.number().int().min(1) }),
@@ -300,7 +304,7 @@ const classResource = z.object({
 export const ClassSchema = z
   .object({
     name: requiredText(100),
-    description: requiredText(1500),
+    description: requiredText(MAX_PROSE_LENGTH),
     hitDie: z.number().refine((value) => (HIT_DICE as readonly number[]).includes(value), 'Must be 6, 8, 10 or 12'),
     savingThrows: z
       .array(ability)
@@ -352,7 +356,7 @@ export const ClassSchema = z
 const creatureAction = z
   .object({
     name: requiredText(100),
-    description: requiredText(1000),
+    description: requiredText(MAX_PROSE_LENGTH),
     cost: z.nativeEnum(CreatureActionCostEnum),
     kind: z.nativeEnum(CreatureActionKindEnum),
     attackBonus: z.number().int().min(-10).max(30).nullish(),
@@ -433,10 +437,10 @@ export const NpcSchema = z.object({
   name: requiredText(100),
   raceId: id,
   alignment: z.enum(ALIGNMENTS),
-  appearance: optionalText(500),
-  personality: optionalText(500),
-  backstory: optionalText(500),
-  mannerism: optionalText(600),
+  appearance: optionalText(MAX_PROSE_LENGTH),
+  personality: optionalText(MAX_PROSE_LENGTH),
+  backstory: optionalText(MAX_PROSE_LENGTH),
+  mannerism: optionalText(MAX_PROSE_LENGTH),
   location: z
     .object({
       poiId: id,
@@ -463,13 +467,16 @@ export const NpcSchema = z.object({
     .transform((value) => value ?? null),
 });
 
+/** The AI writes alignments its own way, also in the language of the campaign */
+export const CampaignNpcSchema = NpcSchema.extend({ alignment: requiredText(50) });
+
 const movement = z.number().int().min(0).max(1000);
 
 export const MonsterSchema = z
   .object({
     name: requiredText(100),
-    description: requiredText(1000),
-    appearance: optionalText(500),
+    description: requiredText(MAX_PROSE_LENGTH),
+    appearance: optionalText(MAX_PROSE_LENGTH),
     alignment: z.enum(ALIGNMENTS).nullish().transform((value) => value ?? null),
     size: requiredText(20),
     type: requiredText(50),

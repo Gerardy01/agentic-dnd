@@ -12,7 +12,7 @@ import WeaponPropertiesField from '@/components/workshop/item/WeaponPropertiesFi
 import { formStyles } from '@/components/workshop/shared/formStyles';
 
 // constants
-import { GEAR_EQUIP_SLOTS, ITEM_RARITIES, ITEM_TYPES } from '@/constants/workshopRules';
+import { GEAR_EQUIP_SLOTS, ITEM_RARITIES, ITEM_TYPES, PROSE_MAX_LENGTH } from '@/constants/workshopRules';
 
 export default function ItemForm(): React.JSX.Element {
   const { isWeapon, isArmor, isGear, categories, handleTypeChange } = useItemForm();
@@ -29,10 +29,10 @@ export default function ItemForm(): React.JSX.Element {
         label={t('workshop.fields.description')}
         rules={[{ required: true, whitespace: true }]}
       >
-        <Input.TextArea maxLength={500} showCount autoSize={{ minRows: 3, maxRows: 8 }} />
+        <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 3, maxRows: 8 }} />
       </Form.Item>
       <Form.Item name="appearance" label={t('workshop.fields.appearance')}>
-        <Input.TextArea maxLength={500} showCount autoSize={{ minRows: 2, maxRows: 8 }} />
+        <Input.TextArea maxLength={PROSE_MAX_LENGTH} showCount autoSize={{ minRows: 2, maxRows: 8 }} />
       </Form.Item>
 
       <div style={formStyles.grid}>
