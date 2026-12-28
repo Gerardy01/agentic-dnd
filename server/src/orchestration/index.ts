@@ -1,6 +1,7 @@
 import { AuthOrchestration } from '@/orchestration/authOrchestration';
 import { AccountOrchestration } from '@/orchestration/accountOrchestration';
 import { CampaignOrchestration } from '@/orchestration/campaignOrchestration';
+import { DashboardOrchestration } from '@/orchestration/dashboardOrchestration';
 import { FactionOrchestration } from '@/orchestration/factionOrchestration';
 import { WorldOrchestration } from '@/orchestration/worldOrchestration';
 import { ClassOrchestration } from '@/orchestration/classOrchestration';
@@ -26,6 +27,7 @@ import { createAgentTools } from '@/orchestration/agent/tools';
 import { accountService, authService } from '@/services';
 import {
   campaignService,
+  dashboardService,
   factionService,
   worldService,
   classService,
@@ -98,6 +100,8 @@ export const campaignOrchestration = new CampaignOrchestration(
   generationTrackerService,
   campaignEditGuard
 );
+
+export const dashboardOrchestration = new DashboardOrchestration(campaignService, worldService, dashboardService);
 
 export const factionOrchestration = new FactionOrchestration(
   factionService,

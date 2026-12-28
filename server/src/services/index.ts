@@ -24,6 +24,7 @@ import { LoreService } from '@/services/lore.service';
 import { ItemGrantService } from '@/services/itemGrant.service';
 import { PlayerActionService } from '@/services/playerAction.service';
 import { SkillCheckService } from '@/services/skillCheck.service';
+import { DashboardService } from '@/services/dashboard.service';
 import { CombatService } from '@/services/combat.service';
 import { MapDrawTrackerService } from '@/services/mapDrawTracker.service';
 import { BlueprintService } from '@/services/blueprint.service';
@@ -97,6 +98,7 @@ import {
   playerActionRepository,
   skillCheckRepository,
   combatRepository,
+  dashboardRepository,
   blueprintRepository,
   blueprintWorldRepository,
   blueprintAreaRepository,
@@ -189,6 +191,7 @@ export const itemGrantService = new ItemGrantService(itemGrantRepository);
 export const playerActionService = new PlayerActionService(playerActionRepository);
 export const skillCheckService = new SkillCheckService(skillCheckRepository);
 export const combatService = new CombatService(combatRepository);
+export const dashboardService = new DashboardService(dashboardRepository);
 
 export const mapDrawTrackerService = new MapDrawTrackerService();
 

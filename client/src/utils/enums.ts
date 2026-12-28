@@ -269,3 +269,11 @@ export const EmailChangeStepEnum = {
   NEW: 'new',
 } as const;
 export type EmailChangeStepType = (typeof EmailChangeStepEnum)[keyof typeof EmailChangeStepEnum];
+
+/** What a campaign waits for from its player, shown on the home page */
+export const DashboardWaitingEnum = {
+  CHECK: 'check',
+  COMBAT: 'combat',
+} as const;
+
+export type DashboardWaitingType = (typeof DashboardWaitingEnum)[keyof typeof DashboardWaitingEnum];

@@ -91,6 +91,12 @@ export enum PoiWallPatternEnum {
 // Play (agentic game loop)
 // ==========================================
 
+/** What a campaign waits for from its player, shown on the home page */
+export enum DashboardWaitingEnum {
+  CHECK = 'check',
+  COMBAT = 'combat',
+}
+
 export enum GameStatusEnum {
   NOT_STARTED = 'not_started',
   STARTING = 'starting',

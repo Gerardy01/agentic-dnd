@@ -11,6 +11,7 @@ import { SpellApi } from './spellApi';
 import { CharacterApi } from './characterApi';
 import { PlayApi } from './playApi';
 import { WorkshopApi } from './workshopApi';
+import { DashboardApi } from './dashboardApi';
 
 export const authApi = new AuthApi();
 export const accountApi = new AccountApi();
@@ -25,4 +26,5 @@ export const spellApi = new SpellApi();
 export const characterApi = new CharacterApi();
 export const playApi = new PlayApi();
 export const workshopApi = new WorkshopApi();
+export const dashboardApi = new DashboardApi();
 export { blueprintContentPath, campaignContentPath } from './workshopApi';

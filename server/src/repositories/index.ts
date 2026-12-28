@@ -37,6 +37,7 @@ import { ChapterRepository } from '@/repositories/chapter.repository';
 import { ItemGrantRepository } from '@/repositories/itemGrant.repository';
 import { PlayerActionRepository } from '@/repositories/playerAction.repository';
 import { SkillCheckRepository } from '@/repositories/skillCheck.repository';
+import { DashboardRepository } from '@/repositories/dashboard.repository';
 import { CombatRepository } from '@/repositories/combat.repository';
 import { BlueprintRepository } from '@/repositories/blueprint.repository';
 import { BlueprintPoiRepository } from '@/repositories/blueprintPoi.repository';
@@ -135,6 +136,7 @@ export const itemGrantRepository = new ItemGrantRepository();
 export const playerActionRepository = new PlayerActionRepository();
 export const skillCheckRepository = new SkillCheckRepository();
 export const combatRepository = new CombatRepository();
+export const dashboardRepository = new DashboardRepository();
 
 // Workshop blueprints
 export const blueprintRepository = new BlueprintRepository();

@@ -62,18 +62,76 @@
     "logout": "Leave Realm"
   },
   "dashboard": {
-    "welcome": "Welcome back, Adventurer",
-    "title": "Campaign Command",
-    "subtitle": "Your ongoing sagas, worlds, and companions await your command",
-    "activeCampaigns": "Active Campaigns",
-    "activeCampaignsDesc": "Explore living worlds dynamically steered by your autonomous AI Dungeon Master",
-    "newCampaign": "New Campaign",
-    "workshop": "Workshop Codex",
-    "workshopDesc": "Forge custom factions, spells, items, monsters, and lore",
-    "enterWorkshop": "Enter Workshop",
-    "accountDetails": "Adventurer Codex",
-    "email": "Arcane Mail",
-    "adventurerId": "Scroll ID",
+    "welcome": "Welcome, {{name}}",
+    "welcomeBack": "Welcome back, {{name}}",
+    "newCampaign": "New campaign",
+    "otherCampaigns": "Other campaigns",
+    "viewAll": "View all",
+    "level": "Level {{level}}",
+    "generation": "A new world is being forged. See how it is going.",
+    "hero": {
+      "continueBadge": "Continue your adventure",
+      "readyBadge": "Your next adventure",
+      "leftOff": "Where you left off",
+      "character": "Your hero",
+      "quests": "Open quests",
+      "noQuests": "None yet. The road is yours.",
+      "continue": "Continue",
+      "begin": "Begin the adventure",
+      "prepare": "Prepare the adventure",
+      "view": "Campaign details"
+    },
+    "waiting": {
+      "check": "A dice roll is waiting for you",
+      "combat": "You are in the middle of a battle"
+    },
+    "row": {
+      "started": "In progress",
+      "ready": "Ready to begin",
+      "needsHero": "Needs a hero"
+    },
+    "legend": {
+      "title": "Your legend",
+      "turns": "Actions taken",
+      "chapters": "Chapters opened",
+      "questsCompleted": "Quests completed",
+      "battlesWon": "Battles won",
+      "naturalTwenties": "Natural 20s"
+    },
+    "workshop": {
+      "title": "Workshop",
+      "open": "Open workshop",
+      "ready": "Ready to play",
+      "draft": "Draft",
+      "noDescription": "No description yet",
+      "create": "New blueprint",
+      "createText": "Build a world by hand and play it as often as you like"
+    },
+    "first": {
+      "badge": "Your story starts here",
+      "title": "An adventure run by an AI Dungeon Master",
+      "text": "Say what you want to do in your own words. The world remembers it.",
+      "create": "Forge your first campaign",
+      "build": "Build a world by hand",
+      "steps": {
+        "world": {
+          "title": "Forge a world",
+          "text": "Describe the mood and the AI creates its map, people and lore."
+        },
+        "hero": {
+          "title": "Create your hero",
+          "text": "Pick a race and class, or let the dice decide."
+        },
+        "play": {
+          "title": "Play",
+          "text": "Explore, talk, fight and roll the dice."
+        }
+      }
+    },
+    "error": {
+      "title": "Your adventures could not be loaded",
+      "retry": "Try again"
+    },
     "logout": "Leave Realm"
   },
   "theme": {
