@@ -5,11 +5,12 @@ import CampaignController from '@/controller/campaignController';
 import WorkshopController, { campaignContentHandlers } from '@/controller/workshop.controller';
 import { CampaignNpcSchema, CampaignPoiSchema, CreateFromBlueprintSchema } from '@/schema/workshopSchema';
 import { createContentRoutes } from '@/routes/v1/contentRoutes';
+import { aiLimiter } from '@/utils/rateLimit';
 
 const campaignRoutes = Router();
 
 campaignRoutes.post(
-  '/',
+  '/', aiLimiter,
   authenticate,
   validateRequest(CreateCampaignSchema),
   CampaignController.createCampaign,
@@ -23,7 +24,7 @@ campaignRoutes.post(
 );
 
 campaignRoutes.post(
-  '/:id/continue',
+  '/:id/continue', aiLimiter,
   authenticate,
   CampaignController.continueCampaign,
 );

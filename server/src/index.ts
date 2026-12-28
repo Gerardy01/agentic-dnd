@@ -4,11 +4,15 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import { sequelize } from '@/models';
 import rootRouter from '@/routes';
+import { apiLimiter } from '@/utils/rateLimit';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+
+// Behind the Vite proxy on this machine: take the client IP from X-Forwarded-For
+app.set('trust proxy', 'loopback');
 
 app.use(
   cors({
@@ -16,6 +20,7 @@ app.use(
     credentials: true,
   })
 );
+app.use('/api', apiLimiter);
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 

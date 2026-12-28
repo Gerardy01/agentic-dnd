@@ -1,0 +1,27 @@
+name: agentic-dnd
+
+services:
+  db:
+    # PostgreSQL 17 with the pgvector extension (needed by migration 033)
+    image: pgvector/pgvector:pg17
+    container_name: agentic-dnd-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agentic_dnd
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "beb592c5c0094a95b5a98f8507affaeaf648ed2d9e7d89d5"
+    ports:
+      # Only reachable from this server, not from the internet
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Data lives here, outside the container
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:
+    name: agentic-dnd-db-data

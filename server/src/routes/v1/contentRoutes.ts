@@ -13,6 +13,7 @@ import {
   WorldSchema,
 } from '@/schema/workshopSchema';
 import type { ContentHandlers } from '@/controller/content.controller';
+import { aiLimiter } from '@/utils/rateLimit';
 
 /** Where the content of a campaign is checked differently from a blueprint's */
 type OwnSchemas = { poi: ZodSchema; npc: ZodSchema };
@@ -42,10 +43,10 @@ export function createContentRoutes(handlers: ContentHandlers, ownSchemas: OwnSc
   router.post('/poi', authenticate, validateRequest(ownSchemas.poi), handlers.createPoi);
   router.put('/poi/:id', authenticate, validateRequest(ownSchemas.poi), handlers.updatePoi);
   router.delete('/poi/:id', authenticate, handlers.removePoi);
-  router.post('/poi/:id/map', authenticate, validateRequest(DrawMapSchema), handlers.drawPoiMap);
+  router.post('/poi/:id/map', aiLimiter, authenticate, validateRequest(DrawMapSchema), handlers.drawPoiMap);
 
   router.get('/chart', authenticate, handlers.getChart);
-  router.post('/chart', authenticate, handlers.drawChart);
+  router.post('/chart', aiLimiter, authenticate, handlers.drawChart);
 
   for (const [name, module] of Object.entries(handlers.modules)) {
     const validate = validateRequest(moduleSchemas[name]);

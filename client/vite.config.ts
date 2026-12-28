@@ -16,6 +16,8 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:5001',
         changeOrigin: true,
+        // Pass the client IP on, so the server can rate limit per visitor
+        xfwd: true,
       },
     },
   },

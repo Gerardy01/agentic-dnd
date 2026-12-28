@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate, validateRequest } from '@/utils/middleware';
 import { CreateCharacterSchema, GenerateRandomCharacterSchema } from '@/schema/characterSchema';
 import CharacterController from '@/controller/character.controller';
+import { aiLimiter } from '@/utils/rateLimit';
 
 const characterRoutes = Router();
 
@@ -19,7 +20,7 @@ characterRoutes.post(
 );
 
 characterRoutes.post(
-  '/campaign/:campaignId/random',
+  '/campaign/:campaignId/random', aiLimiter,
   authenticate,
   validateRequest(GenerateRandomCharacterSchema),
   CharacterController.generateRandomCharacter,

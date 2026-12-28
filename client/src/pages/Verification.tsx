@@ -33,11 +33,7 @@ export default function Verification() {
             {t('auth.verificationTitle')}
           </Title>
           <Text style={styles.subtitle}>{t('auth.verificationSubtitle')}</Text>
-          {email && (
-            <div style={styles.emailBadge}>
-              <Text style={styles.emailText}>{email}</Text>
-            </div>
-          )}
+          {email && <Text style={styles.email}>{email}</Text>}
         </div>
 
         {errorMsg && (
@@ -185,18 +181,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '14px',
     lineHeight: 1.5,
   },
-  emailBadge: {
-    marginTop: '12px',
-    display: 'inline-block',
-    padding: '4px 12px',
-    borderRadius: '20px',
-    background: 'var(--color-surface-alt)',
-    border: '1px solid var(--color-border-strong)',
-  },
-  emailText: {
+  email: {
+    display: 'block',
+    marginTop: '4px',
     color: 'var(--color-crimson)',
     fontWeight: 600,
-    fontSize: '13px',
+    fontSize: '14px',
+    overflowWrap: 'anywhere',
   },
   alert: {
     marginBottom: '20px',
