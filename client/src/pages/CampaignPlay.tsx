@@ -4,6 +4,7 @@ import { CompassOutlined } from '@ant-design/icons';
 // hooks
 import { useTranslation } from 'react-i18next';
 import useIsMobile from '@/hooks/global/useIsMobile';
+import useScreenLock from '@/hooks/global/useScreenLock';
 import useCampaignPlay from '@/hooks/play/useCampaignPlay';
 
 // components
@@ -80,6 +81,8 @@ export default function CampaignPlay(): React.JSX.Element {
 
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  // On a phone only the story (or the map's details) scrolls, never the page
+  useScreenLock(isMobile && !pageLoad && Boolean(campaign) && playState?.status === GameStatusEnum.ACTIVE);
 
   if (pageLoad || !campaign || !playState) return <PageLoading />;
 

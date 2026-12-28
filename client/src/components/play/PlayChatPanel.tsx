@@ -89,7 +89,7 @@ export default function PlayChatPanel({
         </div>
       )}
 
-      <div ref={scrollerRef} style={styles.scroller} onScroll={handleScroll} aria-live="polite">
+      <div ref={scrollerRef} className="play-scroller" style={styles.scroller} onScroll={handleScroll} aria-live="polite">
         {hasOlderMessages && (
           <Button type="link" style={styles.loadOlder} loading={isLoadingOlder} onClick={handleLoadOlder}>
             {t(hasLoadFailed ? 'campaignPlay.chat.loadOlderFailed' : 'campaignPlay.chat.loadOlder')}

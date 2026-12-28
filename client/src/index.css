@@ -910,8 +910,25 @@ h6,
   padding: 0 !important;
 }
 
+/* Set by useScreenLock. The shell is 100vh tall, which on a phone reaches under the address bar */
+:root[data-locked],
+:root[data-locked] body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+:root[data-locked] :is(#root, .ant-layout, .app-content.ant-layout-content) {
+  min-height: 0 !important;
+}
+
 [data-viewport='mobile'] .play-page {
-  height: 100dvh;
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--visible-height, 100dvh);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -937,6 +954,10 @@ h6,
   height: auto;
   min-height: 0;
   margin: 0;
+}
+
+[data-viewport='mobile'] .play-scroller {
+  overscroll-behavior: contain;
 }
 
 [data-viewport='mobile'] .play-side {
