@@ -26,7 +26,7 @@ export default function Dashboard() {
   return (
     <div style={styles.container}>
       {/* Welcome Banner */}
-      <div style={styles.banner}>
+      <div className="dashboard-banner" style={styles.banner}>
         <div style={styles.bannerContent}>
           <Space orientation="vertical" size={4}>
             <div style={styles.tagWrapper}>
@@ -192,6 +192,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '16px',
   },
   cardIconWrapper: {
+    flexShrink: 0,
     width: '52px',
     height: '52px',
     borderRadius: '12px',
@@ -206,6 +207,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: 'var(--color-crimson)',
   },
   workshopIconWrapper: {
+    flexShrink: 0,
     width: '52px',
     height: '52px',
     borderRadius: '12px',
@@ -268,7 +270,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   profileGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
     gap: '16px',
   },
   profileItem: {

@@ -89,7 +89,7 @@ export default function CombatScreen({ campaignId, combat, scene, onChange, onFi
 
   return (
     <div className="combat-screen" style={styles.screen}>
-      <header style={styles.header}>
+      <header className="combat-header" style={styles.header}>
         <div style={styles.title}>
           {t('campaignPlay.combat.title')} · {t('campaignPlay.combat.round', { round: combat.round })}
         </div>
@@ -117,7 +117,7 @@ export default function CombatScreen({ campaignId, combat, scene, onChange, onFi
               ) : (
                 <Tag>{t(combatant.status === 'down' ? 'campaignPlay.combat.down' : 'campaignPlay.combat.fled')}</Tag>
               )}
-              <div style={styles.subtle}>{t('campaignPlay.combat.initiative', { value: combatant.initiative })}</div>
+              <div className="combat-initiative" style={styles.subtle}>{t('campaignPlay.combat.initiative', { value: combatant.initiative })}</div>
             </div>
           ))}
         </div>
@@ -220,7 +220,7 @@ export default function CombatScreen({ campaignId, combat, scene, onChange, onFi
                 }))}
               />
 
-              <div style={styles.turnButtons}>
+              <div className="combat-turn-buttons" style={styles.turnButtons}>
                 <Popconfirm title={t('campaignPlay.combat.fleeConfirm')} onConfirm={handleFlee} disabled={!combat.isPlayerTurn || isBusy}>
                   <Button disabled={!combat.isPlayerTurn || isBusy}>{t('campaignPlay.combat.flee')}</Button>
                 </Popconfirm>

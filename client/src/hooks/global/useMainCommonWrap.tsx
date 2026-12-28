@@ -15,6 +15,13 @@ import useAccountStore from '@/stores/useAccountStore';
 import useTokenStore from '@/stores/useTokenStore';
 import { authApi } from '@/api';
 
+export interface NavItem {
+  key: string;
+  icon: React.ReactNode;
+  label: string;
+  path: string;
+}
+
 export default function useMainCommonWrap() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -34,31 +41,11 @@ export default function useMainCommonWrap() {
     return SidebarMenuEnum.DASHBOARD;
   }, [location.pathname]);
 
-  const menuItems: MenuProps['items'] = [
-    {
-      key: SidebarMenuEnum.DASHBOARD,
-      icon: <CompassOutlined />,
-      label: t('menu.dashboard'),
-      onClick: () => navigate('/'),
-    },
-    {
-      key: SidebarMenuEnum.CAMPAIGNS,
-      icon: <BookOutlined />,
-      label: t('menu.campaigns'),
-      onClick: () => navigate('/campaigns'),
-    },
-    {
-      key: SidebarMenuEnum.WORKSHOP,
-      icon: <ToolOutlined />,
-      label: t('menu.workshop'),
-      onClick: () => navigate('/workshop'),
-    },
-    {
-      key: SidebarMenuEnum.SETTINGS,
-      icon: <SettingOutlined />,
-      label: t('menu.settings'),
-      onClick: () => navigate('/settings'),
-    },
+  const navItems: NavItem[] = [
+    { key: SidebarMenuEnum.DASHBOARD, icon: <CompassOutlined />, label: t('menu.dashboard'), path: '/' },
+    { key: SidebarMenuEnum.CAMPAIGNS, icon: <BookOutlined />, label: t('menu.campaigns'), path: '/campaigns' },
+    { key: SidebarMenuEnum.WORKSHOP, icon: <ToolOutlined />, label: t('menu.workshop'), path: '/workshop' },
+    { key: SidebarMenuEnum.SETTINGS, icon: <SettingOutlined />, label: t('menu.settings'), path: '/settings' },
   ];
 
   const handleLogout = async () => {
@@ -91,7 +78,7 @@ export default function useMainCommonWrap() {
     collapsed,
     setCollapsed,
     selectedKey,
-    menuItems,
+    navItems,
     userMenuItems,
     username: username || 'Adventurer',
     email,

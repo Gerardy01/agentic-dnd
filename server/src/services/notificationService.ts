@@ -2,10 +2,18 @@ import fs from 'fs';
 import path from 'path';
 import { IEmailProvider } from '@/provider/emailProvider';
 import { IEventPublisherProvider } from '@/provider/eventPublisherProvider';
-import { EventTypeEnum } from '@/utils/enums';
+import { EventTypeEnum, OtpPurposeEnum } from '@/utils/enums';
+
+interface OtpEmailDTO {
+  email: string;
+  code: number;
+  purpose: OtpPurposeEnum;
+  /** The address the account moves to, for an email change */
+  newEmail?: string;
+}
 
 export interface INotificationService {
-  sendOtpEmail(email: string, code: number): Promise<void>;
+  sendOtpEmail(data: OtpEmailDTO): Promise<void>;
 }
 
 export class NotificationService implements INotificationService {
@@ -21,8 +29,8 @@ export class NotificationService implements INotificationService {
   private initEventListeners(): void {
     this.eventPublisher.subscribe(
       EventTypeEnum.OTP_GENERATED,
-      async (data: { email: string; code: number }) => {
-        await this.sendOtpEmail(data.email, data.code);
+      async (data: OtpEmailDTO) => {
+        await this.sendOtpEmail(data);
       }
     );
   }
@@ -47,15 +55,21 @@ export class NotificationService implements INotificationService {
     }
 
     // Fallback minimal template if file not found
-    return '<p>Your verification code is: <strong>{{code}}</strong></p>';
+    return '<p>{{intro}} <strong>{{code}}</strong></p>';
   }
 
-  async sendOtpEmail(email: string, code: number): Promise<void> {
-    const subject = 'Your Agentic D&D Verification Code';
-    const text = `Your verification code is: ${code}. This code will expire in 10 minutes.`;
+  async sendOtpEmail({ email, code, purpose, newEmail }: OtpEmailDTO): Promise<void> {
+    const isEmailChange = purpose === OtpPurposeEnum.EMAIL_CHANGE;
 
-    const rawTemplate = this.getOtpTemplate();
-    const html = rawTemplate.replace(/\{\{code\}\}/g, String(code));
+    const subject = isEmailChange ? 'Confirm Your Agentic D&D Email Change' : 'Your Agentic D&D Verification Code';
+    const intro = isEmailChange
+      ? `Use the one-time code below to confirm changing your account email to ${newEmail}:`
+      : 'Use the one-time verification code below to verify your identity and enter the realm:';
+    const text = `${intro} ${code}. This code will expire in 10 minutes.`;
+
+    const html = this.getOtpTemplate()
+      .replace(/\{\{intro\}\}/g, () => this.escapeHtml(intro))
+      .replace(/\{\{code\}\}/g, String(code));
 
     await this.emailProvider.sendEmail({
       to: email,
@@ -63,5 +77,9 @@ export class NotificationService implements INotificationService {
       text,
       html,
     });
+  }
+
+  private escapeHtml(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 }

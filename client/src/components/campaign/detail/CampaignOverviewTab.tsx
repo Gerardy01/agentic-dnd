@@ -76,7 +76,7 @@ export default function CampaignOverviewTab({
 
   return (
     <div className="overview-layout">
-      <section style={styles.lore}>
+      <section className="overview-section" style={styles.lore}>
         <div style={styles.sectionHeader}>
           <div style={styles.sectionTitleRow}>
             <ReadOutlined style={styles.sectionIcon} />
@@ -107,7 +107,7 @@ export default function CampaignOverviewTab({
         </div>
       </section>
 
-      <aside style={styles.side}>
+      <aside className="overview-section" style={styles.side}>
         <h2 style={styles.sideTitle}>{t('campaignDetail.actions.launchSession')}</h2>
         <Paragraph style={styles.sideSubtitle}>{t('campaignDetail.enterAdventureDesc')}</Paragraph>
 

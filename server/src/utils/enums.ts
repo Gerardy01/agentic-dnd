@@ -27,6 +27,12 @@ export enum MapDrawStepEnum {
   TILES = 'tiles',
 }
 
+/** What an emailed code may be used for */
+export enum OtpPurposeEnum {
+  LOGIN = 'login',
+  EMAIL_CHANGE = 'email_change',
+}
+
 export enum EventTypeEnum {
   OTP_GENERATED = 'otpGenerated',
 }

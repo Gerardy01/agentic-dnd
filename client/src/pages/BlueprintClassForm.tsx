@@ -65,6 +65,7 @@ export default function BlueprintClassForm({ isCampaign = false }: Props): React
         onFinish={handleFinish}
         onFinishFailed={handleFinishFailed}
         onValuesChange={handleValuesChange}
+        className="tabs-card"
         style={styles.card}
       >
         {/* Every section stays mounted, so saving checks all of them */}

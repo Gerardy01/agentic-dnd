@@ -81,7 +81,7 @@ export default function BlueprintEditor(): React.JSX.Element {
 
       <ReadinessPanel readiness={blueprint.readiness} onOpenTab={handleTabChange} />
 
-      <div style={styles.card}>
+      <div className="tabs-card" style={styles.card}>
         <Tabs
           activeKey={activeTab}
           onChange={handleTabChange}

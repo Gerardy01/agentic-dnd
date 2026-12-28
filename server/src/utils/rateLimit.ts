@@ -28,5 +28,12 @@ export const verifyOtpLimiter = createLimiter(15 * MINUTE, 10, { skipSuccessfulR
 export const getOtpLimiter = createLimiter(15 * MINUTE, 5);
 export const createAccountLimiter = createLimiter(60 * MINUTE, 5);
 
+// Settings, counted per account. They go after `authenticate`
+const byAccount: Partial<Options> = { keyGenerator: (req) => req.user?.accountId ?? '' };
+
+export const emailChangeCodeLimiter = createLimiter(15 * MINUTE, 5, byAccount);
+export const verifyEmailChangeLimiter = createLimiter(15 * MINUTE, 10, { ...byAccount, skipSuccessfulRequests: true });
+export const updatePasswordLimiter = createLimiter(15 * MINUTE, 10, { ...byAccount, skipSuccessfulRequests: true });
+
 // Routes that call the AI model, shared between them
 export const aiLimiter = createLimiter(MINUTE, 20);

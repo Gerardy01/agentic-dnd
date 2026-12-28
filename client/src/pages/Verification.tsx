@@ -1,8 +1,9 @@
 import { Button, Input, Form, Alert, Typography, Card, Space } from 'antd';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { SafetyCertificateOutlined, ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { ReloadOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import useVerification from '@/hooks/verification/useVerification';
+import D20Icon from '@/components/global/D20Icon';
 
 const { Title, Text } = Typography;
 
@@ -27,7 +28,7 @@ export default function Verification() {
       <Card style={styles.card} bordered={false}>
         <div style={styles.header}>
           <div style={styles.logoBadge}>
-            <SafetyCertificateOutlined style={styles.logoIcon} />
+            <D20Icon style={styles.logoIcon} />
           </div>
           <Title level={2} style={styles.title}>
             {t('auth.verificationTitle')}
@@ -168,7 +169,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   logoIcon: {
     fontSize: '26px',
-    color: 'var(--color-bronze)',
+    color: '#f4ebd3',
   },
   title: {
     margin: '0 0 8px',

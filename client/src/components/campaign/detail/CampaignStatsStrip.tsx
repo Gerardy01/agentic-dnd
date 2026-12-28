@@ -12,7 +12,7 @@ interface CampaignStatsStripProps {
 
 export default function CampaignStatsStrip({ stats }: CampaignStatsStripProps) {
   return (
-    <div style={styles.strip}>
+    <div className="stats-strip" style={styles.strip}>
       {stats.map((stat) => (
         <div key={stat.key} style={styles.stat}>
           <span style={styles.value}>{stat.value}</span>

@@ -57,7 +57,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   headerText: {
     flex: 1,
-    minWidth: '240px',
+    minWidth: 'min(240px, 100%)',
   },
   filterInput: {
     width: '260px',

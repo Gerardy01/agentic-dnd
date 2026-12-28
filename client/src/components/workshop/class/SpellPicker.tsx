@@ -77,6 +77,6 @@ export default function SpellPicker({ value = [], onChange, spells }: Props): Re
 }
 
 const styles: { [key: string]: React.CSSProperties } = {
-  search: { width: 260 },
-  filter: { width: 170 },
+  search: { flex: '1 1 260px', maxWidth: 400 },
+  filter: { flex: '0 1 170px', minWidth: 130 },
 };

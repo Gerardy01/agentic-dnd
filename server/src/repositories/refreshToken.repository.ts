@@ -10,6 +10,7 @@ export interface IRefreshTokenRepository {
   create(record: CreateRefreshTokenRecord): Promise<RefreshToken>;
   findActiveByIdentifier(identifier: string): Promise<RefreshToken | null>;
   revoke(refreshToken: RefreshToken): Promise<void>;
+  revokeAllByAccountIdExcept(accountId: string, identifier: string): Promise<void>;
 }
 
 export class RefreshTokenRepository implements IRefreshTokenRepository {
@@ -32,5 +33,18 @@ export class RefreshTokenRepository implements IRefreshTokenRepository {
   async revoke(refreshToken: RefreshToken): Promise<void> {
     refreshToken.is_revoked = true;
     await refreshToken.save();
+  }
+
+  async revokeAllByAccountIdExcept(accountId: string, identifier: string): Promise<void> {
+    await RefreshToken.update(
+      { is_revoked: true },
+      {
+        where: {
+          account_id: accountId,
+          identifier: { [Op.ne]: identifier },
+          is_revoked: false,
+        },
+      }
+    );
   }
 }

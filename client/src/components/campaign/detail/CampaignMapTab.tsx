@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Row, Col, Card, Input, Tree, Typography, Tag, Empty } from 'antd';
+import { Button, Row, Col, Card, Input, Tree, Typography, Tag, Empty } from 'antd';
 import { useTranslation } from 'react-i18next';
 import {
   SearchOutlined,
@@ -11,6 +11,8 @@ import {
 import type { DataNode } from 'antd/es/tree';
 import type { AreaWithDetailsReturn, POIDataReturn, WorldChart } from '@/models/worldInterfaces';
 import type { SelectedMapNode, AreaTreeNode } from '@/hooks/campaign/useCampaignDetail';
+import useIsCompact from '@/hooks/global/useIsCompact';
+import BottomSheet from '@/components/global/BottomSheet';
 import AreaDetailView from './AreaDetailView';
 import POIDetailView from './POIDetailView';
 import CampaignWorldMap from './CampaignWorldMap';
@@ -36,7 +38,10 @@ export default function CampaignMapTab({
   onSelectPOI,
 }: CampaignMapTabProps) {
   const { t } = useTranslation();
+  const isCompact = useIsCompact();
   const [searchQuery, setSearchQuery] = useState<string>('');
+  // Phones and tablets only: the list of places opens over the page
+  const [isExplorerOpen, setIsExplorerOpen] = useState<boolean>(false);
 
   // Map to quickly find area by ID
   const areaById = useMemo(() => {
@@ -107,6 +112,7 @@ export default function CampaignMapTab({
   const handleTreeSelect = (selectedKeys: React.Key[]) => {
     if (selectedKeys.length === 0) return;
     const key = String(selectedKeys[0]);
+    setIsExplorerOpen(false);
 
     if (key.startsWith('area-')) {
       const areaId = Number(key.replace('area-', ''));
@@ -136,60 +142,81 @@ export default function CampaignMapTab({
     return [`poi-${selectedNode.data.id}-${selectedNode.data.areaId}`];
   }, [selectedNode]);
 
+  const explorer = (
+    <>
+      {/* Search Input */}
+      <Input
+        prefix={<SearchOutlined style={{ color: 'var(--color-ink-subtle)' }} />}
+        placeholder={t('campaignDetail.map.searchPlaceholder')}
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        allowClear
+        style={styles.searchInput}
+      />
+
+      {/* Hierarchy Tree */}
+      <div className="explorer-tree" style={styles.treeWrapper}>
+        {treeData.length > 0 ? (
+          <Tree
+            treeData={treeData}
+            selectedKeys={selectedKey}
+            onSelect={handleTreeSelect}
+            defaultExpandAll
+            style={styles.tree}
+          />
+        ) : (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              <Text style={{ color: 'var(--color-ink-subtle)', fontSize: '14px' }}>
+                No matching locations
+              </Text>
+            }
+          />
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div style={styles.container}>
-      <Row gutter={[20, 20]} style={{ minHeight: '620px' }}>
+      <Row gutter={[20, 20]} style={isCompact ? undefined : { minHeight: '620px' }}>
         {/* Left Explorer Pane */}
-        <Col xs={24} md={9} lg={8}>
-          <Card style={styles.explorerCard}>
-            <div style={styles.explorerHeader}>
-              <div style={styles.explorerTitleBlock}>
-                <FolderOpenOutlined style={{ color: 'var(--color-crimson)', fontSize: '16px' }} />
-                <Title level={4} style={styles.explorerTitle}>
-                  {t('campaignDetail.map.explorerTitle')}
-                </Title>
+        {isCompact ? (
+          <Col xs={24}>
+            <Button block size="large" icon={<FolderOpenOutlined />} onClick={() => setIsExplorerOpen(true)}>
+              {t('campaignDetail.map.browseLocations')}
+            </Button>
+            <BottomSheet
+              isOpen={isExplorerOpen}
+              title={t('campaignDetail.map.explorerTitle')}
+              onClose={() => setIsExplorerOpen(false)}
+            >
+              {explorer}
+            </BottomSheet>
+          </Col>
+        ) : (
+          <Col xs={24} md={9} lg={8}>
+            <Card style={styles.explorerCard}>
+              <div style={styles.explorerHeader}>
+                <div style={styles.explorerTitleBlock}>
+                  <FolderOpenOutlined style={{ color: 'var(--color-crimson)', fontSize: '16px' }} />
+                  <Title level={4} style={styles.explorerTitle}>
+                    {t('campaignDetail.map.explorerTitle')}
+                  </Title>
+                </div>
+                <Paragraph style={styles.explorerSubtitle}>
+                  {t('campaignDetail.map.explorerSubtitle')}
+                </Paragraph>
               </div>
-              <Paragraph style={styles.explorerSubtitle}>
-                {t('campaignDetail.map.explorerSubtitle')}
-              </Paragraph>
-            </div>
 
-            {/* Search Input */}
-            <Input
-              prefix={<SearchOutlined style={{ color: 'var(--color-ink-subtle)' }} />}
-              placeholder={t('campaignDetail.map.searchPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              allowClear
-              style={styles.searchInput}
-            />
-
-            {/* Hierarchy Tree */}
-            <div style={styles.treeWrapper}>
-              {treeData.length > 0 ? (
-                <Tree
-                  treeData={treeData}
-                  selectedKeys={selectedKey}
-                  onSelect={handleTreeSelect}
-                  defaultExpandAll
-                  style={styles.tree}
-                />
-              ) : (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={
-                    <Text style={{ color: 'var(--color-ink-subtle)', fontSize: '14px' }}>
-                      No matching locations
-                    </Text>
-                  }
-                />
-              )}
-            </div>
-          </Card>
-        </Col>
+              {explorer}
+            </Card>
+          </Col>
+        )}
 
         {/* Right Detail Pane */}
-        <Col xs={24} md={15} lg={16}>
+        <Col xs={24} md={isCompact ? 24 : 15} lg={16}>
           {selectedNode ? (
             selectedNode.type === 'area' ? (
               <AreaDetailView

@@ -6,7 +6,12 @@ import type {
   CreateAccountReturn,
   AccountDataReturn,
   UpdateUsernameDTO,
-  UpdateUsernameReturn,
+  UpdateAccountReturn,
+  RequestEmailChangeDTO,
+  ConfirmEmailChangeDTO,
+  ResendEmailChangeDTO,
+  EmailChangeTokenReturn,
+  UpdatePasswordDTO,
 } from '@/models/accountInterfaces';
 
 export class AccountApi {
@@ -32,12 +37,57 @@ export class AccountApi {
 
   async updateUsername(
     data: UpdateUsernameDTO
-  ): Promise<[undefined, UpdateUsernameReturn] | [ErrorResponse]> {
+  ): Promise<[undefined, UpdateAccountReturn] | [ErrorResponse]> {
     const [error, res] = await catchFetchError(
-      axiosPrivate.patch<FetchResponse<UpdateUsernameReturn>>('/account/username', data)
+      axiosPrivate.patch<FetchResponse<UpdateAccountReturn>>('/account/username', data)
     );
 
     if (error) return [error];
     return [undefined, res.data.data];
+  }
+
+  async requestEmailChange(data: RequestEmailChangeDTO): Promise<[undefined, EmailChangeTokenReturn] | [ErrorResponse]> {
+    const [error, res] = await catchFetchError(
+      axiosPrivate.post<FetchResponse<EmailChangeTokenReturn>>('/account/email/request', data)
+    );
+
+    if (error) return [error];
+    return [undefined, res.data.data];
+  }
+
+  async resendEmailChangeCode(data: ResendEmailChangeDTO): Promise<[undefined, boolean] | [ErrorResponse]> {
+    const [error] = await catchFetchError(
+      axiosPrivate.post<FetchResponse<null>>('/account/email/resend', data)
+    );
+
+    if (error) return [error];
+    return [undefined, true];
+  }
+
+  async verifyCurrentEmail(data: ConfirmEmailChangeDTO): Promise<[undefined, EmailChangeTokenReturn] | [ErrorResponse]> {
+    const [error, res] = await catchFetchError(
+      axiosPrivate.post<FetchResponse<EmailChangeTokenReturn>>('/account/email/verify-current', data)
+    );
+
+    if (error) return [error];
+    return [undefined, res.data.data];
+  }
+
+  async confirmEmailChange(data: ConfirmEmailChangeDTO): Promise<[undefined, UpdateAccountReturn] | [ErrorResponse]> {
+    const [error, res] = await catchFetchError(
+      axiosPrivate.patch<FetchResponse<UpdateAccountReturn>>('/account/email', data)
+    );
+
+    if (error) return [error];
+    return [undefined, res.data.data];
+  }
+
+  async updatePassword(data: UpdatePasswordDTO): Promise<[undefined, boolean] | [ErrorResponse]> {
+    const [error] = await catchFetchError(
+      axiosPrivate.patch<FetchResponse<null>>('/account/password', data)
+    );
+
+    if (error) return [error];
+    return [undefined, true];
   }
 }

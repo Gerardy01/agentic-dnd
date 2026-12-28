@@ -1,13 +1,16 @@
-import { Button, Steps, Tooltip } from 'antd';
+import { useEffect } from 'react';
+import { Button, Tooltip } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined, FireOutlined, UserAddOutlined } from '@ant-design/icons';
 
 // hooks
 import { useTranslation } from 'react-i18next';
+import useIsMobile from '@/hooks/global/useIsMobile';
 import useCreateCharacter, { CreateCharacterStepEnum } from '@/hooks/character/useCreateCharacter';
 
 // components
 import PageLoading from '@/components/global/PageLoading';
 import DiceIcon from '@/components/global/DiceIcon';
+import StepProgress from '@/components/global/StepProgress';
 import CharacterOriginStep from '@/components/character/create/CharacterOriginStep';
 import CharacterAbilityStep from '@/components/character/create/CharacterAbilityStep';
 import CharacterSkillStep from '@/components/character/create/CharacterSkillStep';
@@ -77,6 +80,14 @@ export default function CreateCharacter(): React.JSX.Element {
   } = useCreateCharacter();
 
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
+
+  // Continue stays in reach on a phone, so the page may be scrolled far down when the step changes
+  useEffect(() => {
+    if (isMobile) window.scrollTo(0, 0);
+    // Only a new step, not a turned phone
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStepIndex]);
 
   if (pageLoad) return <PageLoading />;
 
@@ -114,11 +125,10 @@ export default function CreateCharacter(): React.JSX.Element {
           </div>
           <p style={styles.subtitle}>{t(`createCharacter.stepSubtitles.${currentStep}`)}</p>
 
-          <Steps
-            size="small"
+          <StepProgress
             current={currentStepIndex}
             style={styles.steps}
-            items={steps.map((step) => ({ key: step, title: t(`createCharacter.steps.${step}`) }))}
+            steps={steps.map((step) => ({ key: step, title: t(`createCharacter.steps.${step}`) }))}
           />
 
           {currentStep === CreateCharacterStepEnum.ORIGIN && (
@@ -186,7 +196,7 @@ export default function CreateCharacter(): React.JSX.Element {
             />
           )}
 
-          <div style={styles.actions}>
+          <div className="step-actions" style={styles.actions}>
             <Button size="large" onClick={handlePreviousStep} disabled={currentStepIndex === 0 || submitLoad}>
               {t('createCharacter.previous')}
             </Button>

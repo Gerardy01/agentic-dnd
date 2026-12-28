@@ -1,8 +1,20 @@
 import { Router } from 'express';
 import { validateRequest, authenticate } from '@/utils/middleware';
-import { CreateAccountSchema, UpdateUsernameSchema } from '@/schema/accountSchema';
+import {
+  ConfirmEmailChangeSchema,
+  CreateAccountSchema,
+  RequestEmailChangeSchema,
+  ResendEmailChangeSchema,
+  UpdatePasswordSchema,
+  UpdateUsernameSchema,
+} from '@/schema/accountSchema';
 import AccountController from '@/controller/accountController';
-import { createAccountLimiter } from '@/utils/rateLimit';
+import {
+  createAccountLimiter,
+  emailChangeCodeLimiter,
+  updatePasswordLimiter,
+  verifyEmailChangeLimiter,
+} from '@/utils/rateLimit';
 
 const accountRoutes = Router();
 
@@ -13,6 +25,41 @@ accountRoutes.patch(
   authenticate,
   validateRequest(UpdateUsernameSchema),
   AccountController.updateUsername
+);
+accountRoutes.post(
+  '/email/request',
+  authenticate,
+  emailChangeCodeLimiter,
+  validateRequest(RequestEmailChangeSchema),
+  AccountController.requestEmailChange
+);
+accountRoutes.post(
+  '/email/resend',
+  authenticate,
+  emailChangeCodeLimiter,
+  validateRequest(ResendEmailChangeSchema),
+  AccountController.resendEmailChangeCode
+);
+accountRoutes.post(
+  '/email/verify-current',
+  authenticate,
+  verifyEmailChangeLimiter,
+  validateRequest(ConfirmEmailChangeSchema),
+  AccountController.verifyCurrentEmail
+);
+accountRoutes.patch(
+  '/email',
+  authenticate,
+  verifyEmailChangeLimiter,
+  validateRequest(ConfirmEmailChangeSchema),
+  AccountController.confirmEmailChange
+);
+accountRoutes.patch(
+  '/password',
+  authenticate,
+  updatePasswordLimiter,
+  validateRequest(UpdatePasswordSchema),
+  AccountController.updatePassword
 );
 
 export default accountRoutes;

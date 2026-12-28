@@ -1,8 +1,9 @@
 import { Button, Input, Form, Alert, Typography, Card } from 'antd';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MailOutlined, LockOutlined, FireOutlined } from '@ant-design/icons';
+import { MailOutlined, LockOutlined } from '@ant-design/icons';
 import useRegister from '@/hooks/register/useRegister';
+import D20Icon from '@/components/global/D20Icon';
 
 const { Title, Text } = Typography;
 
@@ -17,7 +18,7 @@ export default function Register() {
       <Card style={styles.card} bordered={false}>
         <div style={styles.header}>
           <div style={styles.logoBadge}>
-            <FireOutlined style={styles.logoIcon} />
+            <D20Icon style={styles.logoIcon} />
           </div>
           <Title level={2} style={styles.title}>
             {t('auth.registerTitle')}

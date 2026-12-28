@@ -11,7 +11,8 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "ok": "Understood",
-    "back": "Return"
+    "back": "Return",
+    "stepOf": "Step {{current}} of {{total}}"
   },
   "auth": {
     "loginTitle": "Enter the Realm",
@@ -84,6 +85,53 @@
     "campaigns": "Campaigns",
     "workshop": "Workshop",
     "settings": "Settings"
+  },
+  "settings": {
+    "badge": "Account",
+    "title": "Settings",
+    "subtitle": "Change your name, your email and your passphrase",
+    "save": "Save Changes",
+    "tooManyRequests": "Too many attempts. Please wait a moment and try again.",
+    "username": {
+      "title": "Adventurer Name",
+      "description": "The name shown across your campaigns. You can also use it to log in.",
+      "success": "Adventurer name updated"
+    },
+    "email": {
+      "title": "Arcane Email",
+      "description": "Verification codes for login are sent here. We confirm your current email first, then the new one.",
+      "current": "Current email",
+      "newLabel": "New Arcane Email",
+      "same": "This is already your email",
+      "taken": "This email is already used by another account",
+      "sendCode": "Send Code",
+      "stepRequest": "New email",
+      "stepCurrent": "Confirm current",
+      "stepNew": "Confirm new",
+      "sentTo": "We sent a 6-digit code to <1>{{email}}</1>. It expires in 10 minutes.",
+      "codeLabel": "6-Digit Code",
+      "codeFormat": "Enter the 6-digit code",
+      "verify": "Verify",
+      "finish": "Verify & Change Email",
+      "resend": "Send a new code",
+      "resent": "A new code has been sent",
+      "expired": "This request has expired. Cancel and start again.",
+      "success": "Email updated"
+    },
+    "password": {
+      "title": "Secret Passphrase",
+      "description": "Changing it signs you out on your other devices.",
+      "currentLabel": "Current Passphrase",
+      "newLabel": "New Passphrase",
+      "confirmLabel": "Confirm New Passphrase",
+      "format": "Passphrase must contain letters and numbers",
+      "hint": "At least 8 characters, with letters and numbers",
+      "same": "The new passphrase must be different from the current one",
+      "wrongCurrent": "Current passphrase is incorrect",
+      "submit": "Change Passphrase",
+      "success": "Passphrase changed",
+      "successDetail": "Your other devices have been signed out."
+    }
   },
   "campaigns": {
     "pageTitle": "Campaign Chronicles",
@@ -254,6 +302,7 @@
       "dimensions": "Grid Dimensions",
       "tiles": "Tiles",
       "symbolsCount": "Distinct Symbols",
+      "browseLocations": "Browse locations",
       "hoverHint": "Hover over a legend symbol to inspect its occurrences across the layout",
       "loreBadge": "Arcane Lore",
       "factionsPresent": "Present Factions",
@@ -529,6 +578,7 @@
       "hitDie": "Hit die d{{die}}",
       "savingThrowsLabel": "Saving throws",
       "hoverHint": "Hover over a race or class to read its details.",
+      "tapHint": "Tap a race or class to choose it and read its details.",
       "speedLabel": "Speed",
       "languagesLabel": "Languages",
       "traitsLabel": "Racial Traits",
@@ -703,6 +753,8 @@
       }
     },
     "map": {
+      "storyView": "Story",
+      "mapView": "Map",
       "show": "Show map",
       "hide": "Hide map"
     },

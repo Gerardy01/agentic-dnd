@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { Button, Empty, Tree } from 'antd';
-import { GlobalOutlined, PlusOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, GlobalOutlined, PlusOutlined } from '@ant-design/icons';
 
 // hooks
 import { useTranslation } from 'react-i18next';
+import useIsCompact from '@/hooks/global/useIsCompact';
 import useWorldMapTab from '@/hooks/workshop/world/useWorldMapTab';
 import type { UnsavedGuard } from '@/hooks/global/useUnsavedGuard';
 
 // components
+import BottomSheet from '@/components/global/BottomSheet';
 import CampaignTabSkeleton from '@/components/campaign/detail/CampaignTabSkeleton';
 import CampaignWorldMap from '@/components/campaign/detail/CampaignWorldMap';
 import DetailHeader from '@/components/workshop/shared/DetailHeader';
@@ -79,6 +82,15 @@ export default function WorldMapTab({
   } = useWorldMapTab(contentPath, world, guard, onChanged);
   const { t } = useTranslation();
 
+  const isCompact = useIsCompact();
+  // Phones and tablets only: the tree opens over the page
+  const [isTreeOpen, setIsTreeOpen] = useState<boolean>(false);
+
+  const closeTreeAnd = (act: () => void): void => {
+    setIsTreeOpen(false);
+    act();
+  };
+
   if (loading) {
     return (
       <div style={styles.skeleton}>
@@ -87,29 +99,53 @@ export default function WorldMapTab({
     );
   }
 
+  const tree = (
+    <>
+      <div style={formStyles.line}>
+        <Button size="small" icon={<PlusOutlined />} disabled={!world} onClick={() => closeTreeAnd(handleAddArea)}>
+          {t('workshop.map.addArea')}
+        </Button>
+        <Button size="small" icon={<PlusOutlined />} disabled={!selectedArea} onClick={() => closeTreeAnd(handleAddSubArea)}>
+          {t('workshop.map.addSubArea')}
+        </Button>
+        <Button size="small" icon={<PlusOutlined />} disabled={!selectedArea} onClick={() => closeTreeAnd(handleAddPlace)}>
+          {t('workshop.map.addPlace')}
+        </Button>
+      </div>
+      <Tree
+        blockNode
+        treeData={treeData}
+        selectedKeys={[selectionKey]}
+        expandedKeys={expandedKeys}
+        onExpand={handleExpand}
+        onSelect={(_, info) => {
+          handleSelectKey(String(info.node.key));
+          setIsTreeOpen(false);
+        }}
+        style={styles.tree}
+      />
+    </>
+  );
+
   return (
-    <div style={styles.layout}>
+    <div className="world-map-layout" style={styles.layout}>
       <div style={styles.side}>
-        <div style={formStyles.line}>
-          <Button size="small" icon={<PlusOutlined />} disabled={!world} onClick={handleAddArea}>
-            {t('workshop.map.addArea')}
-          </Button>
-          <Button size="small" icon={<PlusOutlined />} disabled={!selectedArea} onClick={handleAddSubArea}>
-            {t('workshop.map.addSubArea')}
-          </Button>
-          <Button size="small" icon={<PlusOutlined />} disabled={!selectedArea} onClick={handleAddPlace}>
-            {t('workshop.map.addPlace')}
-          </Button>
-        </div>
-        <Tree
-          blockNode
-          treeData={treeData}
-          selectedKeys={[selectionKey]}
-          expandedKeys={expandedKeys}
-          onExpand={handleExpand}
-          onSelect={(_, info) => handleSelectKey(String(info.node.key))}
-          style={styles.tree}
-        />
+        {isCompact ? (
+          <>
+            <Button block size="large" icon={<ApartmentOutlined />} onClick={() => setIsTreeOpen(true)}>
+              {t('campaignDetail.map.browseLocations')}
+            </Button>
+            <BottomSheet
+              isOpen={isTreeOpen}
+              title={t('campaignDetail.map.explorerTitle')}
+              onClose={() => setIsTreeOpen(false)}
+            >
+              {tree}
+            </BottomSheet>
+          </>
+        ) : (
+          tree
+        )}
 
         <Button block icon={<GlobalOutlined />} loading={drawingChart} disabled={!areas.length} onClick={handleDrawChart}>
           {t('workshop.map.drawWorld')}
@@ -128,7 +164,7 @@ export default function WorldMapTab({
         )}
       </div>
 
-      <div style={styles.main}>
+      <div className="world-map-main" style={styles.main}>
         {selection.kind === 'world' &&
           (world ? (
             <>

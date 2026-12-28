@@ -50,7 +50,7 @@ export default function CampaignClassesTab({ classes }: CampaignClassesTabProps)
   return (
     <div style={styles.container}>
       {/* Header Row */}
-      <div style={styles.header}>
+      <div className="tab-toolbar" style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
             <BookOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />

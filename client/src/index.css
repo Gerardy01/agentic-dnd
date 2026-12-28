@@ -682,3 +682,341 @@ h6,
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================
+   Phone view. useIsMobile decides, useApp sets data-viewport.
+   Most styles here are inline, which is why these need !important.
+   ========================================== */
+:root {
+  --mobile-bar-height: 60px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+.mobile-top-bar {
+  padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) 6px calc(16px + var(--safe-left));
+}
+
+.mobile-tab-bar {
+  height: calc(var(--mobile-bar-height) + var(--safe-bottom));
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+[data-viewport='mobile'] .app-content.ant-layout-content {
+  padding: 16px calc(16px + var(--safe-right)) 32px calc(16px + var(--safe-left)) !important;
+  min-height: 0 !important;
+}
+
+/* Room for the tab bar under the page */
+[data-viewport='mobile'] .app-content:has(~ .mobile-tab-bar) {
+  padding-bottom: calc(var(--mobile-bar-height) + var(--safe-bottom) + 24px) !important;
+}
+
+/* iOS zooms the page into any field with smaller text */
+[data-viewport='mobile'] :is(input, textarea, .ant-input, .ant-select, .ant-input-number) {
+  font-size: 16px !important;
+}
+
+[data-viewport='mobile'] .app-content h1 {
+  font-size: 32px !important;
+  overflow-wrap: anywhere;
+}
+
+[data-viewport='mobile'] .ant-card-body {
+  padding: 16px;
+}
+
+[data-viewport='mobile'] .dashboard-banner {
+  padding: 20px !important;
+}
+
+/* Side panels and dialogs */
+[data-viewport='mobile'] .ant-drawer-body {
+  padding: 16px;
+}
+
+[data-viewport='mobile'] .ant-drawer-footer {
+  padding-bottom: calc(8px + var(--safe-bottom));
+}
+
+.bottom-sheet .ant-drawer-section {
+  border-radius: 20px 20px 0 0;
+}
+
+.bottom-sheet .ant-drawer-body {
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.bottom-sheet .explorer-tree {
+  max-height: none !important;
+}
+
+.bottom-sheet .ant-tree .ant-tree-treenode {
+  padding-block: 4px;
+}
+
+.bottom-sheet .explorer-tree .ant-typography {
+  max-width: 44vw !important;
+}
+
+/* Buttons that finish a step stay in reach above the tab bar */
+[data-viewport='mobile'] .step-actions {
+  position: sticky;
+  bottom: calc(var(--mobile-bar-height) + var(--safe-bottom));
+  z-index: 10;
+  margin: 24px -16px 0 !important;
+  padding: 12px 16px;
+  background: var(--color-page);
+  border-top: 1px solid var(--color-border);
+}
+
+[data-viewport='mobile'] .step-actions .ant-btn {
+  flex: 1;
+}
+
+/* Character creation: the page scrolls, not a list inside it */
+[data-viewport='mobile'] .choice-list {
+  max-height: none;
+  padding-right: 0;
+}
+
+/* Campaign and blueprint pages */
+[data-viewport='mobile'] .campaign-header {
+  gap: 16px !important;
+  margin-bottom: 20px !important;
+}
+
+[data-viewport='mobile'] .campaign-heading {
+  flex: 1 1 100% !important;
+  min-width: 0 !important;
+  gap: 14px !important;
+}
+
+[data-viewport='mobile'] .campaign-logo {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 14px !important;
+}
+
+[data-viewport='mobile'] .campaign-logo .anticon {
+  font-size: 24px !important;
+}
+
+[data-viewport='mobile'] .campaign-actions {
+  width: 100%;
+  flex-wrap: wrap-reverse;
+  gap: 8px !important;
+}
+
+[data-viewport='mobile'] .campaign-actions .ant-btn {
+  flex: 1 1 auto;
+}
+
+[data-viewport='mobile'] .stats-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 14px 8px !important;
+  padding: 16px 12px !important;
+  border-radius: 16px !important;
+  margin-bottom: 20px !important;
+}
+
+[data-viewport='mobile'] .stats-strip > div {
+  align-items: center;
+  text-align: center;
+}
+
+[data-viewport='mobile'] .stats-strip span:first-child {
+  font-size: 26px !important;
+}
+
+[data-viewport='mobile'] .stats-strip span:last-child {
+  font-size: 10px !important;
+  letter-spacing: 0.3px !important;
+}
+
+/* The card's own frame would cost the content a tenth of the screen, so it runs to the edges */
+[data-viewport='mobile'] .tabs-card {
+  margin-inline: -16px;
+  padding: 0 0 8px !important;
+  border-inline: 0 !important;
+  border-radius: 0 !important;
+}
+
+[data-viewport='mobile'] form.tabs-card {
+  padding: 0 16px 16px !important;
+}
+
+[data-viewport='mobile'] .campaign-tabs .ant-tabs-content {
+  padding: 16px !important;
+}
+
+[data-viewport='mobile'] .campaign-tabs .ant-tabs-content:has(.overview-layout) {
+  padding: 0 !important;
+}
+
+[data-viewport='mobile'] .campaign-tabs .ant-tabs-tab {
+  padding: 14px 10px;
+}
+
+[data-viewport='mobile'] .overview-section {
+  padding: 20px 16px !important;
+}
+
+/* Title, filters and search above a campaign list: each on its own line, filters sharing one */
+[data-viewport='mobile'] .tab-toolbar {
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 12px !important;
+}
+
+[data-viewport='mobile'] .tab-toolbar > div:first-child {
+  min-width: 0 !important;
+}
+
+[data-viewport='mobile'] .tab-toolbar > .ant-input-affix-wrapper {
+  width: 100% !important;
+}
+
+[data-viewport='mobile'] .tab-filters > * {
+  flex: 1 1 130px;
+  width: auto !important;
+}
+
+[data-viewport='mobile'] .tab-filters > .ant-input-affix-wrapper {
+  flex-basis: 100%;
+}
+
+/* Same width as useIsCompact, where the tree opens in a sheet */
+@media (max-width: 1023px) {
+  .world-map-layout {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .world-map-layout > * {
+    flex: none !important;
+  }
+
+  .world-map-main {
+    border-left: 0 !important;
+    padding-left: 0 !important;
+  }
+}
+
+/* Play: the header, then story or map in all the room that is left. The page itself never scrolls. */
+[data-viewport='mobile'] .app-content:has(.play-page) {
+  padding: 0 !important;
+}
+
+[data-viewport='mobile'] .play-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom))
+    calc(12px + var(--safe-left));
+}
+
+[data-viewport='mobile'] .play-page h1 {
+  font-size: 20px !important;
+}
+
+/* Both share one cell, so the hidden one keeps its size and its place in the story */
+[data-viewport='mobile'] .play-layout {
+  flex: 1;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-items: stretch;
+}
+
+[data-viewport='mobile'] .play-layout > * {
+  grid-area: 1 / 1;
+  order: 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+}
+
+[data-viewport='mobile'] .play-side {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-viewport='mobile'] .play-layout.is-map-open .play-chat {
+  visibility: hidden;
+}
+
+/* Combat: the map on top, the actions scroll under it, and ending the turn is always in reach */
+[data-viewport='mobile'] .combat-screen {
+  overflow: hidden;
+  gap: 8px !important;
+  padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)) !important;
+}
+
+[data-viewport='mobile'] .combat-header {
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 6px !important;
+}
+
+[data-viewport='mobile'] .combat-body {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 10px;
+}
+
+[data-viewport='mobile'] .combat-map .poi-map:not(.is-fullscreen) .poi-map-viewport {
+  height: 34dvh !important;
+}
+
+/* The chips are already in initiative order */
+[data-viewport='mobile'] .combat-initiative {
+  display: none;
+}
+
+[data-viewport='mobile'] .combat-side {
+  padding-right: 0;
+  overscroll-behavior: contain;
+}
+
+[data-viewport='mobile'] .combat-side > * {
+  flex-shrink: 0;
+}
+
+[data-viewport='mobile'] .combat-turn-buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 10px 0 calc(10px + var(--safe-bottom));
+  background: var(--color-page);
+  border-top: 1px solid var(--color-border);
+}
+
+[data-viewport='mobile'] .combat-turn-buttons .ant-btn {
+  flex: 1;
+  height: 44px;
+}
+
+/* A phone held sideways: the two halves go side by side again */
+@media (max-height: 480px) {
+  [data-viewport='mobile'] .combat-header {
+    flex-direction: row;
+    align-items: center !important;
+    gap: 12px !important;
+  }
+
+  [data-viewport='mobile'] .combat-body {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  [data-viewport='mobile'] .combat-map .poi-map:not(.is-fullscreen) .poi-map-viewport {
+    height: calc(100dvh - 120px) !important;
+  }
+}
+
+/* A long label wraps instead of widening the page */
+[data-viewport='mobile'] .app-content .ant-tag {
+  max-width: 100%;
+  white-space: normal;
+}

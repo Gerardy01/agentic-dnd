@@ -13,6 +13,8 @@ export interface IAccountRepository {
   findOneByEmailOrUsername(email: string, username: string): Promise<Account | null>;
   create(record: CreateAccountRecord): Promise<Account>;
   updateUsername(account: Account, username: string): Promise<Account>;
+  updateEmail(account: Account, email: string): Promise<Account>;
+  updatePassword(account: Account, hashedPassword: string): Promise<Account>;
 }
 
 export class AccountRepository implements IAccountRepository {
@@ -58,6 +60,18 @@ export class AccountRepository implements IAccountRepository {
 
   async updateUsername(account: Account, username: string): Promise<Account> {
     account.username = username;
+
+    return await account.save();
+  }
+
+  async updateEmail(account: Account, email: string): Promise<Account> {
+    account.email = email;
+
+    return await account.save();
+  }
+
+  async updatePassword(account: Account, hashedPassword: string): Promise<Account> {
+    account.password = hashedPassword;
 
     return await account.save();
   }

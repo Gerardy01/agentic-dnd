@@ -1,9 +1,10 @@
 import { Button, Input, Form, Alert, Typography, Card } from 'antd';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { UserOutlined, LockOutlined, FireOutlined } from '@ant-design/icons';
+import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import useLogin from '@/hooks/login/useLogin';
 import PageLoading from '@/components/global/PageLoading';
+import D20Icon from '@/components/global/D20Icon';
 
 const { Title, Text } = Typography;
 
@@ -22,7 +23,7 @@ export default function Login() {
       <Card style={styles.card} bordered={false}>
         <div style={styles.header}>
           <div style={styles.logoBadge}>
-            <FireOutlined style={styles.logoIcon} />
+            <D20Icon style={styles.logoIcon} />
           </div>
           <Title level={2} style={styles.title}>
             {t('auth.loginTitle')}

@@ -3,18 +3,21 @@ import { IOtpAuthRepository } from '@/repositories/otpAuth.repository';
 import { IRefreshTokenRepository } from '@/repositories/refreshToken.repository';
 import { IJwtProvider } from '@/provider/jwtProvider';
 import { IEventPublisherProvider } from '@/provider/eventPublisherProvider';
-import { VerificationTokenBody } from '@/interfaces/IAuth';
-import { EventTypeEnum } from '@/utils/enums';
+import { EmailChange, EmailChangeStep, EmailChangeTokenBody, VerificationTokenBody } from '@/interfaces/IAuth';
+import { EventTypeEnum, OtpPurposeEnum } from '@/utils/enums';
 import { NotValid, WrongFormat } from '@/utils/exceptions';
 
 export interface IAuthService {
-  generateOtp(email: string): Promise<number>;
-  verifyOtp(email: string, code: number): Promise<boolean>;
+  generateOtp(email: string, purpose?: OtpPurposeEnum, newEmail?: string): Promise<number>;
+  verifyOtp(email: string, code: number, purpose?: OtpPurposeEnum): Promise<boolean>;
   generateVerificationToken(email: string): string;
   verifyVerificationToken(token: string): string;
+  generateEmailChangeToken(change: EmailChange): string;
+  verifyEmailChangeToken(token: string, accountId: string, step?: EmailChangeStep): EmailChange;
   createRefreshToken(accountId: string, userAgent?: string): Promise<string>;
   validateRefreshToken(token: string): Promise<string>;
   revokeRefreshToken(identifier: string): Promise<void>;
+  revokeOtherRefreshTokens(accountId: string, identifier: string): Promise<void>;
   generateAccessToken(account: { id: string; email: string; username: string }): string;
 }
 
@@ -26,18 +29,22 @@ export class AuthService implements IAuthService {
     private eventPublisher: IEventPublisherProvider
   ) {}
 
-  async generateOtp(email: string): Promise<number> {
+  async generateOtp(
+    email: string,
+    purpose: OtpPurposeEnum = OtpPurposeEnum.LOGIN,
+    newEmail?: string
+  ): Promise<number> {
     const normalizedEmail = email.toLowerCase().trim();
 
     // Revoke existing active OTPs for this email to prevent multiple valid codes
-    await this.otpAuthRepository.revokeAllActiveBySendTo(normalizedEmail);
+    await this.otpAuthRepository.revokeAllActiveBySendTo(normalizedEmail, purpose);
 
     // Loop to ensure randomly generated 6-digit OTP does not collide with active ones in DB
     let code: number = 0;
     while (true) {
       code = Math.floor(100000 + Math.random() * 900000);
 
-      const existingActiveOtp = await this.otpAuthRepository.findActiveBySendToAndCode(normalizedEmail, code);
+      const existingActiveOtp = await this.otpAuthRepository.findActiveBySendToAndCode(normalizedEmail, code, purpose);
 
       if (!existingActiveOtp) {
         break;
@@ -49,6 +56,7 @@ export class AuthService implements IAuthService {
     await this.otpAuthRepository.create({
       code,
       send_to: normalizedEmail,
+      purpose,
       expires_at: expiresAt,
       revoked: false,
     });
@@ -57,15 +65,21 @@ export class AuthService implements IAuthService {
     this.eventPublisher.publish(EventTypeEnum.OTP_GENERATED, {
       email: normalizedEmail,
       code,
+      purpose,
+      newEmail,
     });
 
     return code;
   }
 
-  async verifyOtp(email: string, code: number): Promise<boolean> {
+  async verifyOtp(
+    email: string,
+    code: number,
+    purpose: OtpPurposeEnum = OtpPurposeEnum.LOGIN
+  ): Promise<boolean> {
     const normalizedEmail = email.toLowerCase().trim();
 
-    const otpRecord = await this.otpAuthRepository.findActiveBySendToAndCode(normalizedEmail, code);
+    const otpRecord = await this.otpAuthRepository.findActiveBySendToAndCode(normalizedEmail, code, purpose);
 
     if (!otpRecord) {
       throw new WrongFormat('Invalid or expired OTP code');
@@ -94,6 +108,32 @@ export class AuthService implements IAuthService {
     } catch (error) {
       throw new NotValid('Verification token is invalid or expired');
     }
+  }
+
+  generateEmailChangeToken(change: EmailChange): string {
+    const payload: EmailChangeTokenBody = { ...change, type: 'email_change' };
+    return this.jwtProvider.sign(payload, '30m');
+  }
+
+  verifyEmailChangeToken(token: string, accountId: string, step?: EmailChangeStep): EmailChange {
+    let decoded: EmailChangeTokenBody;
+    try {
+      decoded = this.jwtProvider.verify<EmailChangeTokenBody>(token);
+    } catch (error) {
+      throw new NotValid('Email change request is invalid or expired');
+    }
+
+    const isForStep = !step || decoded.step === step;
+    if (decoded.type !== 'email_change' || decoded.changeFor !== accountId || !isForStep) {
+      throw new NotValid('Email change request is invalid or expired');
+    }
+
+    return {
+      changeFor: decoded.changeFor,
+      currentEmail: decoded.currentEmail,
+      newEmail: decoded.newEmail,
+      step: decoded.step,
+    };
   }
 
   async createRefreshToken(accountId: string, userAgent?: string): Promise<string> {
@@ -129,6 +169,11 @@ export class AuthService implements IAuthService {
     }
 
     await this.refreshTokenRepository.revoke(tokenRecord);
+  }
+
+  /** Signs out every other session of the account */
+  async revokeOtherRefreshTokens(accountId: string, identifier: string): Promise<void> {
+    await this.refreshTokenRepository.revokeAllByAccountIdExcept(accountId, identifier);
   }
 
   generateAccessToken(account: { id: string; email: string; username: string }): string {

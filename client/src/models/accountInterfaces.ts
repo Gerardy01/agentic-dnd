@@ -7,6 +7,28 @@ export interface UpdateUsernameDTO {
   username: string;
 }
 
+export interface RequestEmailChangeDTO {
+  newEmail: string;
+}
+
+export interface ConfirmEmailChangeDTO {
+  code: number;
+  emailChangeToken: string;
+}
+
+export interface ResendEmailChangeDTO {
+  emailChangeToken: string;
+}
+
+export interface UpdatePasswordDTO {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export type EmailChangeTokenReturn = {
+  emailChangeToken: string;
+};
+
 export interface AccountStateDTO {
   accountId: string;
   username: string;
@@ -23,7 +45,7 @@ export type CreateAccountReturn = {
   verificationToken: string;
 };
 
-export type UpdateUsernameReturn = {
+export type UpdateAccountReturn = {
   account: AccountDataReturn;
   accessToken: string;
 };

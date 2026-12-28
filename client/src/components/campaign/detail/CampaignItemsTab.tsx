@@ -61,7 +61,7 @@ export default function CampaignItemsTab({ items }: CampaignItemsTabProps) {
   return (
     <div style={styles.container}>
       {/* Header Row */}
-      <div style={styles.header}>
+      <div className="tab-toolbar" style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
             <GiftOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />
@@ -72,7 +72,7 @@ export default function CampaignItemsTab({ items }: CampaignItemsTabProps) {
           </Paragraph>
         </div>
 
-        <div style={styles.filterGroup}>
+        <div className="tab-filters" style={styles.filterGroup}>
           <Select
             value={typeFilter}
             onChange={setTypeFilter}
@@ -602,6 +602,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   modalBadgeRow: {
     display: 'flex',

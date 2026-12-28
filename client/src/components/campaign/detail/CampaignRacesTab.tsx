@@ -37,7 +37,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
   return (
     <div style={styles.container}>
       {/* Header Row */}
-      <div style={styles.header}>
+      <div className="tab-toolbar" style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
             <UserOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />
@@ -423,6 +423,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: '0 0 20px rgba(var(--color-crimson-rgb), 0.3)',
+    flexShrink: 0,
   },
   modalBadgeRow: {
     display: 'flex',

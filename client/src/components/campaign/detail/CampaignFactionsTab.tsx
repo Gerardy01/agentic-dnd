@@ -37,7 +37,7 @@ export default function CampaignFactionsTab({ factions }: CampaignFactionsTabPro
   return (
     <div style={styles.container}>
       {/* Header Row */}
-      <div style={styles.header}>
+      <div className="tab-toolbar" style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
             <TeamOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />

@@ -261,3 +261,11 @@ export const CombatEffectKindEnum = {
   EFFECT: 'effect',
 } as const;
 export type CombatEffectKindType = (typeof CombatEffectKindEnum)[keyof typeof CombatEffectKindEnum];
+
+/** Settings: where changing the email stands. A code is sent to the current address, then to the new one */
+export const EmailChangeStepEnum = {
+  REQUEST: 'request',
+  CURRENT: 'current',
+  NEW: 'new',
+} as const;
+export type EmailChangeStepType = (typeof EmailChangeStepEnum)[keyof typeof EmailChangeStepEnum];

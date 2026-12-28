@@ -23,6 +23,7 @@ import Workshop from '@/pages/Workshop';
 import CreateBlueprint from '@/pages/CreateBlueprint';
 import BlueprintEditor from '@/pages/BlueprintEditor';
 import BlueprintClassForm from '@/pages/BlueprintClassForm';
+import Settings from '@/pages/Settings';
 
 // A data router, which asking before unsaved changes are lost (useBlocker) needs
 const router = createBrowserRouter(
@@ -52,7 +53,7 @@ const router = createBrowserRouter(
             <Route path="/workshop/:id" element={<BlueprintEditor />} />
             <Route path="/workshop/:id/class/new" element={<BlueprintClassForm />} />
             <Route path="/workshop/:id/class/:classId" element={<BlueprintClassForm />} />
-            <Route path="/settings" element={<Dashboard />} />
+            <Route path="/settings" element={<Settings />} />
           </Route>
         </Route>
       </Route>

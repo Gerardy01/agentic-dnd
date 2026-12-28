@@ -8,6 +8,7 @@ interface AccountState {
   setAccount: (account: AccountStateDTO) => void;
   removeAccount: () => void;
   setUsername: (username: string) => void;
+  setEmail: (email: string) => void;
 }
 
 const useAccountStore = create<AccountState>((set) => ({
@@ -17,6 +18,7 @@ const useAccountStore = create<AccountState>((set) => ({
   setAccount: (account: AccountStateDTO) => set({ ...account }),
   removeAccount: () => set({ accountId: '', username: '', email: '' }),
   setUsername: (username: string) => set({ username }),
+  setEmail: (email: string) => set({ email }),
 }));
 
 export default useAccountStore;

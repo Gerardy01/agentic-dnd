@@ -207,9 +207,9 @@ export default function CampaignDetail() {
         {t('campaignDetail.backToCampaigns')}
       </Button>
 
-      <header style={styles.header}>
-        <div style={styles.headerLeft}>
-          <div style={styles.logoBadge}>
+      <header className="campaign-header" style={styles.header}>
+        <div className="campaign-heading" style={styles.headerLeft}>
+          <div className="campaign-logo" style={styles.logoBadge}>
             <FireOutlined style={styles.logoIcon} />
           </div>
           <div style={styles.headerText}>
@@ -231,7 +231,7 @@ export default function CampaignDetail() {
           </div>
         </div>
 
-        <div style={styles.headerActions}>
+        <div className="campaign-actions" style={styles.headerActions}>
           <Button
             danger
             type="text"
@@ -286,7 +286,7 @@ export default function CampaignDetail() {
 
       <CampaignStatsStrip stats={stats} />
 
-      <div style={styles.tabsCard}>
+      <div className="tabs-card" style={styles.tabsCard}>
         {isEditing ? (
           <CampaignEditor campaignId={campaign.id} onChanged={handleContentChanged} />
         ) : (

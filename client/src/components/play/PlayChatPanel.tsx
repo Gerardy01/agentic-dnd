@@ -3,6 +3,7 @@ import { SendOutlined } from '@ant-design/icons';
 
 // hooks
 import { useTranslation } from 'react-i18next';
+import useIsMobile from '@/hooks/global/useIsMobile';
 import usePlayChatPanel from '@/hooks/play/usePlayChatPanel';
 
 // components
@@ -63,6 +64,7 @@ export default function PlayChatPanel({
   onReviewQuest,
 }: Props): React.JSX.Element {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const {
     scrollerRef,
     entries,
@@ -141,8 +143,14 @@ export default function PlayChatPanel({
           maxLength={MAX_MESSAGE_LENGTH}
           disabled={isTurnRunning || Boolean(pendingCheck)}
         />
-        <Button type="primary" icon={<SendOutlined />} disabled={!canSend} onClick={handleSend}>
-          {t('campaignPlay.chat.send')}
+        <Button
+          type="primary"
+          icon={<SendOutlined />}
+          aria-label={t('campaignPlay.chat.send')}
+          disabled={!canSend}
+          onClick={handleSend}
+        >
+          {isMobile ? null : t('campaignPlay.chat.send')}
         </Button>
       </div>
     </section>

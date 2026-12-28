@@ -1,6 +1,10 @@
+import { Fragment } from 'react';
 import { Empty, Form, Input, Popover, Select, Tag } from 'antd';
 import { CrownOutlined, ToolOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+
+// hooks
+import useIsMobile from '@/hooks/global/useIsMobile';
 
 // constants
 import { ALIGNMENTS } from '@/constants/dndRules';
@@ -116,6 +120,7 @@ export default function CharacterOriginStep({
   onSelectClass,
 }: Props): React.JSX.Element {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
 
   return (
     <div>
@@ -143,7 +148,7 @@ export default function CharacterOriginStep({
         </div>
       </Form>
 
-      <p style={styles.hint}>{t('createCharacter.origin.hoverHint')}</p>
+      <p style={styles.hint}>{t(isMobile ? 'createCharacter.origin.tapHint' : 'createCharacter.origin.hoverHint')}</p>
 
       <div className="origin-lists">
         <section>
@@ -155,22 +160,30 @@ export default function CharacterOriginStep({
           ) : (
             <div className="choice-list">
               {races.map((race) => (
-                <Popover
-                  key={race.id}
-                  placement="right"
-                  mouseEnterDelay={0.15}
-                  styles={{ container: { width: POPOVER_WIDTH, maxWidth: '90vw' } }}
-                  content={<RaceDetail race={race} />}
-                >
-                  <button
-                    type="button"
-                    className={`choice-row${race.id === selectedRaceId ? ' is-selected' : ''}`}
-                    onClick={() => onSelectRace(race.id)}
+                <Fragment key={race.id}>
+                  <Popover
+                    // Touch has no hover: the phone view opens the details under the chosen row instead
+                    open={isMobile ? false : undefined}
+                    placement="right"
+                    mouseEnterDelay={0.15}
+                    styles={{ container: { width: POPOVER_WIDTH, maxWidth: '90vw' } }}
+                    content={<RaceDetail race={race} />}
                   >
-                    <span style={styles.rowName}>{race.name}</span>
-                    <span style={styles.rowMeta}>{race.speed} ft</span>
-                  </button>
-                </Popover>
+                    <button
+                      type="button"
+                      className={`choice-row${race.id === selectedRaceId ? ' is-selected' : ''}`}
+                      onClick={() => onSelectRace(race.id)}
+                    >
+                      <span style={styles.rowName}>{race.name}</span>
+                      <span style={styles.rowMeta}>{race.speed} ft</span>
+                    </button>
+                  </Popover>
+                  {isMobile && race.id === selectedRaceId && (
+                    <div style={styles.inlineDetail}>
+                      <RaceDetail race={race} />
+                    </div>
+                  )}
+                </Fragment>
               ))}
             </div>
           )}
@@ -185,29 +198,37 @@ export default function CharacterOriginStep({
           ) : (
             <div className="choice-list">
               {classes.map((cls) => (
-                <Popover
-                  key={cls.id}
-                  placement="left"
-                  mouseEnterDelay={0.15}
-                  styles={{ container: { width: POPOVER_WIDTH, maxWidth: '90vw' } }}
-                  content={<ClassDetail cls={cls} />}
-                >
-                  <button
-                    type="button"
-                    className={`choice-row${cls.id === selectedClassId ? ' is-selected' : ''}`}
-                    onClick={() => onSelectClass(cls.id)}
+                <Fragment key={cls.id}>
+                  <Popover
+                    // Touch has no hover: the phone view opens the details under the chosen row instead
+                    open={isMobile ? false : undefined}
+                    placement="left"
+                    mouseEnterDelay={0.15}
+                    styles={{ container: { width: POPOVER_WIDTH, maxWidth: '90vw' } }}
+                    content={<ClassDetail cls={cls} />}
                   >
-                    <span style={styles.rowName}>{cls.name}</span>
-                    <span>
-                      <Tag style={styles.rowTag}>{t('createCharacter.origin.hitDie', { die: cls.hitDie })}</Tag>
-                      {cls.spellcastingProperties && (
-                        <Tag color="purple" style={styles.rowTag}>
-                          {t('createCharacter.origin.spellcaster')}
-                        </Tag>
-                      )}
-                    </span>
-                  </button>
-                </Popover>
+                    <button
+                      type="button"
+                      className={`choice-row${cls.id === selectedClassId ? ' is-selected' : ''}`}
+                      onClick={() => onSelectClass(cls.id)}
+                    >
+                      <span style={styles.rowName}>{cls.name}</span>
+                      <span>
+                        <Tag style={styles.rowTag}>{t('createCharacter.origin.hitDie', { die: cls.hitDie })}</Tag>
+                        {cls.spellcastingProperties && (
+                          <Tag color="purple" style={styles.rowTag}>
+                            {t('createCharacter.origin.spellcaster')}
+                          </Tag>
+                        )}
+                      </span>
+                    </button>
+                  </Popover>
+                  {isMobile && cls.id === selectedClassId && (
+                    <div style={styles.inlineDetail}>
+                      <ClassDetail cls={cls} />
+                    </div>
+                  )}
+                </Fragment>
               ))}
             </div>
           )}
@@ -244,6 +265,10 @@ const styles: { [key: string]: React.CSSProperties } = {
   rowTag: {
     marginInlineEnd: 0,
     marginInlineStart: '4px',
+  },
+  inlineDetail: {
+    padding: '4px 14px 10px',
+    borderLeft: `3px solid ${palette.crimson}`,
   },
   detail: {
     maxHeight: '60vh',

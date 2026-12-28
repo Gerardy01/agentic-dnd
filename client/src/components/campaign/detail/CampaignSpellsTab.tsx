@@ -50,7 +50,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
   return (
     <div style={styles.container}>
       {/* Header Row */}
-      <div style={styles.header}>
+      <div className="tab-toolbar" style={styles.header}>
         <div style={styles.headerText}>
           <Title level={3} style={styles.title}>
             <ThunderboltOutlined style={{ marginRight: 8, color: 'var(--color-crimson)' }} />
@@ -61,7 +61,7 @@ export default function CampaignSpellsTab({ spells }: CampaignSpellsTabProps): R
           </Paragraph>
         </div>
 
-        <div style={styles.filterGroup}>
+        <div className="tab-filters" style={styles.filterGroup}>
           <Select value={levelFilter} onChange={setLevelFilter} style={styles.filterSelect} options={levelOptions} />
           <Select value={schoolFilter} onChange={setSchoolFilter} style={styles.filterSelect} options={schoolOptions} />
           <Select value={attackFilter} onChange={setAttackFilter} style={styles.attackFilterSelect} options={attackOptions} />
@@ -506,6 +506,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   modalBadgeRow: {
     display: 'flex',
