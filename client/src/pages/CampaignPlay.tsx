@@ -42,6 +42,7 @@ export default function CampaignPlay(): React.JSX.Element {
     pendingCheck,
     isRolling,
     handleRollCheck,
+    handleDiceSettled,
     isMapOpen,
     isCharacterOpen,
     isJournalOpen,
@@ -139,6 +140,7 @@ export default function CampaignPlay(): React.JSX.Element {
           pendingCheck={pendingCheck}
           isRolling={isRolling}
           onRollCheck={handleRollCheck}
+          onDiceSettled={handleDiceSettled}
           pendingGrantIds={pendingGrantIds}
           offeredQuestIds={offeredQuestIds}
           onSend={handleSendMessage}
@@ -165,7 +167,7 @@ export default function CampaignPlay(): React.JSX.Element {
       <CharacterDrawer
         campaignId={campaignId}
         isOpen={isCharacterOpen}
-        isLocked={isTurnRunning}
+        isLocked={isTurnRunning || isRolling}
         currencyName={playState.currencyName}
         onClose={handleToggleCharacter}
         onChanged={handleCharacterChanged}
@@ -181,7 +183,7 @@ export default function CampaignPlay(): React.JSX.Element {
         isOpen={isTokenPanelOpen}
         tokens={selectedTokens}
         currencyName={playState.currencyName}
-        isLocked={isTurnRunning || Boolean(combat)}
+        isLocked={isTurnRunning || isRolling || Boolean(combat)}
         isStartingCombat={isStartingCombat}
         onClose={handleCloseTokenPanel}
         onAttack={handleAttackToken}

@@ -25,13 +25,12 @@ const OUTCOME_COLORS: Record<CheckOutcomeType, string> = {
 
 interface Props {
   check: CheckCard;
-  /** Set on the card that is waiting for the player: rolls, or continues after a roll */
-  onAct?: () => void;
-  isRolling?: boolean;
+  /** Set on the card that is waiting for the player: tells the DM of a roll again */
+  onContinue?: () => void;
   isBusy?: boolean;
 }
 
-export default function PlayCheckCard({ check, onAct, isRolling = false, isBusy = false }: Props): React.JSX.Element {
+export default function PlayCheckCard({ check, onContinue, isBusy = false }: Props): React.JSX.Element {
   const { t } = useTranslation();
   const { roll } = check;
 
@@ -75,8 +74,7 @@ export default function PlayCheckCard({ check, onAct, isRolling = false, isBusy 
             {roll.dice.map((value, index) => (
               <span
                 key={index}
-                className={onAct ? 'play-die play-die-fresh' : 'play-die'}
-                style={index === keptIndex ? undefined : styles.dropped}
+                className={index === keptIndex ? 'play-die' : 'play-die is-dropped'}
               >
                 {value}
               </span>
@@ -92,11 +90,9 @@ export default function PlayCheckCard({ check, onAct, isRolling = false, isBusy 
         <div style={styles.total}>{t('campaignPlay.check.total', { value: formatModifier(check.modifier) })}</div>
       )}
 
-      {onAct && !(roll && isBusy) && (
-        <Button type="primary" style={styles.action} loading={isRolling} disabled={isBusy} onClick={onAct}>
-          {roll
-            ? t('campaignPlay.check.continue')
-            : t(check.mode === RollModeEnum.NORMAL ? 'campaignPlay.check.roll' : 'campaignPlay.check.rollTwo')}
+      {onContinue && roll && !isBusy && (
+        <Button type="primary" style={styles.action} onClick={onContinue}>
+          {t('campaignPlay.check.continue')}
         </Button>
       )}
     </section>
@@ -140,10 +136,6 @@ const styles: { [key: string]: React.CSSProperties } = {
   dice: {
     display: 'flex',
     gap: '6px',
-  },
-  dropped: {
-    opacity: 0.4,
-    textDecoration: 'line-through',
   },
   total: {
     fontSize: '15px',

@@ -56,6 +56,7 @@ interface UseCampaignPlayReturn {
   pendingCheck: CheckCard | null;
   isRolling: boolean;
   handleRollCheck: () => Promise<void>;
+  handleDiceSettled: () => void;
   isMapOpen: boolean;
   isCharacterOpen: boolean;
   isJournalOpen: boolean;
@@ -96,6 +97,9 @@ interface UseCampaignPlayReturn {
   handleCombatFinished: () => Promise<void>;
 }
 
+/** The story goes on after this long even if the dice were not seen landing, e.g. in a hidden tab, in ms */
+const DICE_LANDING_LIMIT = 8000;
+
 // Scrolling can ask for the same page again before the first answer is on screen
 const prependNew = <T extends { id: number }>(older: T[], current: T[]): T[] => {
   const shownIds = new Set(current.map((entry) => entry.id));
@@ -125,6 +129,7 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
   const [isSending, setIsSending] = useState<boolean>(false);
   const [pendingCheck, setPendingCheck] = useState<CheckCard | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
+  const diceLandedRef = useRef<() => void>(() => undefined);
   const [isMapOpen, setIsMapOpen] = useState<boolean>(false);
   const [isCharacterOpen, setIsCharacterOpen] = useState<boolean>(false);
   const [isJournalOpen, setIsJournalOpen] = useState<boolean>(false);
@@ -364,7 +369,13 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
         }
 
         check = rolled;
+        const diceLanded = new Promise<void>((resolve) => {
+          diceLandedRef.current = resolve;
+          setTimeout(resolve, DICE_LANDING_LIMIT);
+        });
         setPendingCheck(rolled);
+        // The DM hears of the roll only once the player has seen it
+        await diceLanded;
       } finally {
         setIsRolling(false);
       }
@@ -397,6 +408,8 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
       setIsSending(false);
     }
   };
+
+  const handleDiceSettled = (): void => diceLandedRef.current();
 
   const handleLoadOlder = async (): Promise<boolean> => {
     const firstTurn = messages[0]?.turnNumber;
@@ -578,6 +591,7 @@ export default function useCampaignPlay(): UseCampaignPlayReturn {
     pendingCheck,
     isRolling,
     handleRollCheck,
+    handleDiceSettled,
     isMapOpen,
     isCharacterOpen,
     isJournalOpen,

@@ -725,7 +725,6 @@
       "roll": "Roll d20",
       "rollTwo": "Roll 2d20",
       "continue": "Continue the story",
-      "blocked": "Roll the check to continue",
       "bonus": "{{ability}} {{value}}",
       "proficiency": "proficiency {{value}}",
       "total": "Your bonus: {{value}}",

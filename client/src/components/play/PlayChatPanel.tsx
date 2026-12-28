@@ -9,6 +9,7 @@ import usePlayChatPanel from '@/hooks/play/usePlayChatPanel';
 // components
 import PlayActionLine from '@/components/play/PlayActionLine';
 import PlayCheckCard from '@/components/play/PlayCheckCard';
+import PlayCheckTray from '@/components/play/PlayCheckTray';
 import PlayCombatReport from '@/components/play/combat/PlayCombatReport';
 import PlayMessage from '@/components/play/PlayMessage';
 
@@ -36,6 +37,7 @@ interface Props {
   pendingCheck: CheckCard | null;
   isRolling: boolean;
   onRollCheck: () => void;
+  onDiceSettled: () => void;
   pendingGrantIds: number[];
   offeredQuestIds: number[];
   onSend: (message: string) => Promise<boolean>;
@@ -56,6 +58,7 @@ export default function PlayChatPanel({
   pendingCheck,
   isRolling,
   onRollCheck,
+  onDiceSettled,
   pendingGrantIds,
   offeredQuestIds,
   onSend,
@@ -78,7 +81,7 @@ export default function PlayChatPanel({
     handleSend,
   } = usePlayChatPanel(messages, actions, isTurnRunning, onSend, hasOlderMessages, onLoadOlder, pendingCheck);
 
-  const placeholder = t(pendingCheck ? 'campaignPlay.check.blocked' : 'campaignPlay.chat.placeholder');
+  const placeholder = t('campaignPlay.chat.placeholder');
 
   return (
     <section className="play-chat" style={styles.panel}>
@@ -116,10 +119,6 @@ export default function PlayChatPanel({
           );
         })}
 
-        {pendingCheck && (
-          <PlayCheckCard check={pendingCheck} onAct={onRollCheck} isRolling={isRolling} isBusy={isTurnRunning} />
-        )}
-
         {isTurnRunning && (
           <div style={styles.thinking}>
             <Spin size="small" />
@@ -132,27 +131,38 @@ export default function PlayChatPanel({
         )}
       </div>
 
-      <div style={styles.composer}>
-        <Input.TextArea
-          value={draft}
-          onChange={(event) => handleDraftChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          autoSize={{ minRows: 1, maxRows: 5 }}
-          maxLength={MAX_MESSAGE_LENGTH}
-          disabled={isTurnRunning || Boolean(pendingCheck)}
+      {pendingCheck ? (
+        <PlayCheckTray
+          key={pendingCheck.id}
+          check={pendingCheck}
+          isRolling={isRolling}
+          isBusy={isTurnRunning}
+          onAct={onRollCheck}
+          onDiceSettled={onDiceSettled}
         />
-        <Button
-          type="primary"
-          icon={<SendOutlined />}
-          aria-label={t('campaignPlay.chat.send')}
-          disabled={!canSend}
-          onClick={handleSend}
-        >
-          {isMobile ? null : t('campaignPlay.chat.send')}
-        </Button>
-      </div>
+      ) : (
+        <div style={styles.composer}>
+          <Input.TextArea
+            value={draft}
+            onChange={(event) => handleDraftChange(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            autoSize={{ minRows: 1, maxRows: 5 }}
+            maxLength={MAX_MESSAGE_LENGTH}
+            disabled={isTurnRunning}
+          />
+          <Button
+            type="primary"
+            icon={<SendOutlined />}
+            aria-label={t('campaignPlay.chat.send')}
+            disabled={!canSend}
+            onClick={handleSend}
+          >
+            {isMobile ? null : t('campaignPlay.chat.send')}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
