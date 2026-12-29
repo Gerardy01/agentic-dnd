@@ -58,7 +58,12 @@
     "verifiedText": "欢迎来到 Agentic D&D 世界。",
     "noVerificationEmail": "本次验证没有关联的邮箱，请重新登录。",
     "noVerificationToken": "未找到有效的验证令牌，请返回城门重新登录。",
-    "codeFormat": "请输入 6 位数字封印码"
+    "codeFormat": "请输入 6 位数字封印码",
+    "google": {
+      "or": "或",
+      "rejected": "无法验证 Google 登录，请重试。",
+      "unavailable": "Google 登录暂时不可用。"
+    }
   },
   "initModal": {
     "badge": "命名仪式",

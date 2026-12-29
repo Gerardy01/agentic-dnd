@@ -130,7 +130,7 @@ import {
   campaignClassSpellRows,
 } from '@/repositories';
 
-export const accountService = new AccountService(accountRepository, bcryptHashProvider, validatorProvider);
+export const accountService = new AccountService(accountRepository, bcryptHashProvider, validatorProvider, cryptProvider);
 export const authService = new AuthService(otpAuthRepository, refreshTokenRepository, jwtProvider, eventPublisherProvider);
 export const notificationService = new NotificationService(emailProvider, eventPublisherProvider);
 

@@ -1,6 +1,7 @@
 import { Account } from '@/models';
 import { IAccountRepository } from '@/repositories/account.repository';
 import { IHashProvider } from '@/provider/hashProvider';
+import { ICryptProvider } from '@/provider/cryptProvider';
 import { IValidatorProvider } from '@/provider/validatorProvider';
 import { CreateAccountDTO, AccountDataReturn, AccountWithPassword } from '@/interfaces/IAccount';
 import { ExistData, DataNotFound, NotValid, WrongFormat } from '@/utils/exceptions';
@@ -9,6 +10,9 @@ export interface IAccountService {
   createAccount(data: CreateAccountDTO): Promise<AccountDataReturn>;
   getAccountById(id: string): Promise<AccountDataReturn>;
   getAccountByIdentifier(identifier: string): Promise<AccountWithPassword>;
+  /** By email only: another player's name may look like this email */
+  getAccountByEmail(email: string): Promise<AccountDataReturn>;
+  getOrCreateByConfirmedEmail(email: string): Promise<AccountDataReturn>;
   updateUsername(accountId: string, username: string): Promise<AccountDataReturn>;
   checkNewEmail(accountId: string, newEmail: string): Promise<{ currentEmail: string; newEmail: string }>;
   updateEmail(accountId: string, currentEmail: string, newEmail: string): Promise<AccountDataReturn>;
@@ -20,7 +24,8 @@ export class AccountService implements IAccountService {
   constructor(
     private accountRepository: IAccountRepository,
     private hashProvider: IHashProvider,
-    private validatorProvider: IValidatorProvider
+    private validatorProvider: IValidatorProvider,
+    private cryptProvider: ICryptProvider
   ) {}
 
   async createAccount(data: CreateAccountDTO): Promise<AccountDataReturn> {
@@ -186,6 +191,34 @@ export class AccountService implements IAccountService {
       email: account.email,
       createdAt: account.created_at,
     };
+  }
+
+  async getAccountByEmail(email: string): Promise<AccountDataReturn> {
+    const account = await this.accountRepository.findOneByEmail(email.toLowerCase().trim());
+
+    if (!account) {
+      throw new DataNotFound('Account not found');
+    }
+
+    return {
+      id: account.id,
+      username: account.username,
+      email: account.email,
+      createdAt: account.created_at,
+    };
+  }
+
+  /** For an email that an identity provider vouches for. A new account gets a password nobody knows. */
+  async getOrCreateByConfirmedEmail(email: string): Promise<AccountDataReturn> {
+    try {
+      return await this.getAccountByEmail(email);
+    } catch (e) {
+      if (!(e instanceof DataNotFound)) throw e;
+    }
+
+    // The ending satisfies the password format, whatever the random part holds
+    const password = `${this.cryptProvider.randomBytes(32).toString('base64url')}a1`;
+    return await this.createAccount({ email, password });
   }
 
   async getAccountByIdentifier(identifier: string): Promise<AccountWithPassword> {

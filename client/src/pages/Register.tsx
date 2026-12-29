@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MailOutlined, LockOutlined } from '@ant-design/icons';
 import useRegister from '@/hooks/register/useRegister';
+import GoogleLogin from '@/components/login/GoogleLogin';
 import D20Icon from '@/components/global/D20Icon';
 
 const { Title, Text } = Typography;
@@ -109,6 +110,8 @@ export default function Register() {
             {t('auth.inscribeMe')}
           </Button>
         </Form>
+
+        <GoogleLogin />
 
         <div style={styles.footer}>
           <Text style={styles.footerText}>

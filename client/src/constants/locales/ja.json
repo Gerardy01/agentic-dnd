@@ -58,7 +58,12 @@
     "verifiedText": "Agentic D&Dの世界へようこそ。",
     "noVerificationEmail": "この認証に紐づくメールアドレスがありません。もう一度ログインしてください。",
     "noVerificationToken": "有効な認証トークンが見つかりません。門に戻ってもう一度サインインしてください。",
-    "codeFormat": "6桁の数字の封印コードを入力してください"
+    "codeFormat": "6桁の数字の封印コードを入力してください",
+    "google": {
+      "or": "または",
+      "rejected": "Googleログインを確認できませんでした。もう一度お試しください。",
+      "unavailable": "現在Googleログインを利用できません。"
+    }
   },
   "initModal": {
     "badge": "命名の儀",

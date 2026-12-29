@@ -3,6 +3,8 @@ import { catchFetchError } from '@/utils/utility';
 import type { FetchResponse, ErrorResponse } from '@/models/globalInterfaces';
 import type {
   LoginDTO,
+  GoogleLoginDTO,
+  GoogleLoginReturn,
   VerifyOtpDTO,
   GetOtpDTO,
   VerificationTokenReturn,
@@ -13,6 +15,15 @@ export class AuthApi {
   async login(data: LoginDTO): Promise<[undefined, VerificationTokenReturn] | [ErrorResponse]> {
     const [error, res] = await catchFetchError(
       axiosPublic.post<FetchResponse<VerificationTokenReturn>>('/login', data)
+    );
+
+    if (error) return [error];
+    return [undefined, res.data.data];
+  }
+
+  async loginWithGoogle(data: GoogleLoginDTO): Promise<[undefined, GoogleLoginReturn] | [ErrorResponse]> {
+    const [error, res] = await catchFetchError(
+      axiosPublic.post<FetchResponse<GoogleLoginReturn>>('/login/google', data)
     );
 
     if (error) return [error];

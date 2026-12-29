@@ -10,6 +10,11 @@ export interface LoginDTO {
   password: string;
 }
 
+export interface GoogleLoginDTO {
+  /** The ID token that Google's button hands to the browser */
+  credential: string;
+}
+
 export interface VerifyOtpDTO {
   code: number;
   verificationToken: string;
@@ -46,6 +51,10 @@ export type EmailChange = Omit<EmailChangeTokenBody, 'type'>;
 
 export type VerificationTokenReturn = {
   verificationToken: string;
+};
+
+export type GoogleLoginReturn = VerificationTokenReturn & {
+  email: string;
 };
 
 export type TokenReturn = {

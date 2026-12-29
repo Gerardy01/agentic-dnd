@@ -58,7 +58,12 @@
     "verifiedText": "Selamat datang di Negeri Agentic D&D.",
     "noVerificationEmail": "Tidak ada email yang terkait dengan sesi verifikasi ini. Silakan masuk lagi.",
     "noVerificationToken": "Token verifikasi aktif tidak ditemukan. Kembalilah ke gerbang dan masuk lagi.",
-    "codeFormat": "Harus berupa kode segel angka 6 digit"
+    "codeFormat": "Harus berupa kode segel angka 6 digit",
+    "google": {
+      "or": "atau",
+      "rejected": "Login Google tidak bisa diverifikasi. Silakan coba lagi.",
+      "unavailable": "Login Google sedang tidak tersedia."
+    }
   },
   "initModal": {
     "badge": "Ritus Jati Diri",

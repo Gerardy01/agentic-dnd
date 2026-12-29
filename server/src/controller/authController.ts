@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { authOrchestration } from '@/orchestration';
-import { DataNotFound, WrongFormat, NotValid } from '@/utils/exceptions';
+import { DataNotFound, UpstreamFailure, WrongFormat, NotValid } from '@/utils/exceptions';
 
 class AuthController {
   static async login(req: Request, res: Response) {
@@ -28,6 +28,30 @@ class AuthController {
         userMessage: '500',
         errors: e instanceof Error ? e.message : e,
       });
+    }
+  }
+
+  static async loginWithGoogle(req: Request, res: Response) {
+    try {
+      const data = await authOrchestration.loginWithGoogle(req.body);
+
+      return res.status(200).json({
+        status: 'success',
+        message: 'Google sign-in verified. Verification OTP sent.',
+        userMessage: '',
+        data,
+      });
+    } catch (e) {
+      if (e instanceof NotValid) {
+        return res.status(401).json({ status: 'failed', message: e.message, userMessage: 'AUTH008' });
+      }
+
+      if (e instanceof UpstreamFailure) {
+        return res.status(503).json({ status: 'failed', message: e.message, userMessage: 'AUTH009' });
+      }
+
+      console.error(e);
+      return res.status(500).json({ status: 'failed', message: 'Internal server error', userMessage: '500' });
     }
   }
 

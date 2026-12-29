@@ -58,7 +58,12 @@
     "verifiedText": "Welcome to the Agentic D&D Realm.",
     "noVerificationEmail": "No email associated with this verification session. Please log in again.",
     "noVerificationToken": "No active verification token detected. Please return to the gate and sign in again.",
-    "codeFormat": "Must be a 6-digit numeric seal code"
+    "codeFormat": "Must be a 6-digit numeric seal code",
+    "google": {
+      "or": "or",
+      "rejected": "Google sign-in could not be verified. Please try again.",
+      "unavailable": "Google sign-in is not available right now."
+    }
   },
   "initModal": {
     "badge": "Identity Rite",

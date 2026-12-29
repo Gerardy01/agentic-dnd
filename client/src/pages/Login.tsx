@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import useLogin from '@/hooks/login/useLogin';
 import PageLoading from '@/components/global/PageLoading';
+import GoogleLogin from '@/components/login/GoogleLogin';
 import D20Icon from '@/components/global/D20Icon';
 
 const { Title, Text } = Typography;
@@ -84,6 +85,8 @@ export default function Login() {
             {t('auth.enterRealm')}
           </Button>
         </Form>
+
+        <GoogleLogin />
 
         <div style={styles.footer}>
           <Text style={styles.footerText}>

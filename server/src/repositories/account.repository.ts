@@ -13,6 +13,7 @@ export interface IAccountRepository {
   existsByEmail(email: string): Promise<boolean>;
   existsByUsernameExcludingId(username: string, accountId: string): Promise<boolean>;
   findOneById(accountId: string): Promise<Account | null>;
+  findOneByEmail(email: string): Promise<Account | null>;
   findOneByEmailOrUsername(email: string, username: string): Promise<Account | null>;
   create(record: CreateAccountRecord): Promise<Account>;
   updateUsername(account: Account, username: string): Promise<Account>;
@@ -45,6 +46,10 @@ export class AccountRepository implements IAccountRepository {
 
   async findOneById(accountId: string): Promise<Account | null> {
     return await Account.findByPk(accountId);
+  }
+
+  async findOneByEmail(email: string): Promise<Account | null> {
+    return await Account.findOne({ where: { email } });
   }
 
   async findOneByEmailOrUsername(email: string, username: string): Promise<Account | null> {

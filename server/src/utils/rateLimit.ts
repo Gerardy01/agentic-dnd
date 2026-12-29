@@ -26,6 +26,7 @@ export const verifyOtpLimiter = createLimiter(15 * MINUTE, 10, { skipSuccessfulR
 
 // These send email or create accounts
 export const getOtpLimiter = createLimiter(15 * MINUTE, 5);
+export const googleLoginLimiter = createLimiter(15 * MINUTE, 10);
 export const createAccountLimiter = createLimiter(60 * MINUTE, 5);
 
 // Settings, counted per account. They go after `authenticate`
