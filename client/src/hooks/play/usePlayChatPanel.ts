@@ -102,6 +102,35 @@ export default function usePlayChatPanel(
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }, [lastKey, isWaiting, checkId, isCheckRolled]);
 
+  // The phone's keyboard, a longer draft or a dice tray change the list's height. What was at its bottom edge
+  // stays there, or the newest messages would slide out of view behind them
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return undefined;
+
+    let height = scroller.clientHeight;
+    let fromBottom = 0;
+    const remember = (): void => {
+      // A scroll event caused by the resize itself must not replace what is to be restored
+      if (scroller.clientHeight === height) fromBottom = scroller.scrollHeight - scroller.scrollTop - height;
+    };
+    const observer = new ResizeObserver(() => {
+      // Zero while the map covers the chat on a phone
+      if (scroller.clientHeight === 0 || scroller.clientHeight === height) return;
+      height = scroller.clientHeight;
+      scroller.scrollTop = scroller.scrollHeight - height - fromBottom;
+    });
+
+    remember();
+    observer.observe(scroller);
+    scroller.addEventListener('scroll', remember, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener('scroll', remember);
+    };
+  }, []);
+
   const handleLoadOlder = useCallback(async (): Promise<void> => {
     if (isFetchingRef.current) return;
 
