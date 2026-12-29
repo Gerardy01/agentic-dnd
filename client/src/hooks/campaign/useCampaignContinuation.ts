@@ -114,7 +114,7 @@ export default function useCampaignContinuation(
           es.close();
           eventSourceRef.current = null;
           setLoading(false);
-          setErrorMsg(payload.message || 'Campaign continuation failed');
+          setErrorMsg(payload.message || t('campaigns.errors.continuationFailed'));
         }
       } catch (parseError) {
         console.error('Failed to parse SSE event payload:', parseError);
@@ -195,12 +195,12 @@ export default function useCampaignContinuation(
         }
 
         if (err.status === 400 || err.status === 422) {
-          setErrorMsg(err.response?.data?.message || 'Invalid parameters for campaign continuation');
+          setErrorMsg(err.response?.data?.message || t('campaigns.errors.continuationInvalid'));
           return;
         }
 
         if (err.status === 404) {
-          setErrorMsg(err.response?.data?.userMessage || 'Campaign not found');
+          setErrorMsg(err.response?.data?.userMessage || t('campaigns.errors.notFound'));
           return;
         }
 
@@ -216,7 +216,7 @@ export default function useCampaignContinuation(
       setProgressStep('');
       setProgressSubStep('');
       setProgressPercent(0);
-      errorModal('Campaign Continuation Disturbance', t('global.serverError'));
+      errorModal(t('campaigns.errors.continuationTitle'), t('global.serverError'));
     }
   }, [campaignId, t, startProgressDisplay, followActiveGeneration, subscribeToSSE, serverErrorModal, errorModal]);
 

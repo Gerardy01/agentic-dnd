@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -33,6 +34,7 @@ interface UseDashboardReturn {
 
 export default function useDashboard(): UseDashboardReturn {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const username = useAccountStore((state) => state.username);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -70,7 +72,7 @@ export default function useDashboard(): UseDashboardReturn {
   };
 
   return {
-    username: username || 'Adventurer',
+    username: username || t('global.adventurer'),
     isLoading,
     dashboard,
     blueprints,

@@ -21,6 +21,10 @@ export const UpdatePasswordSchema = z.object({
   newPassword: z.string().min(8, 'Password must be at least 8 characters long'),
 });
 
+export const DeleteAccountSchema = z.object({
+  password: z.string().min(1, 'Current password is required'),
+});
+
 export const UpdateUsernameSchema = z.object({
   username: z
     .string()

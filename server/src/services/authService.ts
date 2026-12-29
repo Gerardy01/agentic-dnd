@@ -18,6 +18,7 @@ export interface IAuthService {
   validateRefreshToken(token: string): Promise<string>;
   revokeRefreshToken(identifier: string): Promise<void>;
   revokeOtherRefreshTokens(accountId: string, identifier: string): Promise<void>;
+  revokeAllRefreshTokens(accountId: string): Promise<void>;
   generateAccessToken(account: { id: string; email: string; username: string }): string;
 }
 
@@ -174,6 +175,10 @@ export class AuthService implements IAuthService {
   /** Signs out every other session of the account */
   async revokeOtherRefreshTokens(accountId: string, identifier: string): Promise<void> {
     await this.refreshTokenRepository.revokeAllByAccountIdExcept(accountId, identifier);
+  }
+
+  async revokeAllRefreshTokens(accountId: string): Promise<void> {
+    await this.refreshTokenRepository.revokeAllByAccountId(accountId);
   }
 
   generateAccessToken(account: { id: string; email: string; username: string }): string {

@@ -33,7 +33,7 @@ import CampaignNpcsTab from '@/components/campaign/detail/CampaignNpcsTab';
 import CampaignItemsTab from '@/components/campaign/detail/CampaignItemsTab';
 import CampaignSpellsTab from '@/components/campaign/detail/CampaignSpellsTab';
 import CampaignEditor from '@/components/campaign/edit/CampaignEditor';
-import { CAMPAIGN_LANGUAGE_NAMES } from '@/constants/selections';
+import { CAMPAIGN_LANGUAGE_LOCALES } from '@/constants/selections';
 import { palette } from '@/constants/theme';
 
 export default function CampaignDetail() {
@@ -79,7 +79,7 @@ export default function CampaignDetail() {
     handleDelete,
   } = useDeleteCampaign();
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const onDeleteCampaign = async () => {
     if (!campaign) return;
@@ -97,7 +97,10 @@ export default function CampaignDetail() {
     return <PageLoading />;
   }
 
-  const languageName = CAMPAIGN_LANGUAGE_NAMES[campaign.language] ?? campaign.language.toUpperCase();
+  const languageLocale = CAMPAIGN_LANGUAGE_LOCALES[campaign.language];
+  const languageName = languageLocale
+    ? new Intl.DisplayNames([i18n.language], { type: 'language' }).of(languageLocale)
+    : campaign.language.toUpperCase();
 
   const stats = [
     { key: 'areas', label: t('campaignDetail.stats.areas'), value: counts.areas },

@@ -102,8 +102,10 @@ export default function ClassDetailModal({
               {spellcastingProperties && (
                 <Tag color="purple" style={styles.headerTag}>
                   <ExperimentOutlined style={{ marginRight: 4 }} />
-                  {spellcastingProperties.spellcastingType.toUpperCase()} CASTER (
-                  {spellcastingProperties.spellcastingAbility.toUpperCase()})
+                  {t('campaignDetail.classes.casterTag', {
+                  type: spellcastingProperties.spellcastingType.toUpperCase(),
+                  ability: spellcastingProperties.spellcastingAbility.toUpperCase(),
+                })}
                 </Tag>
               )}
               <Tag color="gold" style={styles.headerTag}>
@@ -127,7 +129,7 @@ export default function ClassDetailModal({
           </Title>
           <div style={styles.descriptionBox}>
             <Paragraph style={styles.descText}>
-              {classData.description || 'No description recorded for this class.'}
+              {classData.description || t('campaignDetail.classes.noDescription')}
             </Paragraph>
           </div>
         </div>

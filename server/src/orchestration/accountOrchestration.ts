@@ -21,6 +21,7 @@ export interface IAccountOrchestration {
   verifyCurrentEmail(accountId: string, data: ConfirmEmailChangeDTO): Promise<EmailChangeTokenReturn>;
   confirmEmailChange(accountId: string, data: ConfirmEmailChangeDTO): Promise<UpdateAccountReturn>;
   updatePassword(accountId: string, data: UpdatePasswordDTO, refreshToken: string): Promise<void>;
+  deleteAccount(accountId: string, password: string): Promise<void>;
 }
 
 export class AccountOrchestration implements IAccountOrchestration {
@@ -87,6 +88,11 @@ export class AccountOrchestration implements IAccountOrchestration {
   async updatePassword(accountId: string, data: UpdatePasswordDTO, refreshToken: string): Promise<void> {
     await this.accountService.updatePassword(accountId, data.currentPassword, data.newPassword);
     await this.authService.revokeOtherRefreshTokens(accountId, refreshToken);
+  }
+
+  async deleteAccount(accountId: string, password: string): Promise<void> {
+    await this.accountService.deleteAccount(accountId, password);
+    await this.authService.revokeAllRefreshTokens(accountId);
   }
 
   private async sendEmailChangeCode(change: EmailChange): Promise<EmailChangeTokenReturn> {

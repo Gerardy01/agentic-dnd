@@ -37,11 +37,11 @@ export default function useRegister() {
 
       if (err) {
         if (err.status === 409) {
-          setErrorMsg('An adventurer with this email already exists.');
+          setErrorMsg(t('auth.emailTaken'));
           return;
         }
         if (err.status === 422) {
-          setErrorMsg(err.response?.data?.message || 'Invalid registration details.');
+          setErrorMsg(err.response?.data?.message || t('auth.invalidRegistration'));
           return;
         }
         serverErrorModal();

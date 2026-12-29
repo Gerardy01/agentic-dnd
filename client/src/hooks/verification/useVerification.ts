@@ -55,7 +55,7 @@ export default function useVerification() {
 
       if (data?.accessToken) {
         setAccessToken(data.accessToken);
-        successNotification('Seal Broken', 'Welcome to the Agentic D&D Realm.');
+        successNotification(t('auth.verifiedTitle'), t('auth.verifiedText'));
         navigate('/');
       }
     } finally {
@@ -65,7 +65,7 @@ export default function useVerification() {
 
   const handleResendOtp = async () => {
     if (!emailFromUrl) {
-      setErrorMsg('No email associated with this verification session. Please log in again.');
+      setErrorMsg(t('auth.noVerificationEmail'));
       return;
     }
 

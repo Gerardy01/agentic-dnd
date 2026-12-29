@@ -12,7 +12,13 @@
     "confirm": "Confirm",
     "ok": "Understood",
     "back": "Return",
-    "stepOf": "Step {{current}} of {{total}}"
+    "stepOf": "Step {{current}} of {{total}}",
+    "notFoundText": "You have wandered beyond the mapped boundaries of the realm.",
+    "notFoundAction": "Return to Gate",
+    "adventurer": "Adventurer",
+    "errorTitle": "Error",
+    "warningTitle": "Warning",
+    "disturbanceTitle": "Arcane Disturbance"
   },
   "auth": {
     "loginTitle": "Enter the Realm",
@@ -44,7 +50,15 @@
     "resendCode": "Summon New Seal Code",
     "otpResent": "A fresh arcane seal code has been dispatched to your email.",
     "invalidOtp": "Invalid or expired arcane seal code.",
-    "backToLogin": "Return to Gate"
+    "backToLogin": "Return to Gate",
+    "invalidCredentials": "Invalid adventurer name/email or secret passphrase.",
+    "emailTaken": "An adventurer with this email already exists.",
+    "invalidRegistration": "Invalid registration details.",
+    "verifiedTitle": "Seal Broken",
+    "verifiedText": "Welcome to the Agentic D&D Realm.",
+    "noVerificationEmail": "No email associated with this verification session. Please log in again.",
+    "noVerificationToken": "No active verification token detected. Please return to the gate and sign in again.",
+    "codeFormat": "Must be a 6-digit numeric seal code"
   },
   "initModal": {
     "badge": "Identity Rite",
@@ -142,12 +156,13 @@
     "dashboard": "Dashboard",
     "campaigns": "Campaigns",
     "workshop": "Workshop",
-    "settings": "Settings"
+    "settings": "Settings",
+    "toggleSidebar": "Toggle sidebar"
   },
   "settings": {
     "badge": "Account",
     "title": "Settings",
-    "subtitle": "Change your name, your email and your passphrase",
+    "subtitle": "Manage your name, email, passphrase, language and account",
     "save": "Save Changes",
     "tooManyRequests": "Too many attempts. Please wait a moment and try again.",
     "username": {
@@ -189,6 +204,22 @@
       "submit": "Change Passphrase",
       "success": "Passphrase changed",
       "successDetail": "Your other devices have been signed out."
+    },
+    "language": {
+      "title": "Language",
+      "description": "The language of the app's menus and buttons on this device. The Dungeon Master narrates in the language chosen for each campaign."
+    },
+    "delete": {
+      "title": "Delete Account",
+      "description": "Close your account and erase your name and email. This cannot be undone.",
+      "open": "Delete my account",
+      "confirmTitle": "Delete your account?",
+      "warning": "You will lose access to all your campaigns and blueprints for good.",
+      "passwordLabel": "Enter your passphrase to confirm",
+      "confirm": "Delete account",
+      "cancel": "Keep my account",
+      "success": "Account deleted",
+      "successDetail": "Your name and email have been erased."
     }
   },
   "campaigns": {
@@ -305,7 +336,17 @@
     "progressOverall": "Overall progress",
     "progressCurrentTask": "Current task",
     "progressStepOf": "Step {{current}} of {{total}}",
-    "submitHint": "Ready to begin? Forging takes a few minutes — keep this page open while the AI Dungeon Master weaves your realm."
+    "submitHint": "Ready to begin? Forging takes a few minutes — keep this page open while the AI Dungeon Master weaves your realm.",
+    "errors": {
+      "continuationFailed": "Campaign continuation failed",
+      "continuationInvalid": "Invalid parameters for campaign continuation",
+      "notFound": "Campaign not found",
+      "continuationTitle": "Campaign Continuation Disturbance",
+      "generationFailed": "Campaign generation failed",
+      "generationInvalid": "Invalid format for campaign generation",
+      "resourceNotFound": "Resource not found",
+      "generationTitle": "Campaign Creation Disturbance"
+    }
   },
   "campaignDetail": {
     "backToCampaigns": "Back to Chronicles",
@@ -369,7 +410,11 @@
       "overview": "Overview",
       "location": "Location Details",
       "worldMapTitle": "World Map",
-      "worldMapHint": "Click an area or a place to select it."
+      "worldMapHint": "Click an area or a place to select it.",
+      "depth": "Depth {{depth}}",
+      "notableLandmark": "Notable landmark",
+      "noMatches": "No matching locations",
+      "pointOfInterest": "Point of Interest"
     },
     "factions": {
       "title": "Campaign Factions & Guilds",
@@ -425,7 +470,11 @@
         "tabSpells": "Spells",
         "spellCount_one": "{{count}} Spell",
         "spellCount_other": "{{count}} Spells"
-      }
+      },
+      "casterTag": "{{type}} CASTER ({{ability}})",
+      "noDescription": "No description recorded for this class.",
+      "featureCount_one": "{{count}} Feature",
+      "featureCount_other": "{{count}} Features"
     },
     "races": {
       "title": "Races & Lineages",
@@ -447,7 +496,10 @@
         "noTraits": "No distinct racial traits inscribed for this lineage.",
         "passive": "Passive",
         "active": "Active"
-      }
+      },
+      "noLore": "No lore description inscribed.",
+      "noHeritage": "No heritage description inscribed.",
+      "speedTag": "{{speed}} ft Speed"
     },
     "npcs": {
       "title": "Notable Non-Player Characters",
@@ -474,7 +526,17 @@
         "cr": "Challenge Rating",
         "actionsTitle": "Combat Actions",
         "statsTitle": "Ability Scores"
-      }
+      },
+      "alignmentFilter": {
+        "all": "All Alignments",
+        "good": "Good",
+        "neutral": "Neutral",
+        "evil": "Evil"
+      },
+      "noPersonality": "No personality notes chronicled.",
+      "mannerism": "Roleplay Mannerism",
+      "personalityTab": "Personality & Lore",
+      "combatTab": "Combat Profile"
     },
     "items": {
       "title": "Armory & Relics",
@@ -504,7 +566,20 @@
         "statBonusesTitle": "Attribute Modifiers",
         "statOverridesTitle": "Stat Overrides",
         "weightCost": "Dimensions & Value"
-      }
+      },
+      "filter": {
+        "weapons": "Weapons",
+        "armor": "Armor",
+        "gear": "Gear & Relics",
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "veryRare": "Very Rare",
+        "legendary": "Legendary",
+        "artifact": "Artifact"
+      },
+      "disadvantage": "Disadvantage",
+      "noLore": "No detailed lore inscribed."
     },
     "spells": {
       "title": "Grimoire & Incantations",
@@ -571,6 +646,9 @@
       "done": "Done editing",
       "backToCampaign": "Back to campaign",
       "hint": "You can change everything here until the adventure begins. A character you already created keeps the stats it was made with."
+    },
+    "overview": {
+      "mapping": "The cartographers and chronicles are actively mapping this world. Open the World Map to view specific areas, points of interest, and regional lore."
     }
   },
   "createCharacter": {

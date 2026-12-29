@@ -59,7 +59,7 @@ export default function useMainCommonWrap() {
     {
       key: 'profile',
       icon: <UserOutlined />,
-      label: username || email || 'Adventurer',
+      label: username || email || t('global.adventurer'),
       disabled: true,
     },
     {
@@ -80,7 +80,7 @@ export default function useMainCommonWrap() {
     selectedKey,
     navItems,
     userMenuItems,
-    username: username || 'Adventurer',
+    username: username || t('global.adventurer'),
     email,
     handleLogout,
   };

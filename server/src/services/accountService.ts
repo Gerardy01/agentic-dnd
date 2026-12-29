@@ -13,6 +13,7 @@ export interface IAccountService {
   checkNewEmail(accountId: string, newEmail: string): Promise<{ currentEmail: string; newEmail: string }>;
   updateEmail(accountId: string, currentEmail: string, newEmail: string): Promise<AccountDataReturn>;
   updatePassword(accountId: string, currentPassword: string, newPassword: string): Promise<void>;
+  deleteAccount(accountId: string, password: string): Promise<void>;
 }
 
 export class AccountService implements IAccountService {
@@ -136,6 +137,25 @@ export class AccountService implements IAccountService {
 
     const hashedPassword = await this.hashProvider.hashString(newPassword);
     await this.accountRepository.updatePassword(account, hashedPassword);
+  }
+
+  /**
+   * Soft delete, like campaigns. The personal details are erased from the row, so that the email
+   * and the adventurer name can be registered again.
+   */
+  async deleteAccount(accountId: string, password: string): Promise<void> {
+    const account = await this.findAccount(accountId);
+
+    if (!(await this.hashProvider.compareHash(password, account.password))) {
+      throw new NotValid('Current password is incorrect');
+    }
+
+    await this.accountRepository.softDelete(account, {
+      email: `deleted-${account.id}@deleted.invalid`,
+      username: '',
+      // Not a hash, so no password matches it
+      password: '',
+    });
   }
 
   private async findAccount(accountId: string): Promise<Account> {

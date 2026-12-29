@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Layout, Menu, Dropdown, Button, Avatar, type MenuProps } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -37,6 +38,7 @@ export default function DesktopSidebar({
   userMenuItems,
   username,
 }: Props): React.JSX.Element {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   return (
@@ -87,7 +89,7 @@ export default function DesktopSidebar({
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => setCollapsed(!collapsed)}
             style={styles.collapseBtn}
-            aria-label="Toggle sidebar"
+            aria-label={t('menu.toggleSidebar')}
           />
         </div>
       </div>

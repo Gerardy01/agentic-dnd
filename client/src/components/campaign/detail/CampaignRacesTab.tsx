@@ -92,7 +92,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
 
                 {/* Description */}
                 <Paragraph style={styles.description} ellipsis={{ rows: 3 }}>
-                  {race.description || 'No lore description inscribed.'}
+                  {race.description || t('campaignDetail.races.noLore')}
                 </Paragraph>
 
                 {/* Languages preview */}
@@ -164,7 +164,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
                   </Tag>
                   <Tag color="gold" style={styles.modalSpeedTag}>
                     <DashboardOutlined style={{ marginRight: 4 }} />
-                    {selectedRace.speed} ft Speed
+                    {t('campaignDetail.races.speedTag', { speed: selectedRace.speed })}
                   </Tag>
                 </div>
                 <Title level={2} style={styles.modalTitle}>
@@ -181,7 +181,7 @@ export default function CampaignRacesTab({ races }: CampaignRacesTabProps) {
                 {t('campaignDetail.races.modal.descriptionTitle')}
               </Text>
               <Paragraph style={styles.modalDescription}>
-                {selectedRace.description || 'No heritage description inscribed.'}
+                {selectedRace.description || t('campaignDetail.races.noHeritage')}
               </Paragraph>
             </div>
 

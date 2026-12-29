@@ -1,5 +1,8 @@
 import { Op } from 'sequelize';
 
+// config
+import sequelize from '@/config/database';
+
 // models
 import { Account } from '@/models';
 
@@ -15,6 +18,7 @@ export interface IAccountRepository {
   updateUsername(account: Account, username: string): Promise<Account>;
   updateEmail(account: Account, email: string): Promise<Account>;
   updatePassword(account: Account, hashedPassword: string): Promise<Account>;
+  softDelete(account: Account, scrubbed: CreateAccountRecord): Promise<void>;
 }
 
 export class AccountRepository implements IAccountRepository {
@@ -74,5 +78,13 @@ export class AccountRepository implements IAccountRepository {
     account.password = hashedPassword;
 
     return await account.save();
+  }
+
+  async softDelete(account: Account, scrubbed: CreateAccountRecord): Promise<void> {
+    await sequelize.transaction(async (transaction) => {
+      account.set(scrubbed);
+      await account.save({ transaction });
+      await account.destroy({ transaction });
+    });
   }
 }

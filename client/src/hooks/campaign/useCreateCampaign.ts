@@ -150,7 +150,7 @@ export default function useCreateCampaign() {
           es.close();
           eventSourceRef.current = null;
           setLoading(false);
-          setErrorMsg(payload.message || 'Campaign generation failed');
+          setErrorMsg(payload.message || t('campaigns.errors.generationFailed'));
         }
       } catch (parseError) {
         console.error('Failed to parse SSE event payload:', parseError);
@@ -245,12 +245,12 @@ export default function useCreateCampaign() {
         }
 
         if (err.status === 422) {
-          setErrorMsg(err.response?.data?.message || 'Invalid format for campaign generation');
+          setErrorMsg(err.response?.data?.message || t('campaigns.errors.generationInvalid'));
           return;
         }
 
         if (err.status === 404) {
-          setErrorMsg(err.response?.data?.userMessage || 'Resource not found');
+          setErrorMsg(err.response?.data?.userMessage || t('campaigns.errors.resourceNotFound'));
           return;
         }
 
@@ -266,7 +266,7 @@ export default function useCreateCampaign() {
       setProgressStep('');
       setProgressSubStep('');
       setProgressPercent(0);
-      errorModal('Campaign Creation Disturbance', t('global.serverError'));
+      errorModal(t('campaigns.errors.generationTitle'), t('global.serverError'));
     }
   };
 
@@ -297,12 +297,12 @@ export default function useCreateCampaign() {
         }
 
         if (err.status === 400 || err.status === 422) {
-          setErrorMsg(err.response?.data?.message || 'Invalid parameters for campaign continuation');
+          setErrorMsg(err.response?.data?.message || t('campaigns.errors.continuationInvalid'));
           return;
         }
 
         if (err.status === 404) {
-          setErrorMsg(err.response?.data?.userMessage || 'Campaign not found');
+          setErrorMsg(err.response?.data?.userMessage || t('campaigns.errors.notFound'));
           return;
         }
 
@@ -318,7 +318,7 @@ export default function useCreateCampaign() {
       setProgressStep('');
       setProgressSubStep('');
       setProgressPercent(0);
-      errorModal('Campaign Continuation Disturbance', t('global.serverError'));
+      errorModal(t('campaigns.errors.continuationTitle'), t('global.serverError'));
     }
   };
 

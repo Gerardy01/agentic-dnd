@@ -45,7 +45,7 @@ export default function ClassFeaturesTab({ features }: ClassFeaturesTabProps): R
               {t('campaignDetail.classes.modal.levelPrefix')} {group.level}
             </Tag>
             <Text style={styles.levelFeaturesCount}>
-              {group.features.length} {group.features.length === 1 ? 'Feature' : 'Features'}
+              {t('campaignDetail.classes.featureCount', { count: group.features.length })}
             </Text>
           </div>
         ),

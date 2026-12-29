@@ -54,10 +54,10 @@ export default function CampaignOverviewTab({
   onNavigateToItems,
   onNavigateToSpells,
 }: CampaignOverviewTabProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const formattedDate = campaign.createdAt
-    ? new Date(campaign.createdAt).toLocaleDateString(undefined, {
+    ? new Date(campaign.createdAt).toLocaleDateString(i18n.language, {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -89,7 +89,7 @@ export default function CampaignOverviewTab({
 
         <Paragraph style={styles.narrativeText}>
           {campaign.worldDescription ||
-            'The cartographers and chronicles are actively mapping this world. Open the World Map to view specific areas, points of interest, and regional lore.'}
+            t('campaignDetail.overview.mapping')}
         </Paragraph>
 
         <div style={styles.metaRow}>

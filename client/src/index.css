@@ -1620,3 +1620,9 @@ h6,
 [data-viewport='mobile'] .home-hero-actions .ant-btn {
   flex: 1 1 180px;
 }
+
+/* Korean wraps between words, not inside them */
+html:lang(ko) body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

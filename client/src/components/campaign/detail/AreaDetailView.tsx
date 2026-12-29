@@ -30,7 +30,7 @@ export default function AreaDetailView({ area, onSelectPOI }: AreaDetailViewProp
             {area.levelType.toUpperCase()}
           </Tag>
           <Tag color="default" style={styles.depthTag}>
-            Depth {area.depth}
+            {t('campaignDetail.map.depth', { depth: area.depth })}
           </Tag>
         </div>
         <Title level={2} style={styles.title}>
@@ -122,7 +122,7 @@ export default function AreaDetailView({ area, onSelectPOI }: AreaDetailViewProp
                         {poi.name}
                       </Text>
                       <Text style={styles.poiDescription} ellipsis>
-                        {poi.description || 'Notable landmark'}
+                        {poi.description || t('campaignDetail.map.notableLandmark')}
                       </Text>
                     </div>
                   </div>

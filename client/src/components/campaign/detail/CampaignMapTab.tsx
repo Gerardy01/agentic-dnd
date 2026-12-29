@@ -169,7 +169,7 @@ export default function CampaignMapTab({
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
               <Text style={{ color: 'var(--color-ink-subtle)', fontSize: '14px' }}>
-                No matching locations
+                {t('campaignDetail.map.noMatches')}
               </Text>
             }
           />

@@ -48,7 +48,7 @@ export default function Verification() {
 
         {!hasToken && (
           <Alert
-            message="No active verification token detected. Please return to the gate and sign in again."
+            message={t('auth.noVerificationToken')}
             type="warning"
             showIcon
             style={styles.alert}
@@ -69,7 +69,7 @@ export default function Verification() {
               { required: true, message: t('global.fieldRequired') },
               {
                 pattern: /^\d{6}$/,
-                message: 'Must be a 6-digit numeric seal code',
+                message: t('auth.codeFormat'),
               },
             ]}
           >

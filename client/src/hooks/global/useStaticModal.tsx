@@ -15,21 +15,21 @@ export default function useStaticModal() {
 
   const errorModal = (title?: string, content?: string) => {
     modal.error({
-      title: title || 'Error',
+      title: title || t('global.errorTitle'),
       content: content || t('global.serverError'),
     });
   };
 
   const warningModal = (title?: string, content?: string) => {
     modal.warning({
-      title: title || 'Warning',
+      title: title || t('global.warningTitle'),
       content: content || '',
     });
   };
 
   const serverErrorModal = (content?: string) => {
     modal.error({
-      title: 'Arcane Disturbance',
+      title: t('global.disturbanceTitle'),
       content: content || t('global.serverError'),
     });
   };

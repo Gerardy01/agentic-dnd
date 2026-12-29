@@ -16,10 +16,10 @@ interface CampaignCardProps {
 }
 
 export default function CampaignCard({ campaign, onSelect }: CampaignCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const formattedDate = campaign.createdAt
-    ? new Date(campaign.createdAt).toLocaleDateString(undefined, {
+    ? new Date(campaign.createdAt).toLocaleDateString(i18n.language, {
         year: 'numeric',
         month: 'short',
         day: 'numeric',

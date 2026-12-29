@@ -4,6 +4,8 @@ import { SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 
 // components
+import LanguageSettings from '@/components/settings/LanguageSettings';
+import DeleteAccountSettings from '@/components/settings/DeleteAccountSettings';
 import UsernameSettings from '@/components/settings/UsernameSettings';
 import EmailSettings from '@/components/settings/EmailSettings';
 import PasswordSettings from '@/components/settings/PasswordSettings';
@@ -29,6 +31,8 @@ export default function Settings(): React.JSX.Element {
         <UsernameSettings />
         <EmailSettings />
         <PasswordSettings />
+        <LanguageSettings />
+        <DeleteAccountSettings />
       </div>
     </div>
   );

@@ -197,6 +197,27 @@ class AccountController {
     }
   }
 
+  static async deleteAccount(req: Request, res: Response) {
+    try {
+      const accountId = req.user?.accountId || '';
+      await accountOrchestration.deleteAccount(accountId, req.body.password);
+
+      res.clearCookie('refreshToken', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+      });
+
+      return res.status(200).json({
+        status: 'success',
+        message: 'Account deleted successfully',
+        userMessage: '',
+      });
+    } catch (e) {
+      return respondWithSettingsError(res, e);
+    }
+  }
+
   static async updatePassword(req: Request, res: Response) {
     try {
       const accountId = req.user?.accountId || '';

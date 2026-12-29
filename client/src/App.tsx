@@ -65,10 +65,10 @@ const router = createBrowserRouter(
 );
 
 export default function App() {
-  const { antdTheme } = useApp();
+  const { antdTheme, antdLocale } = useApp();
 
   return (
-    <ConfigProvider theme={antdTheme}>
+    <ConfigProvider theme={antdTheme} locale={antdLocale}>
       <AntApp>
         <RouterProvider router={router} />
       </AntApp>

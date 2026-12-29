@@ -71,7 +71,7 @@ export default function POIDetailView({
           </Button>
           <Tag color="orange" style={styles.poiTag}>
             <CompassOutlined style={{ marginRight: 4 }} />
-            Point of Interest
+            {t('campaignDetail.map.pointOfInterest')}
           </Tag>
         </div>
 

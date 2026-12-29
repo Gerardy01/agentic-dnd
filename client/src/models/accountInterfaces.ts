@@ -25,6 +25,10 @@ export interface UpdatePasswordDTO {
   newPassword: string;
 }
 
+export interface DeleteAccountDTO {
+  password: string;
+}
+
 export type EmailChangeTokenReturn = {
   emailChangeToken: string;
 };

@@ -8,10 +8,11 @@ export const CAMPAIGN_LANGUAGE_OPTIONS = [
   { value: CampaignLanguageEnum.CHN, label: '中文 (CHN)' },
 ];
 
-export const CAMPAIGN_LANGUAGE_NAMES: Record<string, string> = {
-  [CampaignLanguageEnum.EN]: 'English',
-  [CampaignLanguageEnum.ID]: 'Indonesian',
-  [CampaignLanguageEnum.JP]: 'Japanese',
-  [CampaignLanguageEnum.KOR]: 'Korean',
-  [CampaignLanguageEnum.CHN]: 'Chinese',
+/** The standard code of each campaign language, to name it in the language of the app */
+export const CAMPAIGN_LANGUAGE_LOCALES: Record<string, string> = {
+  [CampaignLanguageEnum.EN]: 'en',
+  [CampaignLanguageEnum.ID]: 'id',
+  [CampaignLanguageEnum.JP]: 'ja',
+  [CampaignLanguageEnum.KOR]: 'ko',
+  [CampaignLanguageEnum.CHN]: 'zh',
 };

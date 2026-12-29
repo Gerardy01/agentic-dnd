@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Button, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { CompassOutlined } from '@ant-design/icons';
@@ -6,6 +7,7 @@ const { Title, Paragraph } = Typography;
 
 export default function NotFound() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   return (
     <div style={styles.container}>
@@ -15,7 +17,7 @@ export default function NotFound() {
           404
         </Title>
         <Paragraph style={styles.subtitle}>
-          You have wandered beyond the mapped boundaries of the realm.
+          {t('global.notFoundText')}
         </Paragraph>
         <Button
           type="primary"
@@ -23,7 +25,7 @@ export default function NotFound() {
           style={styles.btn}
           onClick={() => navigate('/')}
         >
-          Return to Gate
+          {t('global.notFoundAction')}
         </Button>
       </div>
     </div>

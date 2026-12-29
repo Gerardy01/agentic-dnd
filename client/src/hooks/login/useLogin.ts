@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { Form, type FormProps } from 'antd';
 import { useNavigate } from 'react-router-dom';
@@ -11,6 +12,7 @@ interface LoginFormValues {
 }
 
 export default function useLogin() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { serverErrorModal } = useStaticModal();
   const { isLoggedIn } = useToken();
@@ -44,7 +46,7 @@ export default function useLogin() {
 
       if (err) {
         if (err.status === 401 || err.status === 404) {
-          setErrorMsg('Invalid adventurer name/email or secret passphrase.');
+          setErrorMsg(t('auth.invalidCredentials'));
           return;
         }
         serverErrorModal();

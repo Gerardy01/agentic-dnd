@@ -76,10 +76,10 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
             onChange={setAlignmentFilter}
             style={styles.alignmentSelect}
             options={[
-              { value: 'all', label: 'All Alignments' },
-              { value: 'good', label: 'Good' },
-              { value: 'neutral', label: 'Neutral' },
-              { value: 'evil', label: 'Evil' },
+              { value: 'all', label: t('campaignDetail.npcs.alignmentFilter.all') },
+              { value: 'good', label: t('campaignDetail.npcs.alignmentFilter.good') },
+              { value: 'neutral', label: t('campaignDetail.npcs.alignmentFilter.neutral') },
+              { value: 'evil', label: t('campaignDetail.npcs.alignmentFilter.evil') },
             ]}
           />
           <Input
@@ -146,7 +146,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
 
                 {/* Personality snippet */}
                 <Paragraph style={styles.personalitySnippet} ellipsis={{ rows: 2 }}>
-                  {npc.personality || 'No personality notes chronicled.'}
+                  {npc.personality || t('campaignDetail.npcs.noPersonality')}
                 </Paragraph>
 
                 {/* DM Mannerism Callout Box */}
@@ -154,7 +154,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
                   <div style={styles.mannerismBox}>
                     <div style={styles.mannerismHeader}>
                       <CommentOutlined style={{ color: 'var(--color-bronze)', marginRight: 4, fontSize: '12px' }} />
-                      <Text style={styles.mannerismTitle}>Roleplay Mannerism</Text>
+                      <Text style={styles.mannerismTitle}>{t('campaignDetail.npcs.mannerism')}</Text>
                     </div>
                     <Paragraph style={styles.mannerismText} ellipsis={{ rows: 2 }}>
                       {npc.mannerism}
@@ -262,7 +262,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
                   label: (
                     <span style={styles.dossierTabLabel}>
                       <EyeOutlined style={{ marginRight: 6 }} />
-                      Personality & Lore
+                      {t('campaignDetail.npcs.personalityTab')}
                     </span>
                   ),
                   children: (
@@ -309,7 +309,7 @@ export default function CampaignNpcsTab({ npcs }: CampaignNpcsTabProps) {
                         label: (
                           <span style={styles.dossierTabLabel}>
                             <SafetyOutlined style={{ marginRight: 6 }} />
-                            Combat Profile
+                            {t('campaignDetail.npcs.combatTab')}
                           </span>
                         ),
                         children: (

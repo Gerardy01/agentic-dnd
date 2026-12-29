@@ -3,6 +3,7 @@ import { validateRequest, authenticate } from '@/utils/middleware';
 import {
   ConfirmEmailChangeSchema,
   CreateAccountSchema,
+  DeleteAccountSchema,
   RequestEmailChangeSchema,
   ResendEmailChangeSchema,
   UpdatePasswordSchema,
@@ -11,6 +12,7 @@ import {
 import AccountController from '@/controller/accountController';
 import {
   createAccountLimiter,
+  deleteAccountLimiter,
   emailChangeCodeLimiter,
   updatePasswordLimiter,
   verifyEmailChangeLimiter,
@@ -60,6 +62,14 @@ accountRoutes.patch(
   updatePasswordLimiter,
   validateRequest(UpdatePasswordSchema),
   AccountController.updatePassword
+);
+
+accountRoutes.delete(
+  '/',
+  authenticate,
+  deleteAccountLimiter,
+  validateRequest(DeleteAccountSchema),
+  AccountController.deleteAccount
 );
 
 export default accountRoutes;

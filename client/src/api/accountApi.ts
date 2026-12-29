@@ -12,6 +12,7 @@ import type {
   ResendEmailChangeDTO,
   EmailChangeTokenReturn,
   UpdatePasswordDTO,
+  DeleteAccountDTO,
 } from '@/models/accountInterfaces';
 
 export class AccountApi {
@@ -80,6 +81,13 @@ export class AccountApi {
 
     if (error) return [error];
     return [undefined, res.data.data];
+  }
+
+  async deleteAccount(data: DeleteAccountDTO): Promise<[undefined, boolean] | [ErrorResponse]> {
+    const [error] = await catchFetchError(axiosPrivate.delete<FetchResponse<null>>('/account', { data }));
+
+    if (error) return [error];
+    return [undefined, true];
   }
 
   async updatePassword(data: UpdatePasswordDTO): Promise<[undefined, boolean] | [ErrorResponse]> {

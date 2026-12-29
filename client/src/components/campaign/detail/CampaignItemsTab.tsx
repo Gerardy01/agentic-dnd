@@ -79,9 +79,9 @@ export default function CampaignItemsTab({ items }: CampaignItemsTabProps) {
             style={styles.filterSelect}
             options={[
               { value: 'all', label: t('campaignDetail.items.allTypes') },
-              { value: 'weapon', label: 'Weapons' },
-              { value: 'armor', label: 'Armor' },
-              { value: 'gear', label: 'Gear & Relics' },
+              { value: 'weapon', label: t('campaignDetail.items.filter.weapons') },
+              { value: 'armor', label: t('campaignDetail.items.filter.armor') },
+              { value: 'gear', label: t('campaignDetail.items.filter.gear') },
             ]}
           />
           <Select
@@ -90,12 +90,12 @@ export default function CampaignItemsTab({ items }: CampaignItemsTabProps) {
             style={styles.filterSelect}
             options={[
               { value: 'all', label: t('campaignDetail.items.allRarities') },
-              { value: 'common', label: 'Common' },
-              { value: 'uncommon', label: 'Uncommon' },
-              { value: 'rare', label: 'Rare' },
-              { value: 'very_rare', label: 'Very Rare' },
-              { value: 'legendary', label: 'Legendary' },
-              { value: 'artifact', label: 'Artifact' },
+              { value: 'common', label: t('campaignDetail.items.filter.common') },
+              { value: 'uncommon', label: t('campaignDetail.items.filter.uncommon') },
+              { value: 'rare', label: t('campaignDetail.items.filter.rare') },
+              { value: 'very_rare', label: t('campaignDetail.items.filter.veryRare') },
+              { value: 'legendary', label: t('campaignDetail.items.filter.legendary') },
+              { value: 'artifact', label: t('campaignDetail.items.filter.artifact') },
             ]}
           />
           <Input
@@ -186,7 +186,7 @@ export default function CampaignItemsTab({ items }: CampaignItemsTabProps) {
                       )}
                       {item.armorProperties.stealthDisadvantage && (
                         <Tag color="volcano" style={styles.microTag}>
-                          Disadvantage
+                          {t('campaignDetail.items.disadvantage')}
                         </Tag>
                       )}
                     </div>
@@ -194,7 +194,7 @@ export default function CampaignItemsTab({ items }: CampaignItemsTabProps) {
 
                   {/* Description snippet */}
                   <Paragraph style={styles.description} ellipsis={{ rows: 2 }}>
-                    {item.description || item.appearance || 'No detailed lore inscribed.'}
+                    {item.description || item.appearance || t('campaignDetail.items.noLore')}
                   </Paragraph>
 
                   {/* Cost & Weight */}
