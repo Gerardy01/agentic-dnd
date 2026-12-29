@@ -62,7 +62,8 @@
     "google": {
       "or": "atau",
       "rejected": "Login Google tidak bisa diverifikasi. Silakan coba lagi.",
-      "unavailable": "Login Google sedang tidak tersedia."
+      "unavailable": "Login Google sedang tidak tersedia.",
+      "continue": "Lanjutkan dengan Google"
     }
   },
   "initModal": {

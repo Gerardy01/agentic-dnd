@@ -65,7 +65,7 @@ Server settings live in `server/.env`.
 | `PORT` | Server port (default `5001`). If you change it, change the proxy in `client/vite.config.ts` too. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection |
 | `JWT_SECRET` | Signs login tokens. Always set your own long random value. |
-| `GOOGLE_CLIENT_ID` | Optional. Turns on Google sign-in, see below. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google sign-in, see below |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Outgoing email for verification codes |
 | `OPENAI_API_KEY` | Needed for anything the AI generates |
 | `OPENAI_MODEL` | Model for content generation (default `gpt-4o-mini`) |
@@ -74,9 +74,9 @@ Server settings live in `server/.env`.
 | `OPENAI_MAX_CONCURRENT_REQUESTS` | Optional limit on parallel AI requests |
 | `AGENT_LOG` | `true` writes what is sent to the model into `logs/agent/` |
 
-The client has two settings in `client/.env`: `VITE_API_BASE_URL` (default `/api/v1`) and `VITE_GOOGLE_CLIENT_ID`.
+The client has one setting in `client/.env`: `VITE_API_BASE_URL` (default `/api/v1`).
 
-**Google sign-in:** create an OAuth client of type *Web application* in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) and add every address the app is opened from (such as `http://localhost` and `http://localhost:5173`) under *Authorized JavaScript origins*. Google accepts only `localhost` or an `https` domain there, not an IP address. Put the client ID in both `.env` files and restart both servers. No client secret is needed. Signing in with an unknown email registers it, and the emailed code is still asked for.
+**Google sign-in:** create an OAuth client of type *Web application* in the [Google Cloud console](https://console.cloud.google.com/apis/credentials). Under *Authorized redirect URIs* add the address the app is opened on plus `/api/v1/login/google/callback`, such as `http://localhost:5173/api/v1/login/google/callback`. Google accepts only `localhost` or an `https` domain there, not an IP address. Put the client ID, the client secret and that same URI in `server/.env` and restart the server. Until then the button leads back to the login page with an error. Signing in with an unknown email registers it, and the emailed code is still asked for.
 
 **Without SMTP:** leave `SMTP_USER` and `SMTP_PASS` empty and read the verification codes in the server's console.
 

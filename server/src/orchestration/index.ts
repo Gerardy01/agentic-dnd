@@ -73,13 +73,14 @@ import {
   characterUsageService,
   campaignMapDrawTrackerService,
 } from '@/services';
-import { aiProvider, bcryptHashProvider, googleAuthProvider } from '@/provider';
+import { aiProvider, bcryptHashProvider, googleAuthProvider, cryptProvider } from '@/provider';
 
 export const authOrchestration = new AuthOrchestration(
   accountService,
   authService,
   bcryptHashProvider,
-  googleAuthProvider
+  googleAuthProvider,
+  cryptProvider
 );
 
 export const accountOrchestration = new AccountOrchestration(

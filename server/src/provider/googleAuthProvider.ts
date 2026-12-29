@@ -9,26 +9,35 @@ const describe = (error: unknown): string => {
 };
 
 export interface IGoogleAuthProvider {
-  /** False while GOOGLE_CLIENT_ID is not set */
+  /** False until the client ID, secret and redirect URI are all set */
   isConfigured(): boolean;
-  /** The confirmed email of a Google sign-in, or null when the token cannot be trusted */
-  getVerifiedEmail(idToken: string): Promise<string | null>;
+  /** Google's sign-in page. It sends the player back to the redirect URI with this state */
+  getSignInUrl(state: string): string;
+  /** The confirmed email behind a sign-in code, or null when it cannot be trusted */
+  getVerifiedEmail(code: string): Promise<string | null>;
 }
 
 export class GoogleAuthProvider implements IGoogleAuthProvider {
-  private client = new OAuth2Client();
+  private client?: OAuth2Client;
 
   isConfigured(): boolean {
-    return Boolean(process.env.GOOGLE_CLIENT_ID);
+    return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REDIRECT_URI);
   }
 
-  async getVerifiedEmail(idToken: string): Promise<string | null> {
+  getSignInUrl(state: string): string {
+    return this.getClient().generateAuthUrl({ scope: ['openid', 'email'], state, prompt: 'select_account' });
+  }
+
+  async getVerifiedEmail(code: string): Promise<string | null> {
     // Without an audience the library would accept a token issued to any other app
     const audience = process.env.GOOGLE_CLIENT_ID;
     if (!audience) return null;
 
     try {
-      const ticket = await this.client.verifyIdToken({ idToken, audience });
+      const { tokens } = await this.getClient().getToken(code);
+      if (!tokens.id_token) return null;
+
+      const ticket = await this.getClient().verifyIdToken({ idToken: tokens.id_token, audience });
       const payload = ticket.getPayload();
 
       return payload?.email && payload.email_verified ? payload.email : null;
@@ -36,5 +45,15 @@ export class GoogleAuthProvider implements IGoogleAuthProvider {
       console.error('Google sign-in rejected:', describe(error));
       return null;
     }
+  }
+
+  // Created on first use, after the environment is loaded, and kept for Google's cached keys
+  private getClient(): OAuth2Client {
+    this.client ??= new OAuth2Client({
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      redirectUri: process.env.GOOGLE_REDIRECT_URI,
+    });
+    return this.client;
   }
 }

@@ -62,7 +62,8 @@
     "google": {
       "or": "または",
       "rejected": "Googleログインを確認できませんでした。もう一度お試しください。",
-      "unavailable": "現在Googleログインを利用できません。"
+      "unavailable": "現在Googleログインを利用できません。",
+      "continue": "Google で続ける"
     }
   },
   "initModal": {

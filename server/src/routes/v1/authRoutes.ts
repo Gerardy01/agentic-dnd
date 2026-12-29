@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { validateRequest } from '@/utils/middleware';
 import {
   LoginSchema,
-  GoogleLoginSchema,
   VerifyOtpSchema,
   GetOtpSchema,
 } from '@/schema/authSchema';
@@ -12,7 +11,8 @@ import { loginLimiter, googleLoginLimiter, verifyOtpLimiter, getOtpLimiter } fro
 const authRoutes = Router();
 
 authRoutes.post('/login', loginLimiter, validateRequest(LoginSchema), AuthController.login);
-authRoutes.post('/login/google', googleLoginLimiter, validateRequest(GoogleLoginSchema), AuthController.loginWithGoogle);
+authRoutes.get('/login/google', AuthController.startGoogleLogin);
+authRoutes.get('/login/google/callback', googleLoginLimiter, AuthController.finishGoogleLogin);
 authRoutes.post('/verify-otp', verifyOtpLimiter, validateRequest(VerifyOtpSchema), AuthController.verifyOtp);
 authRoutes.post('/get-otp', getOtpLimiter, validateRequest(GetOtpSchema), AuthController.getOtp);
 authRoutes.get('/token', AuthController.refreshToken);

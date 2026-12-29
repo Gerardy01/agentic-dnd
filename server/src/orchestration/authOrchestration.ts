@@ -1,10 +1,10 @@
 import { IAccountService } from '@/services/accountService';
 import { IAuthService } from '@/services/authService';
 import { IGoogleAuthProvider } from '@/provider/googleAuthProvider';
+import { ICryptProvider } from '@/provider/cryptProvider';
 import { IHashProvider } from '@/provider/hashProvider';
 import {
   LoginDTO,
-  GoogleLoginDTO,
   GoogleLoginReturn,
   VerifyOtpDTO,
   GetOtpDTO,
@@ -15,7 +15,8 @@ import { NotValid, UpstreamFailure, WrongFormat } from '@/utils/exceptions';
 
 export interface IAuthOrchestration {
   login(data: LoginDTO): Promise<VerificationTokenReturn>;
-  loginWithGoogle(data: GoogleLoginDTO): Promise<GoogleLoginReturn>;
+  startGoogleLogin(): { url: string; state: string };
+  loginWithGoogle(code: string): Promise<GoogleLoginReturn>;
   verifyOtp(data: VerifyOtpDTO, userAgent?: string): Promise<{ accessToken: string; refreshToken: string }>;
   resendOtp(data: GetOtpDTO): Promise<void>;
   refreshAccessToken(refreshToken: string): Promise<TokenReturn>;
@@ -27,7 +28,8 @@ export class AuthOrchestration implements IAuthOrchestration {
     private accountService: IAccountService,
     private authService: IAuthService,
     private hashProvider: IHashProvider,
-    private googleAuthProvider: IGoogleAuthProvider
+    private googleAuthProvider: IGoogleAuthProvider,
+    private cryptProvider: ICryptProvider
   ) {}
 
   async login(data: LoginDTO): Promise<VerificationTokenReturn> {
@@ -44,13 +46,20 @@ export class AuthOrchestration implements IAuthOrchestration {
     return { verificationToken };
   }
 
-  /** Google replaces the password only: the emailed code is still needed. Registers the player on their first visit. */
-  async loginWithGoogle(data: GoogleLoginDTO): Promise<GoogleLoginReturn> {
+  /** The state ties Google's answer to the browser that asked, so nobody can be signed in by a link */
+  startGoogleLogin(): { url: string; state: string } {
     if (!this.googleAuthProvider.isConfigured()) {
       throw new UpstreamFailure('Google sign-in is not configured');
     }
 
-    const googleEmail = await this.googleAuthProvider.getVerifiedEmail(data.credential);
+    const state = this.cryptProvider.randomBytes(32).toString('base64url');
+
+    return { url: this.googleAuthProvider.getSignInUrl(state), state };
+  }
+
+  /** Google replaces the password only: the emailed code is still needed. Registers the player on their first visit. */
+  async loginWithGoogle(code: string): Promise<GoogleLoginReturn> {
+    const googleEmail = await this.googleAuthProvider.getVerifiedEmail(code);
     if (!googleEmail) {
       throw new NotValid('Google sign-in could not be verified');
     }

@@ -1,6 +1,15 @@
-import { Request, Response } from 'express';
+import { CookieOptions, Request, Response } from 'express';
 import { authOrchestration } from '@/orchestration';
-import { DataNotFound, UpstreamFailure, WrongFormat, NotValid } from '@/utils/exceptions';
+import { DataNotFound, WrongFormat, NotValid } from '@/utils/exceptions';
+
+const GOOGLE_STATE_COOKIE = 'googleState';
+
+// Lax, not strict: it has to come back when Google sends the browser here
+const googleStateCookie = (): CookieOptions => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+});
 
 class AuthController {
   static async login(req: Request, res: Response) {
@@ -31,27 +40,40 @@ class AuthController {
     }
   }
 
-  static async loginWithGoogle(req: Request, res: Response) {
+  // Both Google handlers are opened by the browser itself, so they answer with redirects, not JSON
+  static startGoogleLogin(_req: Request, res: Response) {
     try {
-      const data = await authOrchestration.loginWithGoogle(req.body);
+      const { url, state } = authOrchestration.startGoogleLogin();
+      res.cookie(GOOGLE_STATE_COOKIE, state, { ...googleStateCookie(), maxAge: 10 * 60 * 1000 });
 
-      return res.status(200).json({
-        status: 'success',
-        message: 'Google sign-in verified. Verification OTP sent.',
-        userMessage: '',
-        data,
-      });
+      return res.redirect(url);
     } catch (e) {
-      if (e instanceof NotValid) {
-        return res.status(401).json({ status: 'failed', message: e.message, userMessage: 'AUTH008' });
-      }
+      console.error(e instanceof Error ? e.message : e);
+      return res.redirect('/login?google=unavailable');
+    }
+  }
 
-      if (e instanceof UpstreamFailure) {
-        return res.status(503).json({ status: 'failed', message: e.message, userMessage: 'AUTH009' });
-      }
+  static async finishGoogleLogin(req: Request, res: Response) {
+    const { code, state, error } = req.query;
+    const expectedState = req.cookies?.[GOOGLE_STATE_COOKIE];
+    res.clearCookie(GOOGLE_STATE_COOKIE, googleStateCookie());
+
+    // The player backed out on Google's page
+    if (error === 'access_denied') return res.redirect('/login');
+
+    if (typeof code !== 'string' || !expectedState || state !== expectedState) {
+      return res.redirect('/login?google=rejected');
+    }
+
+    try {
+      const { email, verificationToken } = await authOrchestration.loginWithGoogle(code);
+
+      return res.redirect(`/verification?${new URLSearchParams({ token: verificationToken, email })}`);
+    } catch (e) {
+      if (e instanceof NotValid) return res.redirect('/login?google=rejected');
 
       console.error(e);
-      return res.status(500).json({ status: 'failed', message: 'Internal server error', userMessage: '500' });
+      return res.redirect('/login?google=unavailable');
     }
   }
 

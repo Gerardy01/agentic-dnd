@@ -62,7 +62,8 @@
     "google": {
       "or": "or",
       "rejected": "Google sign-in could not be verified. Please try again.",
-      "unavailable": "Google sign-in is not available right now."
+      "unavailable": "Google sign-in is not available right now.",
+      "continue": "Continue with Google"
     }
   },
   "initModal": {

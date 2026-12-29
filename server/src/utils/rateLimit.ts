@@ -26,7 +26,10 @@ export const verifyOtpLimiter = createLimiter(15 * MINUTE, 10, { skipSuccessfulR
 
 // These send email or create accounts
 export const getOtpLimiter = createLimiter(15 * MINUTE, 5);
-export const googleLoginLimiter = createLimiter(15 * MINUTE, 10);
+// Opened by the browser, so a refused player is sent to the login page instead of shown JSON
+export const googleLoginLimiter = createLimiter(15 * MINUTE, 10, {
+  handler: (_req, res) => res.redirect('/login?google=busy'),
+});
 export const createAccountLimiter = createLimiter(60 * MINUTE, 5);
 
 // Settings, counted per account. They go after `authenticate`

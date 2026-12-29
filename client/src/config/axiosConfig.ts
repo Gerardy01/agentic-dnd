@@ -1,7 +1,7 @@
 import axios from 'axios';
 import useTokenStore from '@/stores/useTokenStore';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export const axiosPublic = axios.create({
   baseURL: BASE_URL,
